@@ -150,6 +150,7 @@ ol, ul { margin: 0; padding-left: 18px; }
 .viewbtns button { flex: 1; }
 
 /* update button: magenta pulse so it is noticed */
-.update { border-color: var(--mag) !important; color: #fff !important; background: rgba(255, 43, 214, 0.25) !important; animation: updPulse 1.6s ease-in-out infinite; white-space: nowrap; }
-.update[hidden] { display: none; }
+.update { white-space: nowrap; }
+/* a newer version is online: magenta pulse so it is noticed */
+.update.ready { border-color: var(--mag) !important; color: #fff !important; background: rgba(255, 43, 214, 0.25) !important; animation: updPulse 1.6s ease-in-out infinite; }
 @keyframes updPulse { 50% { box-shadow: 0 0 18px var(--mag); } }

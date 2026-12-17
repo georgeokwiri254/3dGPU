@@ -444,20 +444,32 @@ const BUILD_RE = /assets\/index-[\w-]+\.js/;
 const myBuild = [...document.scripts].map(s => s.src.match(BUILD_RE)?.[0]).find(Boolean);
 const updateBtn = $<HTMLButtonElement>('update');
 $('version').textContent = myBuild ? `Version ${myBuild.slice(13, -3)}` : 'Development version';
+// returns true when a newer build is live; the button pulses then
 async function checkForUpdate(manual = false) {
-  if (!myBuild) { if (manual) toast('Updates are checked in the installed game, not the dev server'); return; }
+  if (!myBuild) { if (manual) toast('Updates are checked in the installed game, not the dev server'); return false; }
   try {
     const html = await (await fetch(`${import.meta.env.BASE_URL}?check=${Date.now()}`, { cache: 'no-store' })).text();
     const live = html.match(BUILD_RE)?.[0];
     if (live && live !== myBuild) {
-      if (updateBtn.hidden) toast('A new version is available: tap ⟳ Update');
-      updateBtn.hidden = false;
-    } else if (manual) toast('You have the latest version');
+      if (!updateBtn.classList.contains('ready')) toast('A new version is available: tap ⟳ Update');
+      updateBtn.classList.add('ready');
+      updateBtn.textContent = '⟳ Update now';
+      return true;
+    }
+    if (manual) toast('You have the latest version');
   } catch {
     if (manual) toast('Offline: cannot check for updates right now');
   }
+  return false;
 }
-updateBtn.addEventListener('click', () => { save(); updateBtn.textContent = 'Updating…'; location.reload(); }); // progress is saved first
+updateBtn.addEventListener('click', async () => {
+  updateBtn.textContent = 'Checking…';
+  if (updateBtn.classList.contains('ready') || await checkForUpdate(true)) {
+    save(); // progress is kept across the reload
+    updateBtn.textContent = 'Updating…';
+    location.reload();
+  } else updateBtn.textContent = '⟳ Update';
+});
 $('checkUpdate').addEventListener('click', () => checkForUpdate(true));
 checkForUpdate();
 setInterval(checkForUpdate, 10 * 60e3);
