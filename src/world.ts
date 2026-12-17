@@ -11,7 +11,8 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { clothingMaterial, ceoLook, staffLook, attachGlasses } from './avatar.ts';
 import { Pile, makeItem } from './items.ts';
 import {
-  STATIONS, ZONES, ITEMS, KEYS, DC_SLOTS, consumer, unlocked, take, drop, sell, payUnlock, carryCap, walkSpeed, workerSpeed, workerCap, fmt, archPhase, ARCH_PHASES,
+  STATIONS, ZONES, ITEMS, KEYS, DC_SLOTS, consumer, unlocked, take, drop, sell, payUnlock, carryCap, walkSpeed, workerSpeed, workerCap, fmt, archPhase, ARCH_PHASES, lithoTier, LITHO_TIERS, botSpeed, botCap,
+  type Up,
   type Game, type Key, type Item,
 } from './game.ts';
 
@@ -148,7 +149,7 @@ export function createWorld(container: HTMLElement, game: Game, hooks: WorldHook
   drawScreen(0);
 
   // ---- Stations ----
-  interface StationView { group: THREE.Group; title: HTMLElement; outPile?: Pile; inPiles: Partial<Record<Item, Pile>>; anim(t: number, dt: number, busy: boolean): void; pads: THREE.Group }
+  interface StationView { group: THREE.Group; body: THREE.Group; title: HTMLElement; outPile?: Pile; inPiles: Partial<Record<Item, Pile>>; anim(t: number, dt: number, busy: boolean): void; pads: THREE.Group }
   const views = {} as Record<Key, StationView>;
   const padMesh = (color: number, pos: THREE.Vector3, parent: THREE.Object3D) => {
     const ring = add(new THREE.RingGeometry(PAD_R - 0.09, PAD_R, 48), neon(color, 0.9), pos.x, 0.02, pos.z, parent);
@@ -192,14 +193,27 @@ export function createWorld(container: HTMLElement, game: Game, hooks: WorldHook
       }
       return () => {};
     }
-    if (k === 'litho') { // EUV scanner: big white enclosure, viewing window with a moving wafer stage
-      add(new RoundedBoxGeometry(w, 2.2, d, 3, 0.08), M.white, 0, 1.1, 0, g);
-      add(new THREE.BoxGeometry(w * 0.4, 0.6, d * 0.9), M.grey, w * 0.32, 2.45, 0, g);
+    if (k === 'litho') { // scanner generations: DUV dry → DUV immersion → EUV → High-NA EUV
+      const tier = lithoTier(game), h = [1.7, 1.9, 2.2, 2.5][tier];
+      add(new RoundedBoxGeometry(w, h, d, 3, 0.08), M.white, 0, h / 2, 0, g);
+      add(new THREE.BoxGeometry(w * 0.4, 0.6, d * 0.9), M.grey, w * 0.32, h + 0.25, 0, g); // projection optics housing
+      if (tier >= 1) for (const z of [-0.5, 0, 0.5]) { // immersion: ultrapure-water lines on the roof
+        const pipe = add(new THREE.CylinderGeometry(0.05, 0.05, w * 0.55, 12), neon(CYAN, 0.8), -w * 0.18, h + 0.06, z, g);
+        pipe.rotation.z = Math.PI / 2;
+      }
+      if (tier >= 2) { // EUV: tin-plasma light source module bolted to the side, with a glowing port
+        add(new RoundedBoxGeometry(1.1, h * 0.8, d * 0.8, 2, 0.06), M.grey, -w / 2 - 0.45, h * 0.4, 0, g);
+        add(new THREE.CircleGeometry(0.18, 24), neon(MAG, 3), -w / 2 - 0.45, h * 0.5, d * 0.4 + 0.01, g).castShadow = false;
+      }
+      if (tier >= 3) { // High-NA: taller anamorphic optics column with gold trim
+        add(new THREE.CylinderGeometry(0.35, 0.45, 0.9, 24), M.steel, w * 0.32, h + 1.0, 0, g);
+        add(new THREE.TorusGeometry(0.4, 0.03, 8, 32), neon(GOLD, 2), w * 0.32, h + 0.6, 0, g).rotation.x = Math.PI / 2;
+      }
       add(new THREE.BoxGeometry(1.6, 0.7, 0.02), M.glass, -0.6, 1.15, d / 2 + 0.01, g);
       const stage = add(new THREE.BoxGeometry(0.5, 0.06, 0.4), M.steel, -0.6, 0.95, d / 2 - 0.25, g);
       const beam = add(new THREE.BoxGeometry(0.03, 0.55, 0.03), neon(MAG, 3), -0.6, 1.25, d / 2 - 0.25, g);
       beam.castShadow = false;
-      add(new THREE.BoxGeometry(w * 0.9, 0.04, 0.02), neon(CYAN, 1.2), 0, 2.0, d / 2 + 0.01, g);
+      add(new THREE.BoxGeometry(w * 0.9, 0.04, 0.02), neon(CYAN, 1.2), 0, h - 0.2, d / 2 + 0.01, g);
       return (t, _dt, busy) => { stage.position.x = -0.6 + (busy ? Math.sin(t * 3) * 0.55 : 0); beam.visible = busy && Math.sin(t * 20) > -0.3; };
     }
     if (k === 'dicer') { // dicing saw with a spinning diamond blade, then the packaging cell
@@ -266,9 +280,11 @@ export function createWorld(container: HTMLElement, game: Game, hooks: WorldHook
     scene.add(group);
     const pads = new THREE.Group();
     scene.add(pads);
-    const anim = buildMachine(k, group);
-    const title = label('', 'st-tag', group, 0, k === 'litho' ? 3.2 : 2.6, 0);
-    const v: StationView = { group, title, inPiles: {}, anim, pads };
+    const body = new THREE.Group(); // rebuilt when the machine changes generation
+    group.add(body);
+    const anim = buildMachine(k, body);
+    const title = label('', 'st-tag', group, 0, k === 'litho' ? 3.7 : 2.6, 0);
+    const v: StationView = { group, body, title, inPiles: {}, anim, pads };
     if (spot.outPad && def.makes) {
       padMesh(ACID, spot.outPad, pads);
       padLabel(`▲ Take ${ITEMS[def.makes].name}`, ACID, spot.outPad, pads);
@@ -373,21 +389,48 @@ export function createWorld(container: HTMLElement, game: Game, hooks: WorldHook
   }
 
   // hired workers: each one runs a route from a station's output to where its items go next
-  interface Worker extends Person { route: Key | null; state: 'toPick' | 'picking' | 'toDrop' | 'dropping' | 'toDock' | 'selling'; target: THREE.Vector3; wait: number; timer: number }
+  interface Worker extends Person { bot?: boolean; route: Key | null; state: 'toPick' | 'picking' | 'toDrop' | 'dropping' | 'toDock' | 'selling'; target: THREE.Vector3; wait: number; timer: number }
   const workers: Worker[] = [];
   const routes = () => (['arch', 'wafers', 'litho', 'dicer', 'assembly'] as Key[]).filter(k => unlocked(game, k));
-  function syncWorkers() {
-    while (model && workers.length < game.up.workers) {
-      const p = makePerson(staffLook(workers.length + 11, [ACID, GOLD, MAG, CYAN][workers.length % 4]));
-      if (!p) break;
-      p.root.position.copy(DOCK.pad).add(V(workers.length * 0.6 - 1.5, -1.5));
-      const w: Worker = { ...p, route: null, state: 'toPick', target: V(0, 0), wait: 0, timer: 0 };
-      workers.push(w);
-      const tag = document.createElement('div');
-      tag.className = 'carry-tag';
-      tag.textContent = 'Worker';
-      const o = new CSS2DObject(tag); o.position.set(0, 2.1, 0); w.root.add(o);
+  // IoT factory robot: a low autonomous mobile robot with a lift deck, lidar puck and status light strip
+  const BOT_MAT = { body: std(0x2b3036, 0.35, 0.6), deck: std(0xaeb6bf, 0.3, 0.9), tyre: std(0x0b0c0e, 0.9, 0) };
+  const still = new THREE.AnimationClip('still', 1, []);
+  function makeBot(): Person {
+    const root = new THREE.Group();
+    add(new RoundedBoxGeometry(0.8, 0.26, 0.95, 3, 0.08), BOT_MAT.body, 0, 0.2, 0, root);
+    add(new THREE.BoxGeometry(0.7, 0.03, 0.85), BOT_MAT.deck, 0, 0.345, 0, root);
+    add(new THREE.BoxGeometry(0.82, 0.03, 0.97), neon(CYAN, 1.6), 0, 0.12, 0, root).castShadow = false;
+    add(new THREE.CylinderGeometry(0.07, 0.08, 0.08, 16), BOT_MAT.tyre, 0, 0.38, 0.38, root); // lidar
+    add(new THREE.BoxGeometry(0.3, 0.05, 0.02), neon(ACID, 2), 0, 0.22, 0.48, root).castShadow = false; // front status light
+    for (const [x, z] of [[-0.36, 0.3], [0.36, 0.3], [-0.36, -0.3], [0.36, -0.3]]) {
+      const wh = add(new THREE.CylinderGeometry(0.07, 0.07, 0.05, 16), BOT_MAT.tyre, x, 0.07, z, root);
+      wh.rotation.z = Math.PI / 2;
     }
+    const pile = new Pile(14);
+    pile.group.position.set(0, 0.36, 0);
+    root.add(pile.group);
+    scene.add(root);
+    const mixer = new THREE.AnimationMixer(root), idle = mixer.clipAction(still), walk = mixer.clipAction(still.clone());
+    idle.play();
+    return { root, mixer, idle, walk, walking: false, pile, carry: [] };
+  }
+  function addCarrier(p: Person, bot: boolean, i: number) {
+    p.root.position.copy(DOCK.pad).add(V(i * 0.6 - 1.5, bot ? -2.4 : -1.5));
+    const w: Worker = { ...p, bot, route: null, state: 'toPick', target: V(0, 0), wait: 0, timer: 0 };
+    workers.push(w);
+    const tag = document.createElement('div');
+    tag.className = 'carry-tag';
+    tag.textContent = bot ? 'Robot' : 'Worker';
+    const o = new CSS2DObject(tag); o.position.set(0, bot ? 0.9 : 2.1, 0); w.root.add(o);
+  }
+  function syncWorkers() {
+    const count = (bot: boolean) => workers.filter(w => !!w.bot === bot).length;
+    while (model && count(false) < game.up.workers) {
+      const p = makePerson(staffLook(count(false) + 11, [ACID, GOLD, MAG, CYAN][count(false) % 4]));
+      if (!p) break;
+      addCarrier(p, false, count(false));
+    }
+    while (count(true) < game.up.bots) addCarrier(makeBot(), true, count(true));
     const r = routes();
     workers.forEach((w, i) => { const nr = r[i % r.length] ?? null; if (nr !== w.route) { w.route = nr; w.state = 'toPick'; } });
   }
@@ -463,7 +506,7 @@ export function createWorld(container: HTMLElement, game: Game, hooks: WorldHook
       const v = views[k], s = game.st[k], def = STATIONS[k];
       if (!unlocked(game, k)) continue;
       const stock = k === 'arch' ? `Phase ${archPhase(game) + 1}: ${ARCH_PHASES[archPhase(game)].name}` : k === 'dc' ? `${game.dc}/${DC_SLOTS} cards running` : Object.keys(def.needs).map(it => `${ITEMS[it as Item].name} ${s.inbox[it as Item] ?? 0}`).join(' · ');
-      v.title.innerHTML = `<b>${def.name}</b> <i>Lv ${game.up[k] + 1}</i>${stock ? `<span>${stock}</span>` : ''}`;
+      v.title.innerHTML = `<b>${k === 'litho' ? LITHO_TIERS[lithoTier(game)].name : def.name}</b> <i>Lv ${game.up[k] + 1}</i>${stock ? `<span>${stock}</span>` : ''}`;
       if (v.outPile) v.outPile.set(Array<Item>(s.out).fill(def.makes!));
       for (const [it, p] of Object.entries(v.inPiles)) p!.set(Array<Item>(s.inbox[it as Item] ?? 0).fill(it as Item));
     }
@@ -519,14 +562,14 @@ export function createWorld(container: HTMLElement, game: Game, hooks: WorldHook
   const camPos = new THREE.Vector3(), camLook = new THREE.Vector3(), tmp = new THREE.Vector3();
   function stepWorker(w: Worker, dt: number) {
     if (!w.route) { setWalking(w, false); return; }
-    const spot = SPOTS[w.route], cap = workerCap(game);
+    const spot = SPOTS[w.route], cap = w.bot ? botCap(game) : workerCap(game);
     const item = STATIONS[w.route].makes!;
     const dest = consumer(game, item);
     const goal = w.state === 'toPick' || w.state === 'picking' ? spot.outPad! : w.state === 'toDock' || w.state === 'selling' ? DOCK.pad : SPOTS[dest ?? 'arch'].inPad ?? DOCK.pad;
     const to = tmp.copy(goal).sub(w.root.position).setY(0);
     const dist = to.length();
     if (dist > 0.35) {
-      const step = Math.min(dist, workerSpeed(game) * dt);
+      const step = Math.min(dist, (w.bot ? botSpeed(game) : workerSpeed(game)) * dt);
       w.root.position.addScaledVector(to.normalize(), step);
       w.root.rotation.y = Math.atan2(to.x, to.z);
       setWalking(w, true);
@@ -633,8 +676,72 @@ export function createWorld(container: HTMLElement, game: Game, hooks: WorldHook
     for (const [x, z] of [[-11.3, -8.3], [-11.3, 4.4], [1.6, -8.3], [22.3, -2.4], [5.6, 13.3]]) { const c = g.scene.clone(); c.position.set(x, 0, z); scene.add(c); }
   }).catch(() => {});
 
+  let shownTier = lithoTier(game);
+  function syncLitho() {
+    if (shownTier === lithoTier(game)) return;
+    shownTier = lithoTier(game);
+    const v = views.litho;
+    v.body.clear();
+    v.anim = buildMachine('litho', v.body);
+  }
+
+  // ---- Upgrade pictures: render the real model in an empty corner of the scene and keep the image ----
+  const STUDIO = V(300, 300);
+  const thumbCam = new THREE.PerspectiveCamera(30, 4 / 3, 0.05, 60);
+  const thumbCache = new Map<string, string>();
+  const bestItem = (): Item => (['card', 'chip', 'pwafer', 'mask'] as Item[]).find(it => consumer(game, it) || KEYS.some(k => unlocked(game, k) && STATIONS[k].makes === it))!;
+  function subject(u: Up): { obj: THREE.Object3D; done(): void } | null {
+    if (u in STATIONS) {
+      const g = new THREE.Group();
+      buildMachine(u as Key, g);
+      scene.add(g);
+      return { obj: g, done: () => scene.remove(g) };
+    }
+    if (u === 'carry') {
+      const p = new Pile(10);
+      p.set(Array<Item>(8).fill(bestItem()));
+      scene.add(p.group);
+      return { obj: p.group, done: () => scene.remove(p.group) };
+    }
+    if (u === 'bots' || u === 'botsw') {
+      const b = makeBot();
+      b.pile.set(Array<Item>(4).fill('chip'));
+      return { obj: b.root, done: () => scene.remove(b.root) };
+    }
+    const p = u === 'speed' ? makePerson(ceoLook(2)) : makePerson(staffLook(11, ACID));
+    if (!p) return null;
+    if (u === 'speed') { p.idle.stop(); p.walk.play(); }
+    if (u === 'wspeed') p.pile.set(Array<Item>(4).fill('chip'));
+    p.mixer.update(0.45);
+    return { obj: p.root, done: () => scene.remove(p.root) };
+  }
+  function thumb(u: Up): string {
+    const key = u === 'litho' ? `litho${lithoTier(game)}` : u;
+    const hit = thumbCache.get(key);
+    if (hit) return hit;
+    const s = subject(u);
+    if (!s) return '';
+    s.obj.position.copy(STUDIO);
+    s.obj.rotation.y = 0;
+    s.obj.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(s.obj), c = box.getCenter(new THREE.Vector3()), size = box.getSize(new THREE.Vector3()).length();
+    thumbCam.position.copy(c).add(new THREE.Vector3(0.7, 0.55, 1).normalize().multiplyScalar(size * 1.45));
+    thumbCam.lookAt(c);
+    const keep = renderer.getSize(new THREE.Vector2()), fog = scene.fog;
+    scene.fog = null;
+    renderer.setSize(160, 120, false);
+    renderer.render(scene, thumbCam);
+    const url = renderer.domElement.toDataURL('image/jpeg', 0.85); // read in the same task, before the buffer clears
+    renderer.setSize(keep.x, keep.y, false);
+    scene.fog = fog;
+    s.done();
+    thumbCache.set(key, url);
+    return url;
+  }
+
   return {
     /** Call after upgrades or unlocks so workers, engineers and zones match the game. */
-    sync() { shownZone = -1; syncZones(); syncEngineers(); syncLabels(); },
+    sync() { shownZone = -1; syncZones(); syncEngineers(); syncLitho(); syncWorkers(); syncLabels(); },
+    thumb,
   };
 }

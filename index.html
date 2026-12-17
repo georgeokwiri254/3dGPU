@@ -20,7 +20,7 @@
     <div class="pill cash"><i class="coin"></i><b id="cash">0</b></div>
     <div class="pill market" id="marketPill" title="Market prices"></div>
     <button id="update" class="pill update" title="Check for a new version and update">⟳ Update</button>
-    <button id="menuBtn" class="pill icon" aria-label="Menu">☰</button>
+    <button id="menuBtn" class="pill icon" aria-label="Menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10"/></svg></button>
   </header>
   <div class="banner"><b id="goal"></b></div>
   <div class="zonebar"><span id="zoneName"></span><span class="track"><i id="zoneFill"></i></span><span id="zoneCost"></span></div>
@@ -29,22 +29,22 @@
   <p class="hint" id="hint">Drag anywhere (or use WASD) to walk. Stand on a pad to pick up, drop or sell.</p>
 
   <nav class="bottom">
-    <button data-open="upgrades"><span>⬆</span>Upgrades</button>
-    <button data-open="market"><span>📈</span>Market</button>
-    <button data-open="plan"><span>🧭</span>Plan</button>
-    <button id="gpuBtn"><span>🔍</span>View GPU</button>
+    <button data-open="upgrades"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>Upgrades</button>
+    <button data-open="market"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"/></svg>Market</button>
+    <button data-open="plan"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M9 4v16M4 9h5M4 14h5M13 9h4M13 13h4"/></svg>Plan</button>
+    <button id="gpuBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="1.5"/><rect x="9.5" y="9.5" width="5" height="5"/><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/></svg>View GPU</button>
   </nav>
 
   <section class="modal" id="plan" hidden>
-    <div class="sheet">
-      <header><h2>GPU Architecture Plan</h2><button class="x" data-close aria-label="Close">✕</button></header>
+    <div class="sheet"><i class="grab"></i>
+      <header><h2>GPU Architecture Plan</h2><button class="x" data-close aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
       <p class="muted">A real high-end GPU takes 3 to 4 years from first idea to tape-out. Upgrade the Architecture lab to move through the phases: each one needs more workstations and research labs.</p>
       <div class="list" id="planList"></div>
     </div>
   </section>
   <section class="viewer" id="gpuView" hidden>
     <div id="gpuStage"></div>
-    <header><h2>Finished GPU</h2><button class="x" id="gpuClose" aria-label="Close">✕</button></header>
+    <header><h2>Finished GPU</h2><button class="x" id="gpuClose" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
     <p class="specs">132 SMs · tensor cores · 50 MB L2 cache · 6 HBM3 stacks · PCIe 5.0 x16<br><span class="muted">Drag to turn, pinch or scroll to zoom</span></p>
     <nav class="views">
       <button data-view="card" class="on">Graphics card</button>
@@ -54,21 +54,21 @@
   </section>
 
   <section class="modal" id="upgrades" hidden>
-    <div class="sheet">
-      <header><h2>Upgrades</h2><button class="x" data-close aria-label="Close">✕</button></header>
+    <div class="sheet"><i class="grab"></i>
+      <header><h2>Upgrades</h2><button class="x" data-close aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
       <div class="list" id="upList"></div>
     </div>
   </section>
   <section class="modal" id="market" hidden>
-    <div class="sheet">
-      <header><h2>Market</h2><button class="x" data-close aria-label="Close">✕</button></header>
+    <div class="sheet"><i class="grab"></i>
+      <header><h2>Market</h2><button class="x" data-close aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
       <p class="muted">Prices move all the time. Sell when the multiplier is high, or carry items on to the next station: each step is worth more.</p>
       <div class="list" id="marketList"></div>
     </div>
   </section>
   <section class="modal" id="menu" hidden>
-    <div class="sheet">
-      <header><h2>Menu</h2><button class="x" data-close aria-label="Close">✕</button></header>
+    <div class="sheet"><i class="grab"></i>
+      <header><h2>Menu</h2><button class="x" data-close aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
       <div class="list">
         <button id="checkUpdate" class="row">Check for updates</button>
         <button id="reset" class="row danger">Start a new game</button>

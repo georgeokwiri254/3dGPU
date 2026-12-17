@@ -33,11 +33,11 @@ export const ZONES = [
 export const DC_INCOME = 6; // $/s for each card installed in the data centre
 export const DC_SLOTS = 64;
 
-export type Up = Key | 'carry' | 'speed' | 'workers' | 'wspeed';
+export type Up = Key | 'carry' | 'speed' | 'workers' | 'wspeed' | 'bots' | 'botsw';
 export const UPGRADES: Record<Up, { name: string; base: number; max: number }> = {
   arch: { name: 'Architecture lab', base: 60, max: 10 },
   wafers: { name: 'Wafer supply', base: 150, max: 10 },
-  litho: { name: 'Lithography scanner', base: 300, max: 10 },
+  litho: { name: 'Lithography scanner', base: 300, max: 11 },
   dicer: { name: 'Dicing & packaging', base: 1200, max: 10 },
   assembly: { name: 'Card assembly', base: 4000, max: 10 },
   dc: { name: 'Data centre cooling', base: 15000, max: 10 },
@@ -45,6 +45,8 @@ export const UPGRADES: Record<Up, { name: string; base: number; max: number }> =
   speed: { name: 'Walk speed', base: 100, max: 10 },
   workers: { name: 'Hire worker', base: 250, max: 6 },
   wspeed: { name: 'Worker speed', base: 400, max: 10 },
+  bots: { name: 'IoT factory robots', base: 1500, max: 8 },
+  botsw: { name: 'Robot fleet control', base: 2500, max: 10 },
 };
 export const UP_KEYS = Object.keys(UPGRADES) as Up[];
 
@@ -103,9 +105,22 @@ export const workerSpeed = (g: Game) => 2.2 * (1 + g.up.wspeed * 0.1);
 export const workerCap = (g: Game) => 3 + Math.floor(g.up.wspeed / 2);
 export const dcIncome = (g: Game) => g.dc * DC_INCOME * (1 + g.up.dc * 0.15);
 export const upCost = (g: Game, u: Up) => Math.round(UPGRADES[u].base * 1.7 ** g.up[u]);
-export const price = (g: Game, it: Item) => Math.round(ITEMS[it].price * g.market[it]);
+/** Lithography machine generations; the scanner upgrade level moves through them. Finer nodes make every chip worth more. */
+export const LITHO_TIERS = [
+  { name: 'DUV dry scanner', spec: 'ArF 193 nm · 38 nm lines', from: 0 },
+  { name: 'DUV immersion scanner', spec: 'ArF-i 193 nm in water · 7 nm with multi-patterning', from: 3 },
+  { name: 'EUV scanner', spec: '13.5 nm light from tin plasma · 5 nm and 3 nm', from: 6 },
+  { name: 'High-NA EUV scanner', spec: '0.55 NA optics · 2 nm and beyond', from: 9 },
+];
+export const lithoTier = (g: Game) => LITHO_TIERS.findLastIndex(t => g.up.litho >= t.from);
+export const NODE_BONUS = 0.25; // +25% on wafers, chips and cards per lithography tier
+const nodeMult = (g: Game, it: Item) => it === 'pwafer' || it === 'chip' || it === 'card' ? 1 + lithoTier(g) * NODE_BONUS : 1;
+export const price = (g: Game, it: Item) => Math.round(ITEMS[it].price * g.market[it] * nodeMult(g, it));
+export const botSpeed = (g: Game) => 3.4 * (1 + g.up.botsw * 0.1);
+export const botCap = (g: Game) => 6 + g.up.botsw;
 /** Upgrades for stations in locked zones are hidden; hiring is capped by how many stations there are to staff. */
-export const upAvailable = (g: Game, u: Up) => u in STATIONS ? unlocked(g, u as Key) : u === 'workers' ? g.up.workers < Math.min(UPGRADES.workers.max, g.zone + 2) : true;
+export const upAvailable = (g: Game, u: Up) => u in STATIONS ? unlocked(g, u as Key) : u === 'workers' ? g.up.workers < Math.min(UPGRADES.workers.max, g.zone + 2)
+  : u === 'bots' ? g.zone >= 1 && g.up.bots < Math.min(UPGRADES.bots.max, g.zone * 2) : u === 'botsw' ? g.up.bots > 0 : true;
 
 /** The unlocked station that uses this item (the next step in the chain), if any. */
 export const consumer = (g: Game, it: Item): Key | null => KEYS.find(k => unlocked(g, k) && STATIONS[k].needs[it]) ?? null;

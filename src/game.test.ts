@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { newGame, loadGame, tick, take, drop, sell, payUnlock, buyUpgrade, objective, consumer, ZONES, cycleTime, archPhase, giveMillion, type Item } from './game.ts';
+import { newGame, loadGame, tick, take, drop, sell, payUnlock, buyUpgrade, objective, consumer, ZONES, cycleTime, archPhase, giveMillion, lithoTier, price, type Item } from './game.ts';
 
 const g = newGame();
 // the architecture lab makes photomasks on its own
@@ -75,4 +75,10 @@ assert.equal(loadGame({ cash: 5 }).st.dc.out, 0);
 const p = newGame();
 assert.equal(archPhase(p), 0); p.up.arch = 5; assert.equal(archPhase(p), 2); p.up.arch = 10; assert.equal(archPhase(p), 4);
 assert.ok(giveMillion(p)); assert.equal(p.cash, 1e6); p.cash = 10; assert.ok(!giveMillion(p)); assert.equal(p.cash, 10);
+// robots unlock with chip manufacturing; lithography tiers raise chip prices
+const r = newGame(); r.cash = 1e9;
+assert.ok(!buyUpgrade(r, 'bots')); r.zone = 1; assert.ok(buyUpgrade(r, 'bots')); assert.ok(buyUpgrade(r, 'botsw'));
+assert.equal(lithoTier(r), 0); const chip0 = price(r, 'chip');
+r.up.litho = 6; assert.equal(lithoTier(r), 2); assert.equal(price(r, 'chip'), Math.round(chip0 * 1.5));
+r.up.litho = 11; assert.equal(lithoTier(r), 3); assert.equal(price(r, 'mask'), Math.round(25 * r.market.mask));
 console.log('all game checks passed');

@@ -1,7 +1,7 @@
 import { createWorld } from './world.ts';
 import {
   newGame, loadGame, tick, objective, buyUpgrade, upCost, upAvailable, price, carryCap, dcIncome, fmt,
-  giveMillion, archPhase, ARCH_PHASES, ZONES, ITEMS, UPGRADES, UP_KEYS, STATIONS, SELLABLE, type Game, type Up,
+  giveMillion, archPhase, ARCH_PHASES, lithoTier, LITHO_TIERS, NODE_BONUS, ZONES, ITEMS, UPGRADES, UP_KEYS, STATIONS, SELLABLE, type Game, type Up,
 } from './game.ts';
 
 const SAVE_KEY = 'gpu-tycoon-carry-v1';
@@ -75,20 +75,31 @@ document.querySelector('#gpuView .views')!.addEventListener('click', e => {
   document.querySelectorAll('#gpuView [data-view]').forEach(x => x.classList.toggle('on', x === b));
 });
 
-const GENERAL: Up[] = ['carry', 'speed', 'workers', 'wspeed'];
+const GENERAL: Up[] = ['carry', 'speed', 'workers', 'wspeed'], ROBOTICS: Up[] = ['bots', 'botsw'];
 const DESC: Record<Up, string> = {
   arch: 'Faster photomasks, more engineers', wafers: 'Faster wafer deliveries', litho: 'Faster exposure, bigger buffer',
   dicer: 'Faster dicing and packaging', assembly: 'Faster card assembly', dc: '+15% data centre income',
   carry: 'Carry more items', speed: 'Walk faster', workers: 'Workers carry items for you', wspeed: 'Workers walk faster and carry more',
+  bots: 'Autonomous robots that carry items between stations', botsw: 'IoT fleet software: robots drive faster and carry more',
 };
+function lithoNote() {
+  const t = lithoTier(game), next = LITHO_TIERS[t + 1];
+  return `<em class="tier">${LITHO_TIERS[t].spec}${t ? ` · chips +${t * NODE_BONUS * 100}%` : ''}</em>`
+    + (next ? `<em class="tier next">Next: ${next.name} at Lv ${next.from + 1} (+${NODE_BONUS * 100}% chip value)</em>` : '');
+}
 function renderUpgrades() {
   const row = (u: Up) => {
     const lvl = game.up[u], max = UPGRADES[u].max, c = upCost(game, u);
-    const btn = lvl >= max ? '<button class="max" disabled>✓ Max</button>' : `<button data-buy="${u}" ${game.cash < c ? 'disabled' : ''}>$${fmt(c)}</button>`;
-    return `<div class="up-row"><b>${UPGRADES[u].name}</b>${btn}<small>${DESC[u]} · Lv ${lvl + 1}/${max + 1}<span class="pips">${Array.from({ length: max }, (_, i) => `<i class="${i < lvl ? 'on' : ''}"></i>`).join('')}</span></small></div>`;
+    const btn = lvl >= max ? '<button class="buy max" disabled>Max</button>' : `<button class="buy" data-buy="${u}" ${game.cash < c ? 'disabled' : ''}>$${fmt(c)}</button>`;
+    const img = world.thumb(u);
+    const name = u === 'litho' ? LITHO_TIERS[lithoTier(game)].name : UPGRADES[u].name;
+    return `<div class="up-row">${img ? `<img src="${img}" alt="">` : '<span class="img"></span>'}<div class="up-info"><b>${name}</b><small>${DESC[u]}</small>${u === 'litho' ? lithoNote() : ''}
+      <span class="lvl">Lv ${lvl + 1}/${max + 1}<span class="pips">${Array.from({ length: max }, (_, i) => `<i class="${i < lvl ? 'on' : ''}"></i>`).join('')}</span></span></div>${btn}</div>`;
   };
-  const stations = UP_KEYS.filter(u => !GENERAL.includes(u) && upAvailable(game, u));
-  const html = `<h3>Production</h3>${stations.map(row).join('')}<h3>General</h3>${GENERAL.filter(u => upAvailable(game, u) || game.up[u] >= UPGRADES[u].max).map(row).join('')}`;
+  const shown = (u: Up) => upAvailable(game, u) || game.up[u] >= UPGRADES[u].max;
+  const stations = UP_KEYS.filter(u => !GENERAL.includes(u) && !ROBOTICS.includes(u) && upAvailable(game, u));
+  const robots = ROBOTICS.filter(shown);
+  const html = `<h3>Production</h3>${stations.map(row).join('')}<h3>Robotics</h3>${robots.length ? robots.map(row).join('') : '<p class="muted">Unlock Chip Manufacturing to buy IoT factory robots.</p>'}<h3>Team</h3>${GENERAL.filter(shown).map(row).join('')}`;
   const list = $('upList');
   if (list.dataset.html !== html) { list.innerHTML = html; list.dataset.html = html; }
 }
