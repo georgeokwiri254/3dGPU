@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "vite --host",
     "build": "tsc && vite build --base=./",
-    "test": "node src/sim.test.ts"
+    "test": "node src/game.test.ts"
   },
   "dependencies": {
     "three": "^0.187.0"

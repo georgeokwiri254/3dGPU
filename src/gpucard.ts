@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { MEMS, type Design } from './sim.ts';
+/** The parts of a GPU design the card model shows. mem: 0-2 GDDR, 3+ HBM. */
+export interface Design { sms: number; tensor: number; cacheMB: number; mem: number; channels: number }
+const isHbm = (d: Design) => d.mem >= 3;
 
 /**
  * A realistic graphics card built from the player's design, modelled at real size in metres (about 300 × 120 mm).
@@ -55,7 +57,7 @@ const fingerTex = lazy(() => {
 
 const dieTexCache = new Map<string, THREE.Texture>();
 function dieTex(d: Design) {
-  const key = `${d.sms}|${d.cacheMB}|${d.tensor > 0}|${MEMS[d.mem].hbm}`;
+  const key = `${d.sms}|${d.cacheMB}|${d.tensor > 0}|${isHbm(d)}`;
   const hit = dieTexCache.get(key);
   if (hit) return hit;
   const [c, g] = canvas(512, 512), r = rng(d.sms * 31 + d.cacheMB);
@@ -243,7 +245,7 @@ export function buildCard(d: Design): Card {
   boxAt(0.021, 0.009, 0.0085, m.plastic, group, 0.132, top + 0.0045, -0.046); // 16-pin power connector
 
   // ---- GPU package + memory (placed by pick-and-place) ----
-  const hbm = MEMS[d.mem].hbm;
+  const hbm = isHbm(d);
   // the die glows faintly from its own texture so the SM layout is always readable, as in product shots
   const dieMat = new THREE.MeshPhysicalMaterial({ map: dieTex(d), emissiveMap: dieTex(d), emissive: 0xffffff, emissiveIntensity: 0.35, roughness: 0.25, metalness: 0.2, clearcoat: 1, clearcoatRoughness: 0.1, iridescence: 0.35 });
   const sub = 0.05, py = top + 0.001;

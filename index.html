@@ -16,130 +16,47 @@
 <body>
   <div id="stage"></div>
 
-  <header class="hud">
-    <div class="brand">AI SILICON <b>EMPIRE</b><small>GPU Architecture Tycoon</small></div>
-    <div class="stat"><small>Date</small><b id="date"></b><span class="qbar" title="Quarter progress"><i id="qfill"></i></span></div>
-    <div class="stat cash"><small>Cash</small><b id="cash"></b></div>
-    <div class="stat ep"><small>Engineering</small><b id="ep"></b></div>
-    <div class="stat rp"><small>Research</small><b id="rp"></b></div>
-    <div class="speed" role="group" aria-label="Game speed">
-      <button data-speed="0" aria-label="Pause">❚❚</button><button data-speed="1">1×</button><button data-speed="3">3×</button><button data-speed="8">8×</button>
-      <button id="update" class="update" title="Check for a new version and update">⟳ Update</button>
-    </div>
-    <nav class="topnav" aria-label="Company">
-      <button class="proc" data-tab="design" data-view="overview">◈ GPU Architecture</button>
-      <button class="proc" data-tab="fab" data-view="fab">⬡ Chip Manufacturing</button>
-      <button class="proc" data-tab="ai" data-view="lab">◎ AI Training</button>
-      <button class="proc" data-tab="dc" data-view="dc">▦ Data Centre</button>
-      <span class="sep"></span>
-      <button data-tab="team">Team</button>
-      <button data-tab="upgrades">Upgrades</button>
-      <button data-tab="market">Market</button>
-      <button data-tab="news">News</button>
-    </nav>
+  <header class="top">
+    <div class="pill cash"><i class="coin"></i><b id="cash">0</b></div>
+    <div class="pill market" id="marketPill" title="Market prices"></div>
+    <button id="update" class="pill update" title="Check for a new version and update">⟳ Update</button>
+    <button id="menuBtn" class="pill icon" aria-label="Menu">☰</button>
   </header>
-
-  <div id="project" class="card" hidden></div>
+  <div class="banner"><b id="goal"></b></div>
+  <div class="zonebar"><span id="zoneName"></span><span class="track"><i id="zoneFill"></i></span><span id="zoneCost"></span></div>
+  <div id="carry" class="carry"></div>
   <div id="toasts" aria-live="polite"></div>
-  <button id="near" class="card" hidden></button>
-  <div id="hint" class="card">Walk: <b>WASD</b> / arrow keys or click the floor · Look: drag · Zoom: scroll / pinch · Walk to a glowing station to change that part of the GPU</div>
+  <p class="hint" id="hint">Drag anywhere (or use WASD) to walk. Stand on a pad to pick up, drop or sell.</p>
 
-  <nav class="views" aria-label="Camera">
-    <button data-view="me">Me</button><button data-view="overview">Overview</button><button data-view="chip">Chip</button><button data-view="team">Team</button><button data-view="data">Data wall</button>
+  <nav class="bottom">
+    <button data-open="upgrades"><span>⬆</span>Upgrades</button>
+    <button data-open="market"><span>📈</span>Market</button>
   </nav>
 
-  <aside id="drawer" class="card" hidden>
-    <button id="close" class="ghost" aria-label="Close panel">✕</button>
-
-    <section data-tab="design">
-      <h2>Architecture</h2>
-      <div id="controls"></div>
-      <h2>Specs</h2>
-      <dl id="specs"></dl>
-      <h2>Benchmarks vs best rival</h2>
-      <div id="bench"></div>
-      <ul id="warn"></ul>
-      <h2>Start design project</h2>
-      <label>Market <select id="seg"></select></label>
-      <label>Name <input id="pname" /></label>
-      <label>Price $ <input id="price" type="number" min="1" step="1" /></label>
-      <p id="forecast" class="muted"></p>
-      <button id="launch" class="primary"></button>
-      <p id="lerr" class="err" role="status"></p>
-    </section>
-
-    <section data-tab="fab">
-      <h2>Chip manufacturing</h2>
-      <ol class="flow"><li>Wafer</li><li>Lithography</li><li>Etch &amp; deposit</li><li>Test &amp; dice</li><li>Package</li></ol>
-      <ol class="flow"><li>Pick &amp; place</li><li>Reflow</li><li>Cooler</li><li>Burn-in test</li><li>Box</li></ol>
-      <div class="viewbtns"><button data-goto="line">▶ Assembly line</button><button data-goto="show">◆ Showroom</button><button data-goto="inside">⌗ Inside the card</button><button data-goto="fab">⬡ Whole fab</button></div>
-      <h2>Finished goods</h2>
-      <div id="goods"></div>
-      <dl id="fabspecs"></dl>
-      <p class="muted">The wafer map in the fab shows your current design: green dies work, red dies hit a defect. Bigger dies catch more defects.</p>
-      <h2>Fab upgrades</h2>
-      <div id="fabUpgrades"></div>
-    </section>
-
-    <section data-tab="dc">
-      <h2>Data centre</h2>
-      <dl id="dcspecs"></dl>
-      <h2>Install racks</h2>
-      <label>Chip in the racks <select id="dcchip"></select></label>
-      <div class="row"><button id="rack1"></button><button id="rack4"></button></div>
-      <p id="derr" class="err" role="status"></p>
-      <div id="dcgroups"></div>
-      <h2>Compute split · <output id="tsv"></output> for AI training</h2>
-      <input type="range" id="tshare" min="0" max="100" step="5" aria-label="Share of the data centre used for AI training" />
-      <p class="muted">The rest is rented to customers. Rent per GPU follows how your chip compares with rivals.</p>
-      <h2>Data centre upgrades</h2>
-      <div id="dcUpgrades"></div>
-    </section>
-
-    <section data-tab="ai">
-      <h2>AI training</h2>
-      <div id="airun"></div>
-      <h2>Models</h2>
-      <div id="aimodels"></div>
-      <p id="aerr" class="err" role="status"></p>
-      <h2>Deployed models</h2>
-      <div id="aideployed"></div>
-    </section>
-
-    <section data-tab="team">
-      <h2>Your look</h2>
-      <div id="looks" class="looks" role="group" aria-label="CEO skin tone"></div>
-      <h2>Your team <span id="deskinfo" class="muted"></span></h2>
-      <div id="staff"></div>
-      <h2>Candidates <span class="muted">· new ones every quarter</span></h2>
-      <div id="candidates"></div>
-      <p id="herr" class="err" role="status"></p>
-    </section>
-
-    <section data-tab="upgrades">
-      <h2>Office upgrades</h2>
-      <div id="upgrades"></div>
-      <p id="uerr" class="err" role="status"></p>
-      <h2>R&amp;D budget <output id="rdv"></output> / quarter</h2>
-      <input type="range" id="rd" min="0" max="100" step="1" aria-label="R&D budget in millions" />
-      <h2>Next unlocks</h2>
-      <ul id="unlocks"></ul>
-    </section>
-
-    <section data-tab="market">
-      <h2>Products on sale</h2>
-      <div id="products"></div>
-    </section>
-
-    <section data-tab="news">
-      <h2>News</h2>
-      <ol id="log"></ol>
-      <button id="new" class="ghost">New game</button>
-      <button id="checkUpdate" class="ghost">Check for updates</button>
-      <p class="muted" id="version"></p>
-    </section>
-  </aside>
-
+  <section class="modal" id="upgrades" hidden>
+    <div class="sheet">
+      <header><h2>Upgrades</h2><button class="x" data-close aria-label="Close">✕</button></header>
+      <div class="list" id="upList"></div>
+    </div>
+  </section>
+  <section class="modal" id="market" hidden>
+    <div class="sheet">
+      <header><h2>Market</h2><button class="x" data-close aria-label="Close">✕</button></header>
+      <p class="muted">Prices move all the time. Sell when the multiplier is high, or carry items on to the next station: each step is worth more.</p>
+      <div class="list" id="marketList"></div>
+    </div>
+  </section>
+  <section class="modal" id="menu" hidden>
+    <div class="sheet">
+      <header><h2>Menu</h2><button class="x" data-close aria-label="Close">✕</button></header>
+      <div class="list">
+        <button id="checkUpdate" class="row">Check for updates</button>
+        <button id="reset" class="row danger">Start a new game</button>
+        <p class="muted" id="version"></p>
+        <p class="muted">The chain: GPU architecture → photomask → lithography on a silicon wafer → dicing &amp; packaging into GPU chips → card assembly → data centre.</p>
+      </div>
+    </div>
+  </section>
 
   <script type="module" src="./src/main.ts"></script>
 </body>

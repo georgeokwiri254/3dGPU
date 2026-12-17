@@ -1,0 +1,640 @@
+import * as THREE from 'three';
+import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
+import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
+import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { clothingMaterial, ceoLook, staffLook, attachGlasses } from './avatar.ts';
+import { Pile, makeItem } from './items.ts';
+import {
+  STATIONS, ZONES, ITEMS, KEYS, DC_SLOTS, consumer, unlocked, take, drop, sell, payUnlock, carryCap, walkSpeed, workerSpeed, workerCap, fmt,
+  type Game, type Key, type Item,
+} from './game.ts';
+
+const ASSET = `${import.meta.env.BASE_URL}assets/`;
+const CYAN = 0x00e5ff, MAG = 0xff2bd6, ACID = 0xb6ff00, GOLD = 0xffc857;
+const V = (x: number, z: number) => new THREE.Vector3(x, 0, z);
+const PAD_R = 0.85;
+
+// ---- Layout (metres; the camera looks north, towards -z) -------------------------------------
+interface Spot { pos: THREE.Vector3; size: [number, number]; inPad?: THREE.Vector3; outPad?: THREE.Vector3 }
+const SPOTS: Record<Key, Spot> = {
+  arch: { pos: V(-7, -4), size: [5, 2.4], outPad: V(-7, -1.2) },
+  wafers: { pos: V(4, -6.5), size: [3, 1.2], outPad: V(4, -4.4) },
+  litho: { pos: V(11, -5.5), size: [4.6, 2.4], inPad: V(9.2, -2.8), outPad: V(12.8, -2.8) },
+  dicer: { pos: V(19, 0), size: [3.2, 2], inPad: V(17.4, 2.5), outPad: V(20.6, 2.5) },
+  assembly: { pos: V(12, 8), size: [5, 1.6], inPad: V(9.8, 10.4), outPad: V(14.2, 10.4) },
+  dc: { pos: V(-7, 10), size: [7, 2.4], inPad: V(-7, 7.2) },
+};
+const DOCK = { pos: V(-1, -8.1), pad: V(-1, -6) }; // against the north wall, so it never blocks the camera
+const UNLOCK_AT = [V(0, 0), V(7.5, -2), V(18.5, 4.6), V(12, 11.6), V(-7, 6.8)]; // pad for zone i
+const ZONE_FLOOR: [number, number, number, number, number][] = [ // x0, z0, x1, z1, colour per zone
+  [-12, -8, 2, 3, 0x0c1418], [2, -9, 15, -0.5, 0x10121a], [15, -3, 23, 5, 0x15101a], [6, 5, 17, 13, 0x0e160f], [-12, 5, -1, 14, 0x170d14],
+];
+const BOUNDS = { x0: -12, x1: 23, z0: -9, z1: 14 };
+
+export interface WorldHooks { onSell(cash: number): void; onUnlock(zone: number): void; onChange(): void }
+
+export function createWorld(container: HTMLElement, game: Game, hooks: WorldHooks) {
+  const mobile = matchMedia('(pointer: coarse)').matches;
+  const renderer = new THREE.WebGLRenderer({ antialias: !mobile, powerPreference: 'high-performance' });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, mobile ? 1.5 : 2));
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.2;
+  container.append(renderer.domElement);
+  const labels = new CSS2DRenderer();
+  labels.domElement.className = 'labels';
+  container.append(labels.domElement);
+
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x020305);
+  scene.fog = new THREE.Fog(0x020305, 22, 48);
+  const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 120);
+  const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { samples: mobile ? 0 : 4, type: THREE.HalfFloatType }));
+  composer.addPass(new RenderPass(scene, camera));
+  const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.3, 0.2, 0.95);
+  composer.addPass(bloom);
+  composer.addPass(new OutputPass());
+
+  // ---- Light: HDRI reflections, cool sky fill, one shadowed key light that follows the player ----
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  new HDRLoader().load(`${ASSET}studio.hdr`, hdr => { scene.environment = pmrem.fromEquirectangular(hdr).texture; hdr.dispose(); });
+  scene.environmentIntensity = 0.6;
+  scene.add(new THREE.HemisphereLight(0xc8dcff, 0x303030, 1.8));
+  const sun = new THREE.DirectionalLight(0xfff4e6, 3.2);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(mobile ? 1024 : 2048, mobile ? 1024 : 2048);
+  Object.assign(sun.shadow.camera, { left: -14, right: 14, top: 14, bottom: -14, near: 1, far: 40 });
+  sun.shadow.bias = -0.0004;
+  scene.add(sun, sun.target);
+
+  // ---- Helpers ----
+  const add = (geo: THREE.BufferGeometry, m: THREE.Material | THREE.Material[], x: number, y: number, z: number, parent: THREE.Object3D = scene) => {
+    const mesh = new THREE.Mesh(geo, m);
+    mesh.position.set(x, y, z);
+    mesh.castShadow = mesh.receiveShadow = true;
+    parent.add(mesh);
+    return mesh;
+  };
+  const std = (color: number, roughness = 0.5, metalness = 0.3) => new THREE.MeshStandardMaterial({ color, roughness, metalness });
+  const neon = (color: number, i = 2) => new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: i, toneMapped: false });
+  const label = (html: string, cls: string, parent: THREE.Object3D, x: number, y: number, z: number) => {
+    const el = document.createElement('div');
+    el.className = cls;
+    el.innerHTML = html;
+    const o = new CSS2DObject(el);
+    o.position.set(x, y, z);
+    parent.add(o);
+    return el;
+  };
+  const M = {
+    white: std(0xb9bec5, 0.55, 0.15), grey: std(0x8b939c, 0.4, 0.6), dark: std(0x16191e, 0.35, 0.7), black: std(0x07080a, 0.4, 0.5),
+    steel: std(0xb7bec6, 0.25, 0.95), glass: new THREE.MeshPhysicalMaterial({ color: 0x9fd8ff, roughness: 0.05, transparent: true, opacity: 0.25 }),
+    desk: std(0x2a2d33, 0.4, 0.4), yellow: std(0xf2c230, 0.5, 0.2), belt: std(0x1b1d21, 0.8, 0.1),
+  };
+
+  // ---- Floor ----
+  const tl = new THREE.TextureLoader();
+  const ft = (f: string, srgb: boolean) => {
+    const t = tl.load(`${ASSET}${f}`);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(18, 13); t.anisotropy = 8;
+    if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  };
+  const floor = add(new THREE.PlaneGeometry(70, 52), new THREE.MeshStandardMaterial({ map: ft('floor_diff.jpg', true), normalMap: ft('floor_nor.jpg', false), color: 0x5d646d, roughness: 0.45, metalness: 0.1 }), 5.5, 0, 2.5);
+  floor.rotation.x = -Math.PI / 2;
+  // each zone gets its own floor tint and neon border; locked zones show a dim outline
+  const zoneFloors = ZONE_FLOOR.map(([x0, z0, x1, z1, c], i) => {
+    const g = new THREE.Group();
+    const f = add(new THREE.PlaneGeometry(x1 - x0, z1 - z0), new THREE.MeshStandardMaterial({ color: c, roughness: 0.55, metalness: 0.2, transparent: true, opacity: 0.9 }), (x0 + x1) / 2, 0.005, (z0 + z1) / 2, g);
+    f.rotation.x = -Math.PI / 2;
+    const edge = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.PlaneGeometry(x1 - x0, z1 - z0)), new THREE.LineBasicMaterial({ color: [CYAN, ACID, MAG, GOLD, MAG][i] }));
+    edge.rotation.x = -Math.PI / 2;
+    edge.position.set((x0 + x1) / 2, 0.012, (z0 + z1) / 2);
+    g.add(edge);
+    scene.add(g);
+    return g;
+  });
+  // perimeter walls with a neon skirting line
+  for (const [x, z, w, d] of [[5.5, BOUNDS.z0 - 0.6, 37, 0.3], [BOUNDS.x0 - 0.6, 2.5, 0.3, 24], [BOUNDS.x1 + 0.6, 2.5, 0.3, 24]] as const) {
+    add(new THREE.BoxGeometry(w, 2.6, d), M.black, x, 1.3, z);
+    add(new THREE.BoxGeometry(w + 0.02, 0.05, d + 0.02), neon(CYAN, 1.5), x, 0.06, z);
+  }
+
+  // ---- Monitor screens (one animated canvas shared by all desks) ----
+  const scrCanvas = document.createElement('canvas');
+  scrCanvas.width = 256; scrCanvas.height = 160;
+  const sg = scrCanvas.getContext('2d')!;
+  const scrTex = new THREE.CanvasTexture(scrCanvas);
+  scrTex.colorSpace = THREE.SRGBColorSpace;
+  const drawScreen = (t: number) => {
+    sg.fillStyle = '#03070c'; sg.fillRect(0, 0, 256, 160);
+    sg.strokeStyle = '#1f6f80'; sg.lineWidth = 1;
+    for (let i = 0; i < 8; i++) for (let j = 0; j < 5; j++) { // SM array floorplan
+      sg.fillStyle = (i + j + Math.floor(t * 2)) % 7 ? '#0d3b46' : '#00e5ff';
+      sg.fillRect(12 + i * 22, 12 + j * 18, 18, 14);
+    }
+    sg.fillStyle = '#ff2bd6'; sg.fillRect(12, 106, 174, 10);
+    sg.fillStyle = '#b6ff00'; sg.font = '10px monospace'; sg.fillText(`TIMING MET  ${(2.1 + Math.sin(t) * 0.05).toFixed(2)} GHz`, 12, 140);
+    sg.fillStyle = '#ffffff'; sg.fillRect(196, 12 + ((t * 40) % 120), 48, 2);
+    scrTex.needsUpdate = true;
+  };
+  drawScreen(0);
+
+  // ---- Stations ----
+  interface StationView { group: THREE.Group; title: HTMLElement; outPile?: Pile; inPiles: Partial<Record<Item, Pile>>; anim(t: number, dt: number, busy: boolean): void; pads: THREE.Group }
+  const views = {} as Record<Key, StationView>;
+  const padMesh = (color: number, pos: THREE.Vector3, parent: THREE.Object3D) => {
+    const ring = add(new THREE.RingGeometry(PAD_R - 0.09, PAD_R, 48), neon(color, 0.9), pos.x, 0.02, pos.z, parent);
+    ring.rotation.x = -Math.PI / 2; ring.castShadow = false;
+    const disc = add(new THREE.CircleGeometry(PAD_R - 0.09, 48), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.12 }), pos.x, 0.015, pos.z, parent);
+    disc.rotation.x = -Math.PI / 2; disc.castShadow = false;
+    return ring;
+  };
+  const padLabel = (text: string, color: number, pos: THREE.Vector3, parent: THREE.Object3D) =>
+    label(text, 'pad-tag', parent, pos.x, 0, pos.z + PAD_R + 0.15).style.setProperty('--c', `#${color.toString(16).padStart(6, '0')}`);
+
+  function buildMachine(k: Key, g: THREE.Group): (t: number, dt: number, busy: boolean) => void {
+    const [w, d] = SPOTS[k].size;
+    if (k === 'arch') { // two engineering desks with dual monitors, and the mask writer between them
+      for (const x of [-1.6, 1.6]) {
+        add(new RoundedBoxGeometry(1.8, 0.06, 0.8, 2, 0.02), M.desk, x, 0.76, 0, g);
+        for (const lx of [-0.8, 0.8]) add(new THREE.BoxGeometry(0.05, 0.74, 0.7), M.steel, x + lx, 0.37, 0, g);
+        for (const s of [-1, 1]) {
+          const mon = new THREE.Group();
+          mon.position.set(x + s * 0.36, 1.12, -0.25); mon.rotation.y = -s * 0.15;
+          add(new THREE.BoxGeometry(0.66, 0.4, 0.03), M.black, 0, 0, 0, mon);
+          add(new THREE.PlaneGeometry(0.62, 0.36), new THREE.MeshBasicMaterial({ map: scrTex, toneMapped: false }), 0, 0, 0.016, mon).castShadow = false;
+          add(new THREE.BoxGeometry(0.04, 0.32, 0.04), M.steel, 0, -0.2, -0.03, mon);
+          g.add(mon);
+        }
+        add(new THREE.BoxGeometry(0.45, 0.02, 0.15), M.black, x, 0.8, 0.12, g);
+      }
+      add(new RoundedBoxGeometry(0.9, 1.3, 0.9, 3, 0.05), M.white, 0, 0.65, -0.6, g); // mask writer
+      add(new THREE.BoxGeometry(0.5, 0.3, 0.02), M.glass, 0, 0.9, -0.14, g);
+      const led = add(new THREE.BoxGeometry(0.6, 0.03, 0.02), neon(CYAN), 0, 1.2, -0.14, g);
+      return (t, _dt, busy) => { (led.material as THREE.MeshStandardMaterial).emissiveIntensity = busy ? 1.5 + Math.sin(t * 8) : 0.3; };
+    }
+    if (k === 'wafers') { // shelving with FOUP wafer carriers
+      add(new THREE.BoxGeometry(w, 0.05, d), M.steel, 0, 0.6, 0, g);
+      add(new THREE.BoxGeometry(w, 0.05, d), M.steel, 0, 1.3, 0, g);
+      for (const x of [-w / 2 + 0.05, w / 2 - 0.05]) for (const z of [-d / 2 + 0.05, d / 2 - 0.05]) add(new THREE.BoxGeometry(0.05, 1.9, 0.05), M.steel, x, 0.95, z, g);
+      const foup = new THREE.MeshPhysicalMaterial({ color: 0xd8dde3, roughness: 0.25, transmission: 0, transparent: true, opacity: 0.8 });
+      for (const y of [0.63, 1.33]) for (let i = 0; i < 4; i++) {
+        const f = add(new RoundedBoxGeometry(0.5, 0.42, 0.5, 2, 0.05), foup, -1.05 + i * 0.7, y + 0.21, 0, g);
+        add(new THREE.BoxGeometry(0.42, 0.06, 0.02), neon(ACID, 0.6), 0, 0.12, 0.26, f).castShadow = false;
+      }
+      return () => {};
+    }
+    if (k === 'litho') { // EUV scanner: big white enclosure, viewing window with a moving wafer stage
+      add(new RoundedBoxGeometry(w, 2.2, d, 3, 0.08), M.white, 0, 1.1, 0, g);
+      add(new THREE.BoxGeometry(w * 0.4, 0.6, d * 0.9), M.grey, w * 0.32, 2.45, 0, g);
+      add(new THREE.BoxGeometry(1.6, 0.7, 0.02), M.glass, -0.6, 1.15, d / 2 + 0.01, g);
+      const stage = add(new THREE.BoxGeometry(0.5, 0.06, 0.4), M.steel, -0.6, 0.95, d / 2 - 0.25, g);
+      const beam = add(new THREE.BoxGeometry(0.03, 0.55, 0.03), neon(MAG, 3), -0.6, 1.25, d / 2 - 0.25, g);
+      beam.castShadow = false;
+      add(new THREE.BoxGeometry(w * 0.9, 0.04, 0.02), neon(CYAN, 1.2), 0, 2.0, d / 2 + 0.01, g);
+      return (t, _dt, busy) => { stage.position.x = -0.6 + (busy ? Math.sin(t * 3) * 0.55 : 0); beam.visible = busy && Math.sin(t * 20) > -0.3; };
+    }
+    if (k === 'dicer') { // dicing saw with a spinning diamond blade, then the packaging cell
+      add(new RoundedBoxGeometry(w, 1.1, d, 3, 0.06), M.grey, 0, 0.55, 0, g);
+      add(new RoundedBoxGeometry(1.2, 0.7, 1.0, 2, 0.04), M.glass, -0.6, 1.45, 0, g);
+      const blade = add(new THREE.CylinderGeometry(0.22, 0.22, 0.01, 40), M.steel, -0.6, 1.4, 0, g);
+      blade.rotation.x = Math.PI / 2;
+      add(new THREE.BoxGeometry(1.0, 0.9, 1.2), M.white, 0.9, 1.5, 0, g);
+      add(new THREE.BoxGeometry(0.8, 0.03, 0.02), neon(MAG), 0.9, 1.8, 0.61, g);
+      return (_t, dt, busy) => { if (busy) blade.rotation.y += dt * 30; };
+    }
+    if (k === 'assembly') { // SMT line: conveyor, pick-and-place gantry, a card on the belt
+      add(new THREE.BoxGeometry(w, 0.8, d), M.dark, 0, 0.4, 0, g);
+      add(new THREE.BoxGeometry(w, 0.04, 0.6), M.belt, 0, 0.82, 0, g);
+      add(new THREE.BoxGeometry(1.4, 0.9, 1.2), M.white, -0.6, 1.25, 0, g);
+      add(new THREE.BoxGeometry(1.2, 0.03, 0.02), neon(GOLD), -0.6, 1.6, 0.61, g);
+      const card = makeItem('card');
+      card.position.set(0, 0.85, 0);
+      g.add(card);
+      const head = add(new THREE.CylinderGeometry(0.05, 0.05, 0.4, 12), M.steel, 1.4, 1.2, 0, g);
+      add(new THREE.BoxGeometry(0.06, 0.06, 1.4), M.steel, 1.4, 1.45, 0, g);
+      return (t, _dt, busy) => {
+        if (!busy) return;
+        card.position.x = -2.2 + ((t * 0.8) % 4.4);
+        head.position.y = 1.15 + Math.abs(Math.sin(t * 4)) * 0.15;
+      };
+    }
+    // data centre: rack rows; installed cards light them up
+    const led = document.createElement('canvas');
+    led.width = 64; led.height = 128;
+    const lg = led.getContext('2d')!;
+    const ledTex = new THREE.CanvasTexture(led);
+    ledTex.colorSpace = THREE.SRGBColorSpace;
+    const racks: THREE.Mesh[] = [];
+    const off = new THREE.MeshStandardMaterial({ color: 0x0a0c10, roughness: 0.4, metalness: 0.6 });
+    const on = new THREE.MeshStandardMaterial({ color: 0x0a0c10, emissive: 0xffffff, emissiveMap: ledTex, emissiveIntensity: 2.2, roughness: 0.4, metalness: 0.6 });
+    for (let i = 0; i < 8; i++) {
+      const x = -3.1 + i * 0.88;
+      add(new THREE.BoxGeometry(0.8, 2.1, 1.1), M.dark, x, 1.05, -0.4, g);
+      const front = add(new THREE.PlaneGeometry(0.7, 1.9), off, x, 1.05, 0.16, g);
+      front.castShadow = false;
+      racks.push(front);
+    }
+    add(new THREE.BoxGeometry(7.2, 0.04, 0.04), neon(MAG), 0, 2.12, 0.16, g);
+    let last = 0;
+    return t => {
+      racks.forEach((r, i) => { r.material = i < Math.ceil(game.dc / (DC_SLOTS / 8)) ? on : off; });
+      if (t - last < 0.15) return;
+      last = t;
+      lg.fillStyle = '#050608'; lg.fillRect(0, 0, 64, 128);
+      for (let i = 0; i < 96; i++) {
+        const lit = Math.sin(i * 12.9 + Math.floor(t * 6 + i * 0.37) * 78.2) > 0.1;
+        lg.fillStyle = lit ? (i % 7 ? '#00e5ff' : '#b6ff00') : '#0c1a1f';
+        lg.fillRect(6 + (i % 4) * 14, 4 + Math.floor(i / 4) * 5.2, 8, 2);
+      }
+      ledTex.needsUpdate = true;
+    };
+  }
+
+  for (const k of KEYS) {
+    const def = STATIONS[k], spot = SPOTS[k];
+    const group = new THREE.Group();
+    group.position.copy(spot.pos);
+    scene.add(group);
+    const pads = new THREE.Group();
+    scene.add(pads);
+    const anim = buildMachine(k, group);
+    const title = label('', 'st-tag', group, 0, k === 'litho' ? 3.2 : 2.6, 0);
+    const v: StationView = { group, title, inPiles: {}, anim, pads };
+    if (spot.outPad && def.makes) {
+      padMesh(ACID, spot.outPad, pads);
+      padLabel(`▲ Take ${ITEMS[def.makes].name}`, ACID, spot.outPad, pads);
+      v.outPile = new Pile(12);
+      v.outPile.group.position.copy(spot.outPad).setY(0.03);
+      pads.add(v.outPile.group);
+    }
+    if (spot.inPad) {
+      padMesh(CYAN, spot.inPad, pads);
+      padLabel(`▼ Drop ${Object.keys(def.needs).map(it => ITEMS[it as Item].name).join(' + ')}`, CYAN, spot.inPad, pads);
+      Object.keys(def.needs).forEach((it, i, all) => {
+        const p = new Pile(10);
+        p.group.position.copy(spot.inPad!).add(V((i - (all.length - 1) / 2) * 0.55, 0)).setY(0.03);
+        pads.add(p.group);
+        v.inPiles[it as Item] = p;
+      });
+    }
+    views[k] = v;
+  }
+  // shipping dock: roller door, a truck backed up to it, and the cash pad
+  const dock = new THREE.Group();
+  dock.position.copy(DOCK.pos);
+  dock.rotation.y = Math.PI; // door faces south, into the floor
+  scene.add(dock);
+  add(new THREE.BoxGeometry(5, 3, 0.3), M.black, 0, 1.5, 1.2, dock);
+  add(new THREE.BoxGeometry(3.2, 2.4, 0.05), std(0x3a3f46, 0.5, 0.8), 0, 1.2, 1.03, dock);
+  add(new THREE.BoxGeometry(2.2, 2.2, 3.6), M.white, 0, 1.5, 3.2, dock); // truck box
+  add(new THREE.BoxGeometry(5, 0.06, 0.06), neon(GOLD, 2), 0, 2.85, 1.03, dock);
+  for (let i = 0; i < 4; i++) add(new THREE.BoxGeometry(0.4, 0.05, 0.12), M.yellow, -1.5 + i, 0.03, -0.3, dock);
+  padMesh(GOLD, DOCK.pad, scene);
+  padLabel('$ Shipping dock: sell', GOLD, DOCK.pad, scene);
+  label('SHIPPING DOCK', 'st-tag', dock, 0, 3.4, 1);
+
+  // unlock pad for the next zone (moves as zones open)
+  const unlock = new THREE.Group();
+  scene.add(unlock);
+  padMesh(MAG, V(0, 0), unlock);
+  const unlockEl = label('', 'unlock-tag', unlock, 0, 0.3, 0);
+  const unlockFill = add(new THREE.CircleGeometry(PAD_R - 0.09, 48), new THREE.MeshBasicMaterial({ color: MAG, transparent: true, opacity: 0.45 }), 0, 0.018, 0, unlock);
+  unlockFill.rotation.x = -Math.PI / 2;
+
+  // ---- People ----
+  const loader = new GLTFLoader();
+  let model: GLTF | null = null;
+  interface Person { root: THREE.Group; mixer: THREE.AnimationMixer; idle: THREE.AnimationAction; walk: THREE.AnimationAction; walking: boolean; pile: Pile; carry: Item[] }
+  function makePerson(look: ReturnType<typeof ceoLook>, glasses?: THREE.Object3D | null): Person | null {
+    if (!model) return null;
+    const rig = SkeletonUtils.clone(model.scene);
+    rig.rotation.y = Math.PI; // the rig faces -z; people here face +z
+    const root = new THREE.Group();
+    root.add(rig);
+    let base: THREE.MeshStandardMaterial | undefined;
+    rig.traverse(o => { if ((o as THREE.SkinnedMesh).isSkinnedMesh && !o.name.includes('visor')) base = (o as THREE.SkinnedMesh).material as THREE.MeshStandardMaterial; });
+    const cloth = clothingMaterial(look, base);
+    rig.traverse(o => {
+      const m = o as THREE.SkinnedMesh;
+      if (!m.isSkinnedMesh) return;
+      if (m.name.includes('visor')) { m.visible = false; return; }
+      m.material = cloth.mat; m.castShadow = true; m.frustumCulled = false;
+    });
+    if (glasses) attachGlasses(root, glasses);
+    const mixer = new THREE.AnimationMixer(rig);
+    const clip = (n: string) => mixer.clipAction(THREE.AnimationClip.findByName(model!.animations, n)!);
+    const idle = clip('Idle'), walk = clip('Walk');
+    idle.play();
+    const pile = new Pile(14);
+    pile.group.position.set(0, 0.95, 0.42); // held in front of the chest
+    root.add(pile.group);
+    scene.add(root);
+    return { root, mixer, idle, walk, walking: false, pile, carry: [] };
+  }
+  const setWalking = (p: Person, w: boolean) => {
+    if (p.walking === w) return;
+    p.walking = w;
+    const [from, to] = w ? [p.idle, p.walk] : [p.walk, p.idle];
+    to.reset().play();
+    from.crossFadeTo(to, 0.25, false);
+  };
+
+  let player: Person | null = null;
+  const playerPos = V(-5.5, 1);
+  const ghost = new THREE.Group(); // stands in for the player until the model loads
+  scene.add(ghost);
+  const ghostPile = new Pile(14);
+  ghostPile.group.position.set(0, 0.95, 0.42);
+  ghost.add(ghostPile.group);
+
+  // engineers at the architecture desks (more as the lab is upgraded)
+  const engineers: Person[] = [];
+  const ENGINEER_SPOTS = [V(-9, -3.3), V(-5, -3.3), V(-8.2, -3.3), V(-5.8, -3.3)];
+  function syncEngineers() {
+    const want = Math.min(4, 1 + Math.floor(game.up.arch / 3));
+    while (model && engineers.length < want) {
+      const p = makePerson(staffLook(engineers.length + 3, CYAN));
+      if (!p) break;
+      const s = ENGINEER_SPOTS[engineers.length];
+      p.root.position.copy(s);
+      p.root.rotation.y = Math.PI; // facing the monitors
+      p.idle.time = Math.random() * 3;
+      engineers.push(p);
+    }
+  }
+
+  // hired workers: each one runs a route from a station's output to where its items go next
+  interface Worker extends Person { route: Key | null; state: 'toPick' | 'picking' | 'toDrop' | 'dropping' | 'toDock' | 'selling'; target: THREE.Vector3; wait: number; timer: number }
+  const workers: Worker[] = [];
+  const routes = () => (['arch', 'wafers', 'litho', 'dicer', 'assembly'] as Key[]).filter(k => unlocked(game, k));
+  function syncWorkers() {
+    while (model && workers.length < game.up.workers) {
+      const p = makePerson(staffLook(workers.length + 11, [ACID, GOLD, MAG, CYAN][workers.length % 4]));
+      if (!p) break;
+      p.root.position.copy(DOCK.pad).add(V(workers.length * 0.6 - 1.5, -1.5));
+      const w: Worker = { ...p, route: null, state: 'toPick', target: V(0, 0), wait: 0, timer: 0 };
+      workers.push(w);
+      const tag = document.createElement('div');
+      tag.className = 'carry-tag';
+      tag.textContent = 'Worker';
+      const o = new CSS2DObject(tag); o.position.set(0, 2.1, 0); w.root.add(o);
+    }
+    const r = routes();
+    workers.forEach((w, i) => { const nr = r[i % r.length] ?? null; if (nr !== w.route) { w.route = nr; w.state = 'toPick'; } });
+  }
+
+  // ---- Input: floating joystick anywhere on the screen (touch or mouse drag) + WASD/arrows ----
+  const keys = new Set<string>();
+  addEventListener('keydown', e => {
+    if (e.target instanceof Element && e.target.closest('input, textarea, select')) return;
+    const k = e.key.toLowerCase();
+    if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) { keys.add(k); e.preventDefault(); }
+  });
+  addEventListener('keyup', e => keys.delete(e.key.toLowerCase()));
+  addEventListener('blur', () => keys.clear());
+  const joy = { x: 0, y: 0, id: -1, ox: 0, oy: 0 };
+  const joyEl = document.createElement('div');
+  joyEl.className = 'joy';
+  joyEl.innerHTML = '<i></i>';
+  document.body.append(joyEl);
+  const knob = joyEl.firstElementChild as HTMLElement;
+  const JOY_R = 55;
+  renderer.domElement.addEventListener('pointerdown', e => {
+    joy.id = e.pointerId; joy.ox = e.clientX; joy.oy = e.clientY;
+    renderer.domElement.setPointerCapture(e.pointerId);
+    joyEl.style.left = `${e.clientX}px`; joyEl.style.top = `${e.clientY}px`;
+    joyEl.classList.add('on');
+  });
+  renderer.domElement.addEventListener('pointermove', e => {
+    if (e.pointerId !== joy.id) return;
+    let dx = e.clientX - joy.ox, dy = e.clientY - joy.oy;
+    const len = Math.hypot(dx, dy);
+    if (len > JOY_R) { dx *= JOY_R / len; dy *= JOY_R / len; }
+    joy.x = dx / JOY_R; joy.y = dy / JOY_R;
+    knob.style.transform = `translate(${dx}px, ${dy}px)`;
+  });
+  const joyEnd = (e: PointerEvent) => {
+    if (e.pointerId !== joy.id) return;
+    joy.id = -1; joy.x = joy.y = 0; knob.style.transform = ''; joyEl.classList.remove('on');
+  };
+  renderer.domElement.addEventListener('pointerup', joyEnd);
+  renderer.domElement.addEventListener('pointercancel', joyEnd);
+  let zoom = 1;
+  renderer.domElement.addEventListener('wheel', e => { zoom = THREE.MathUtils.clamp(zoom * (e.deltaY > 0 ? 1.1 : 0.9), 0.6, 1.6); }, { passive: true });
+
+  // ---- Collision: walls and machine footprints ----
+  function collide(p: THREE.Vector3) {
+    const R = 0.3;
+    p.x = THREE.MathUtils.clamp(p.x, BOUNDS.x0 + R, BOUNDS.x1 - R);
+    p.z = THREE.MathUtils.clamp(p.z, BOUNDS.z0 + R, BOUNDS.z1 - R);
+    const boxes: [THREE.Vector3, number, number][] = KEYS.filter(k => unlocked(game, k)).map(k => [SPOTS[k].pos, SPOTS[k].size[0] / 2 + R, SPOTS[k].size[1] / 2 + R]);
+    for (const [c, hx, hz] of boxes) {
+      const dx = p.x - c.x, dz = p.z - c.z;
+      if (Math.abs(dx) < hx && Math.abs(dz) < hz) {
+        if (hx - Math.abs(dx) < hz - Math.abs(dz)) p.x = c.x + Math.sign(dx || 1) * hx;
+        else p.z = c.z + Math.sign(dz || 1) * hz;
+      }
+    }
+  }
+
+  // ---- Sync game → scene ----
+  let shownZone = -1;
+  function syncZones() {
+    if (shownZone === game.zone) return;
+    shownZone = game.zone;
+    for (const k of KEYS) { const on = unlocked(game, k); views[k].group.visible = views[k].pads.visible = on; }
+    zoneFloors.forEach((f, i) => { f.visible = i <= game.zone; });
+    const next = ZONES[game.zone + 1];
+    unlock.visible = !!next;
+    if (next) unlock.position.copy(UNLOCK_AT[game.zone + 1]);
+    syncWorkers();
+  }
+  function syncLabels() {
+    for (const k of KEYS) {
+      const v = views[k], s = game.st[k], def = STATIONS[k];
+      if (!unlocked(game, k)) continue;
+      const stock = k === 'dc' ? `${game.dc}/${DC_SLOTS} cards running` : Object.keys(def.needs).map(it => `${ITEMS[it as Item].name} ${s.inbox[it as Item] ?? 0}`).join(' · ');
+      v.title.innerHTML = `<b>${def.name}</b> <i>Lv ${game.up[k] + 1}</i>${stock ? `<span>${stock}</span>` : ''}`;
+      if (v.outPile) v.outPile.set(Array<Item>(s.out).fill(def.makes!));
+      for (const [it, p] of Object.entries(v.inPiles)) p!.set(Array<Item>(s.inbox[it as Item] ?? 0).fill(it as Item));
+    }
+    const next = ZONES[game.zone + 1];
+    if (next) {
+      unlockEl.innerHTML = `<b>🔒 ${next.name}</b><span>$${fmt(next.cost - game.unlockPaid)}</span>`;
+      unlockFill.scale.setScalar(Math.max(0.001, game.unlockPaid / next.cost));
+    }
+  }
+
+  // floating "+$" popups
+  function popCash(text: string, at: THREE.Vector3) {
+    const el = Object.assign(document.createElement('div'), { className: 'cash-pop', textContent: text });
+    const o = new CSS2DObject(el);
+    o.position.set(at.x, 2.2, at.z);
+    scene.add(o);
+    setTimeout(() => { scene.remove(o); el.remove(); }, 900);
+  }
+
+  // what is under a spot on the floor
+  type PadHit = { kind: 'take' | 'drop'; key: Key } | { kind: 'sell' } | { kind: 'unlock' } | null;
+  function padAt(p: THREE.Vector3): PadHit {
+    const near = (q: THREE.Vector3) => Math.hypot(p.x - q.x, p.z - q.z) < PAD_R;
+    if (near(DOCK.pad)) return { kind: 'sell' };
+    if (unlock.visible && near(unlock.position)) return { kind: 'unlock' };
+    for (const k of KEYS) {
+      if (!unlocked(game, k)) continue;
+      const s = SPOTS[k];
+      if (s.outPad && near(s.outPad)) return { kind: 'take', key: k };
+      if (s.inPad && near(s.inPad)) return { kind: 'drop', key: k };
+    }
+    return null;
+  }
+  // one transfer per call; returns true if something moved
+  function act(hit: PadHit, carry: Item[], cap: number, pos: THREE.Vector3, isPlayer: boolean): boolean {
+    if (!hit) return false;
+    if (hit.kind === 'take') return !!take(game, hit.key, carry, cap);
+    if (hit.kind === 'drop') return !!drop(game, hit.key, carry);
+    if (hit.kind === 'sell') {
+      const cash = sell(game, carry);
+      if (cash) { popCash(`+$${fmt(cash)}`, pos); hooks.onSell(cash); }
+      return cash > 0;
+    }
+    if (!isPlayer) return false;
+    const before = game.cash;
+    if (payUnlock(game, Math.max(25, ZONES[game.zone + 1].cost / 40))) { syncZones(); hooks.onUnlock(game.zone); return true; }
+    return game.cash < before;
+  }
+
+  // ---- Main loop ----
+  const clock = new THREE.Clock();
+  let t = 0, actT = 0, labelT = 0;
+  const camPos = new THREE.Vector3(), camLook = new THREE.Vector3(), tmp = new THREE.Vector3();
+  function stepWorker(w: Worker, dt: number) {
+    if (!w.route) { setWalking(w, false); return; }
+    const spot = SPOTS[w.route], cap = workerCap(game);
+    const item = STATIONS[w.route].makes!;
+    const dest = consumer(game, item);
+    const goal = w.state === 'toPick' || w.state === 'picking' ? spot.outPad! : w.state === 'toDock' || w.state === 'selling' ? DOCK.pad : SPOTS[dest ?? 'arch'].inPad ?? DOCK.pad;
+    const to = tmp.copy(goal).sub(w.root.position).setY(0);
+    const dist = to.length();
+    if (dist > 0.35) {
+      const step = Math.min(dist, workerSpeed(game) * dt);
+      w.root.position.addScaledVector(to.normalize(), step);
+      w.root.rotation.y = Math.atan2(to.x, to.z);
+      setWalking(w, true);
+      return;
+    }
+    setWalking(w, false);
+    if (w.state === 'toPick') w.state = 'picking';
+    if (w.state === 'toDrop') w.state = 'dropping';
+    if (w.state === 'toDock') w.state = 'selling';
+    w.timer -= dt;
+    if (w.timer > 0) return;
+    w.timer = 0.18;
+    if (w.state === 'picking') {
+      const got = take(game, w.route, w.carry, cap);
+      w.wait = got ? 0 : w.wait + 0.18;
+      if (w.carry.length >= cap || (w.carry.length && w.wait > 1.5)) w.state = dest ? 'toDrop' : 'toDock';
+    } else if (w.state === 'dropping') {
+      if (!dest || !drop(game, dest, w.carry)) {
+        if (!w.carry.length) w.state = 'toPick';
+        else if (w.carry.some(it => ITEMS[it].price > 0) && (w.wait += 0.18) > 3) { w.wait = 0; w.state = 'toDock'; } // next station full: sell instead
+      } else if (!w.carry.length) w.state = 'toPick';
+    } else if (w.state === 'selling') {
+      const cash = sell(game, w.carry);
+      if (cash) { popCash(`+$${fmt(cash)}`, w.root.position); hooks.onSell(cash); }
+      if (!w.carry.length || !cash) { w.state = 'toPick'; w.carry.length = 0; } // unsellable leftovers are discarded
+    }
+  }
+
+  function frame() {
+    const dt = Math.min(clock.getDelta(), 0.05);
+    t += dt;
+    // player movement, relative to the fixed camera (screen up = north)
+    let mx = joy.x, mz = joy.y;
+    if (keys.has('a') || keys.has('arrowleft')) mx -= 1;
+    if (keys.has('d') || keys.has('arrowright')) mx += 1;
+    if (keys.has('w') || keys.has('arrowup')) mz -= 1;
+    if (keys.has('s') || keys.has('arrowdown')) mz += 1;
+    const amt = Math.min(1, Math.hypot(mx, mz));
+    const body = player?.root ?? ghost;
+    if (amt > 0.12) {
+      playerPos.x += (mx / Math.hypot(mx, mz)) * walkSpeed(game) * amt * dt;
+      playerPos.z += (mz / Math.hypot(mx, mz)) * walkSpeed(game) * amt * dt;
+      collide(playerPos);
+      body.rotation.y = Math.atan2(mx, mz);
+    }
+    body.position.copy(playerPos);
+    if (player) { setWalking(player, amt > 0.12); player.walk.timeScale = 0.6 + amt * 0.8 * (walkSpeed(game) / 3.2); }
+
+    // standing on a pad moves items every 0.1 s (slower while walking through)
+    actT -= dt;
+    if (actT <= 0) {
+      const moved = act(padAt(playerPos), game.carry, carryCap(game), playerPos, true);
+      actT = moved ? 0.1 : 0.05;
+      if (moved) hooks.onChange();
+    }
+    (player?.pile ?? ghostPile).set(game.carry);
+    for (const w of workers) { stepWorker(w, dt); w.pile.set(w.carry); w.mixer.update(dt); }
+    for (const p of [player, ...engineers]) p?.mixer.update(dt);
+
+    for (const k of KEYS) if (unlocked(game, k)) {
+      const s = game.st[k];
+      views[k].anim(t, dt, s.t > 0 || k === 'dc' && game.dc > 0);
+    }
+    labelT -= dt;
+    if (labelT <= 0) { labelT = 0.2; syncLabels(); drawScreen(t); }
+
+    // camera follows from behind and above
+    const aspect = innerWidth / innerHeight;
+    const dist = (aspect < 1 ? 1.2 : 1.15) * zoom;
+    camPos.set(playerPos.x, 13 * dist, playerPos.z - 1.8 + 9 * dist); // look a little ahead so machines clear the HUD
+    camera.position.lerp(camPos, 1 - Math.exp(-dt * 6));
+    camLook.lerp(tmp.copy(playerPos).setY(0.5).add(V(0, -1.8)), 1 - Math.exp(-dt * 6));
+    camera.lookAt(camLook);
+    sun.position.set(playerPos.x - 6, 16, playerPos.z + 8);
+    sun.target.position.copy(playerPos);
+
+    composer.render();
+    labels.render(scene, camera);
+    requestAnimationFrame(frame);
+  }
+
+  function resize() {
+    const w = container.clientWidth, h = container.clientHeight;
+    renderer.setSize(w, h); composer.setSize(w, h); labels.setSize(w, h);
+    bloom.resolution.set(w / 2, h / 2);
+    camera.aspect = w / h; camera.updateProjectionMatrix();
+  }
+  addEventListener('resize', resize);
+  resize();
+  camera.position.set(playerPos.x, 13, playerPos.z + 9);
+  camLook.copy(playerPos);
+  syncZones();
+  syncLabels();
+  frame();
+
+  Promise.all([loader.loadAsync(`${ASSET}Person.glb`), loader.loadAsync(`${ASSET}models/round_spectacles.glb`).then(g => g.scene).catch(() => null)]).then(([gltf, specs]) => {
+    model = gltf;
+    player = makePerson(ceoLook(2), specs);
+    scene.remove(ghost);
+    syncEngineers();
+    syncWorkers();
+  });
+  loader.loadAsync(`${ASSET}models/potted_plant_04.glb`).then(g => {
+    for (const [x, z] of [[-11.3, -8.3], [-11.3, 4.4], [1.6, -8.3], [22.3, -2.4], [5.6, 13.3]]) { const c = g.scene.clone(); c.position.set(x, 0, z); scene.add(c); }
+  }).catch(() => {});
+
+  return {
+    /** Call after upgrades or unlocks so workers, engineers and zones match the game. */
+    sync() { shownZone = -1; syncZones(); syncEngineers(); syncLabels(); },
+  };
+}

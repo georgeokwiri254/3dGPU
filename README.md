@@ -10,7 +10,7 @@ Runs on PC, Android and iPhone in the browser. Three.js + TypeScript + Vite.
 ```sh
 npm install
 npm run dev     # local game at http://localhost:5173
-npm test        # simulation checks
+npm test        # game rule checks
 npm run build   # static site in dist/
 ```
 
