@@ -32,7 +32,6 @@ const world = createWorld($('stage'), game, {
 });
 
 // ---- HUD ----
-const lastMult: Record<string, number> = {};
 function renderHud() {
   $('cash').textContent = fmt(game.cash);
   $('goal').textContent = objective(game);
@@ -41,12 +40,9 @@ function renderHud() {
   $('zoneCost').textContent = next ? `$${fmt(next.cost)}` : game.dc ? `+$${fmt(dcIncome(game))}/s` : '';
   $('zoneFill').style.width = next ? `${Math.min(100, (game.cash + game.unlockPaid) / next.cost * 100)}%` : '100%';
   $('carry').textContent = game.carry.length ? `${game.carry.length}/${carryCap(game)}` : '';
-  // the two most valuable items you can currently make
-  const shown = SELLABLE.filter(it => Object.values(STATIONS).some(s => s.makes === it && s.zone <= game.zone)).slice(-2);
-  $('marketPill').innerHTML = shown.map(it => {
-    const m = saleMult(game, it), dir = m >= (lastMult[it] ?? m) ? '▲' : '▼';
-    return `<span>${ITEMS[it].name} <b>$${fmt(price(game, it))}</b> <b class="${m >= 1 ? 'up' : 'down'}">×${m.toFixed(2)} ${dir}</b></span>`;
-  }).join('');
+  // operating income, as in CPU vs GPU (revenue minus production, power, marketing, executives and R&D)
+  const op = game.fin.opPS;
+  $('marketPill').innerHTML = `<span>Op. income <b class="${op >= 0 ? 'up' : 'down'}">${op < 0 ? '−' : '+'}$${fmt(Math.abs(op))}/s</b></span><span>Revenue <b>$${fmt(game.fin.revPS)}/s</b></span>`;
   const canBuy = UP_KEYS.some(u => upAvailable(game, u) && game.up[u] < UPGRADES[u].max && game.cash >= upCost(game, u));
   document.querySelector('[data-open="upgrades"]')!.classList.toggle('can', canBuy);
   if (!$('upgrades').hidden) renderUpgrades();
@@ -260,7 +256,6 @@ setInterval(() => {
   if ((hudT += 0.1) >= 0.5) {
     hudT = 0;
     renderHud();
-    for (const it of SELLABLE) lastMult[it] = saleMult(game, it);
   }
 }, 100);
 const autosave = setInterval(save, 5000);

@@ -219,4 +219,10 @@ assert.notEqual(listDivision(dv, 'pc', 0.49), ''); // must keep 51%
 dv.cash = 1e12; assert.equal(takePrivate(dv, 'pc'), ''); assert.equal(outside(dv, 'pc'), 0);
 import { financeHtml } from './bizui.ts';
 assert.ok(financeHtml(ip).includes('NVDA') && financeHtml(newGame()).includes('Seed'));
+// the books: sales and costs reach the income statement, and a quarter closes into the history
+import { opIncome, revenueOf } from './finance.ts';
+const bk = newGame(); bk.cash = 1e6; sell(bk, ['card']); tick(bk, 1);
+assert.ok(revenueOf(bk.fin.books) > 0 && opIncome(bk.fin.books) <= revenueOf(bk.fin.books));
+bk.fin.day = 95; tick(bk, 0.01); assert.equal(bk.fin.stmts.length, 1);
+assert.ok(financeHtml(bk).includes('Income statement') && financeHtml(bk).includes('Balance sheet'));
 console.log('finance screen renders');

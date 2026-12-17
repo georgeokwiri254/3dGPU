@@ -2,6 +2,7 @@
 // data centre power, and the upgradable sub-systems inside every section. Mirrors the CPU vs GPU game.
 import type { Game, Item, Key } from './game.ts';
 import type { Decision } from './execs.ts';
+import { book } from './finance.ts';
 import { lithoTier, STATIONS, UPGRADES, SELLABLE } from './game.ts';
 
 // ---------------------------------------------------------------- market: real companies
@@ -176,7 +177,7 @@ export function hire(g: Game, e: Exec): string {
   if (g.biz.execs[e.role]) return 'That seat is taken: let the current one go first.';
   const fee = execFee(e);
   if (g.cash < fee) return `The signing fee is $${Math.round(fee).toLocaleString('en-US')}.`;
-  g.cash -= fee; g.biz.execs[e.role] = structuredClone(e);
+  g.cash -= fee; book(g, 'salaries', fee); g.biz.execs[e.role] = structuredClone(e);
   g.biz.pool = g.biz.pool.filter(x => x.name !== e.name);
   return '';
 }
@@ -184,7 +185,7 @@ export const fire = (g: Game, r: Role) => { delete g.biz.execs[r]; };
 export function maxTraits(g: Game, r: Role): string {
   const e = g.biz.execs[r]; if (!e) return 'Nobody in that seat.';
   const c = maxTraitsCost(e); if (g.cash < c) return `Executive coaching costs $${Math.round(c).toLocaleString('en-US')}.`;
-  g.cash -= c; e.sk = { strat: 100, tech: 100, mkt: 100, ops: 100 };
+  g.cash -= c; book(g, 'salaries', c); e.sk = { strat: 100, tech: 100, mkt: 100, ops: 100 };
   return '';
 }
 
@@ -248,7 +249,7 @@ export function train(g: Game, s: ModelSize, open: boolean): string {
   if (g.biz.training) return 'Already training a model.';
   if (g.lab < m.gpus) return `Needs ${m.gpus} GPUs in the lab (you have ${g.lab}).`;
   if (g.cash < m.cost) return `Training costs $${m.cost.toLocaleString('en-US')} (compute, data, researchers).`;
-  g.cash -= m.cost;
+  g.cash -= m.cost; book(g, 'rnd', m.cost);
   const t = trainTime(g, s);
   g.biz.training = { size: s, open, left: t, total: t };
   return '';
@@ -264,8 +265,8 @@ export const modelRP = (g: Game) => 1 + Math.min(0.3, g.biz.models.filter(m => m
 // ---------------------------------------------------------------- per-second business tick
 export function bizTick(g: Game, dt: number, rand: () => number, revenue: number) {
   const b = g.biz;
-  g.cash -= revenue * mktPct(g);
-  for (const r of ROLES) { const e = b.execs[r]; if (e) g.cash -= execSalary(e) * dt; }
+  g.cash -= revenue * mktPct(g); book(g, 'marketing', revenue * mktPct(g));
+  for (const r of ROLES) { const e = b.execs[r]; if (e) { g.cash -= execSalary(e) * dt; book(g, 'salaries', execSalary(e) * dt); } }
   b.brand += (brandTarget(g) - b.brand) * Math.min(1, 0.01 * dt);
   if ((b.poolT -= dt) <= 0) refreshPool(g, rand);
   // rivals answer your market share with their prices
@@ -289,6 +290,6 @@ export function bizTick(g: Game, dt: number, rand: () => number, revenue: number
 export function buySub(g: Game, k: Key, id: string): boolean {
   const key = `${k}.${id}`, lvl = g.biz.sub[key] ?? 0, c = subCost(g, k, id);
   if (lvl >= SUB_MAX || g.cash < c || !SUBS[k].some(s => s.id === id) || STATIONS[k].zone > g.zone) return false;
-  g.cash -= c; g.biz.sub[key] = lvl + 1;
+  g.cash -= c; g.biz.sub[key] = lvl + 1; book(g, 'capex', c);
   return true;
 }

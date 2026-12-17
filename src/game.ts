@@ -1,5 +1,5 @@
 // Pure game rules: no DOM, no Three.js, so they run in Node tests.
-import { type Fin, newFin, finTick, year, divOf, outside, noteRevenue } from './finance.ts';
+import { type Fin, newFin, finTick, year, divOf, outside, noteRevenue, book } from './finance.ts';
 import { execTick } from './execs.ts';
 import { type Biz, newBiz, saleMult, mktPct, subLvl, execSpeed, execRP, execResCost, dcPower, apiIncome, modelRP, bizTick } from './biz.ts';
 // Carry-and-drop tycoon: stations make items, you (and hired workers) carry them to the next station or the dock.
@@ -207,11 +207,13 @@ export function tick(g: Game, dt: number, rand: () => number = Math.random) {
       const extra = (g.biz.frac[k] ?? 0) + def.n * batches * 0.05 * subLvl(g, k, 'yield'); // better yield: some batches give an extra item
       s.out += def.n * batches + Math.floor(extra);
       g.biz.frac[k] = extra % 1;
-      g.cash -= Math.min(g.cash, runCost(g, k) * batches);
+      const rc = Math.min(g.cash, runCost(g, k) * batches); g.cash -= rc; book(g, 'cogs', rc);
     }
   }
   const dcI = dcIncome(g) * dt, apiI = apiIncome(g) * dt;
   noteRevenue(g, 'cloud', Math.max(0, dcI)); noteRevenue(g, 'ai', apiI);
+  book(g, 'cloud', dcGross(g) * dt); book(g, 'power', dcGross(g) * dt - dcI); book(g, 'ai', apiI);
+  book(g, 'minority', Math.max(0, dcI) * outside(g, 'cloud') + apiI * outside(g, 'ai'));
   const income = dcI * (1 - outside(g, 'cloud')) + apiI * (1 - outside(g, 'ai'));
   g.cash += income; g.earned += income;
   g.rp += rpRate(g) * dt;
@@ -247,6 +249,7 @@ export function sell(g: Game, carry: Item[]): number {
   const [it] = carry.splice(i, 1), d = divOf(it), gross = price(g, it) * (1 - mktPct(g)); // the marketing budget is a share of sales
   noteRevenue(g, d, gross);
   const cash = gross * (1 - outside(g, d)); // a listed division shares its sales with outside shareholders
+  book(g, 'sales', price(g, it)); book(g, 'marketing', price(g, it) - gross); book(g, 'minority', gross - cash);
   g.cash += cash; g.earned += cash;
   return cash;
 }
@@ -256,7 +259,7 @@ export function payUnlock(g: Game, amount: number): boolean {
   const z = ZONES[g.zone + 1];
   if (!z) return false;
   const pay = Math.min(amount, g.cash, z.cost - g.unlockPaid);
-  g.cash -= pay; g.unlockPaid += pay;
+  g.cash -= pay; g.unlockPaid += pay; book(g, 'capex', pay);
   if (g.unlockPaid < z.cost) return false;
   g.zone++; g.unlockPaid = 0;
   return true;
@@ -265,7 +268,7 @@ export function payUnlock(g: Game, amount: number): boolean {
 export function buyUpgrade(g: Game, u: Up): boolean {
   const c = upCost(g, u);
   if (!upAvailable(g, u) || g.up[u] >= UPGRADES[u].max || g.cash < c) return false;
-  g.cash -= c; g.up[u]++;
+  g.cash -= c; g.up[u]++; book(g, 'capex', c);
   return true;
 }
 
@@ -468,6 +471,6 @@ const START = 2017;
 export function buyResearch(g: Game, t: Track): boolean {
   const c = resCost(g, t);
   if (g.res[t] >= RESEARCH[t].tiers.length - 1 || year(g) < resYear(t, g.res[t] + 1) || g.rp < c.rp || g.cash < c.cash) return false;
-  g.rp -= c.rp; g.cash -= c.cash; g.res[t]++;
+  g.rp -= c.rp; g.cash -= c.cash; g.res[t]++; book(g, 'rnd', c.cash);
   return true;
 }

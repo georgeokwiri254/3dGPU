@@ -187,7 +187,7 @@ export class Pile {
   group = new THREE.Group();
   private key = '';
   private max: number;
-  constructor(max = 16) { this.max = max; }
+  constructor(max = 16) { this.max = max; this.group.scale.setScalar(0.72); } // products a size smaller
   set(items: Item[]) {
     const shown = items.slice(-this.max), key = shown.join();
     if (key === this.key) return;

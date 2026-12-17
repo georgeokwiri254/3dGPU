@@ -196,3 +196,10 @@ details.proc ol b { color: #fff; }
 .buy.sm { padding: 6px 10px; font-size: 12px; min-width: 0; }
 .dec { display: flex; gap: 6px; align-items: center; padding: 6px 0; border-bottom: 1px solid #ffffff14; }
 .dec > span { flex: 1; display: flex; flex-direction: column; gap: 2px; font-size: 13px; }
+.fs-wrap { overflow-x: auto; }
+.fs { width: 100%; border-collapse: collapse; font-size: 12px; }
+.fs th, .fs td { padding: 3px 6px; text-align: right; white-space: nowrap; }
+.fs th:first-child, .fs td:first-child { text-align: left; color: #b8c4cc; }
+.fs th { color: #7f8c95; font-weight: 600; }
+.fs tr.tot td { border-top: 1px solid #ffffff2a; font-weight: 700; color: #fff; }
+.fs .down { color: #ff6b8b; }

@@ -6,7 +6,7 @@ import {
 } from './biz.ts';
 import {
   SPEEDS, dateText, year, companyValue, yourWorth, loanRate, loanOffer, LOAN_SHARES, debtLimit, ROUNDS, roundCash, IPO_MIN, IPO_PCTS, IPO_PRICES, ipoCash, marketCap,
-  STOCKS, stockPx, portfolio, DIVS, DIV_PCTS, divValue, outside, type Div,
+  STOCKS, stockPx, portfolio, DIVS, DIV_PCTS, divValue, outside, type Div, revenueOf, opIncome, netIncome, quarterName, type Books, type Line,
 } from './finance.ts';
 import { advice, BUDGETS } from './execs.ts';
 import { ITEMS, STATIONS, SELLABLE, RESEARCH, DC_INCOME, basePrice, price, dcGross, dcIncome, runCost, fmt, type Game, type Key, type Item } from './game.ts';
@@ -114,14 +114,36 @@ export function stationExtras(g: Game, k: Key): string {
 }
 
 // ---------------------------------------------------------------- finance screen
+/** Income statement, balance sheet and cash flow: this quarter so far and the last four quarters. */
+function statementsHtml(g: Game): string {
+  const f = g.fin, cols: [string, Books][] = [['This qtr', f.books], ...f.stmts.map(s => [quarterName(s.q), s.b] as [string, Books])];
+  const m = (n: number) => `<span class="${n < 0 ? 'down' : ''}">${n < 0 ? '−' : ''}$${fmt(Math.abs(n))}</span>`;
+  const tr = (name: string, fn: (b: Books) => number, cls = '') => `<tr class="${cls}"><td>${name}</td>${cols.map(([, b]) => `<td>${m(fn(b))}</td>`).join('')}</tr>`;
+  const ln = (l: Line, sign = 1) => (b: Books) => sign * (b[l] ?? 0);
+  const head = `<tr><th></th>${cols.map(([n]) => `<th>${n}</th>`).join('')}</tr>`;
+  const assets = g.cash + portfolio(g) + f.plant;
+  return `<div class="seg-card"><h3>📊 Income statement</h3><div class="fs-wrap"><table class="fs">${head}
+      ${tr('Product sales', ln('sales'))}${tr('Cloud compute', ln('cloud'))}${tr('AI model API', ln('ai'))}${tr('Revenue', revenueOf, 'tot')}
+      ${tr('Production costs', ln('cogs', -1))}${tr('Data-centre power', ln('power', -1))}${tr('Marketing', ln('marketing', -1))}${tr('Executives', ln('salaries', -1))}${tr('R&D', ln('rnd', -1))}
+      ${tr('Operating income', opIncome, 'tot')}${tr('Interest', ln('interest', -1))}${tr('Minority shareholders', ln('minority', -1))}${tr('Net income', netIncome, 'tot')}</table></div></div>
+    <div class="seg-card"><h3>💵 Cash flow</h3><div class="fs-wrap"><table class="fs">${head}
+      ${tr('From operations', netIncome)}${tr('Plant & upgrades', ln('capex', -1))}${tr('Shares bought / sold', ln('invest', -1))}
+      ${tr('Loans', ln('debt'))}${tr('Equity raised', ln('equity'))}
+      ${tr('Net cash flow', b => netIncome(b) - (b.capex ?? 0) - (b.invest ?? 0) + (b.debt ?? 0) + (b.equity ?? 0), 'tot')}</table></div></div>
+    <div class="seg-card"><h3>🏛️ Balance sheet <small class="muted">today</small></h3>
+      <table class="fs"><tr><td>Cash</td><td>${m(g.cash)}</td></tr><tr><td>Shares in other companies</td><td>${m(portfolio(g))}</td></tr><tr><td>Plant & equipment (after depreciation)</td><td>${m(f.plant)}</td></tr>
+      <tr class="tot"><td>Total assets</td><td>${m(assets)}</td></tr><tr><td>Bank debt</td><td>${m(-f.debt)}</td></tr><tr class="tot"><td>Shareholders' equity</td><td>${m(assets - f.debt)}</td></tr></table></div>`;
+}
+
 export function financeHtml(g: Game): string {
   const f = g.fin, v = companyValue(g), row = (a: string, b: string) => `<div class="mk-row"><b>${a}</b><span>${b}</span><span></span></div>`;
   const r = ROUNDS[f.round];
   return `<div class="biz-top">
       <div><b>📅 ${dateText(g)}</b> <small class="muted">game speed</small><div class="seg">${SPEEDS.map((d, i) => `<button data-speed="${i}" class="${f.speed === i ? 'on' : ''}">${d} day${d > 1 ? 's' : ''}/s</button>`).join('')}</div>
       <small class="muted">New GPU generations and research arrive in their real years; loan interest is charged every day.</small></div>
-      ${row('Company value', money(v))}${row('Your stake', `${pct(f.stake)} = ${money(yourWorth(g))}`)}${row('Revenue', `${money(f.revPS)}/s`)}${row('Shares you own in others', money(portfolio(g)))}
+      ${row('Operating income', `${money(f.opPS)}/s`)}${row('Company value', money(v))}${row('Your stake', `${pct(f.stake)} = ${money(yourWorth(g))}`)}${row('Revenue', `${money(f.revPS)}/s`)}${row('Shares you own in others', money(portfolio(g)))}
     </div>
+    ${statementsHtml(g)}
     <div class="seg-card"><h3>🏦 Bank loans</h3>
       ${row('Debt', `${money(f.debt)} of ${money(debtLimit(g))} limit`)}${row('Interest rate', `${(loanRate(g) * 100).toFixed(1)}% a year (${year(g) < 2022 ? 'cheap money era' : 'higher-rate era'})`)}
       <div class="row-btns">${LOAN_SHARES.map((_, i) => `<button class="buy" data-fin="loan:${i}" ${loanOffer(g, i) < 1000 ? 'disabled' : ''}>Borrow ${money(loanOffer(g, i))}</button>`).join('')}

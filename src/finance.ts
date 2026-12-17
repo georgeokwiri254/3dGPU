@@ -9,9 +9,10 @@ export interface Fin {
   ipo: { shares: number; px: number } | null;
   stocks: Record<string, { px: number; sh: number }>;
   revPS: number; lastEarned: number; qStart: number; quarter: number;
+  books: Books; stmts: { q: number; b: Books }[]; opPS: number; opAcc: number; plant: number;
   divRev: Partial<Record<Div, number>>; divAcc: Partial<Record<Div, number>>; divs: Partial<Record<Div, { sold: number; px: number }>>;
 }
-export const newFin = (): Fin => ({ day: 0, speed: 1, debt: 0, stake: 1, round: 0, ipo: null, stocks: {}, revPS: 0, lastEarned: 0, qStart: 0, quarter: 0, divRev: {}, divAcc: {}, divs: {} });
+export const newFin = (): Fin => ({ day: 0, speed: 1, debt: 0, stake: 1, round: 0, ipo: null, stocks: {}, revPS: 0, lastEarned: 0, qStart: 0, quarter: 0, books: {}, stmts: [], opPS: 0, opAcc: 0, plant: 0, divRev: {}, divAcc: {}, divs: {} });
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 export const year = (g: Game) => START_YEAR + g.fin.day / 365;
@@ -37,13 +38,13 @@ export const loanOffer = (g: Game, i: number) => Math.max(0, Math.min(companyVal
 export function borrow(g: Game, i: number): string {
   const a = loanOffer(g, i);
   if (a < 1000) return 'The bank will not lend more: pay some debt back or grow the company first.';
-  g.fin.debt += a; g.cash += a;
+  g.fin.debt += a; g.cash += a; book(g, 'debt', a);
   return '';
 }
 export function repay(g: Game): string {
   const a = Math.min(g.cash, g.fin.debt);
   if (a <= 0) return g.fin.debt ? 'No cash to repay with.' : 'You have no debt.';
-  g.fin.debt -= a; g.cash -= a;
+  g.fin.debt -= a; g.cash -= a; book(g, 'debt', -a);
   return '';
 }
 
@@ -62,7 +63,7 @@ export function raise(g: Game): string {
   if (!r) return 'All private rounds are done: go public next.';
   if (g.fin.ipo) return 'You are already listed on the stock market.';
   if (companyValue(g) < r.min) return `${r.lead} invests once you are worth $${(r.min / 1e6).toFixed(1)}M.`;
-  g.cash += roundCash(g, r); g.fin.stake *= 1 - r.pct; g.fin.round++;
+  book(g, 'equity', roundCash(g, r)); g.cash += roundCash(g, r); g.fin.stake *= 1 - r.pct; g.fin.round++;
   return '';
 }
 
@@ -78,10 +79,25 @@ export function goPublic(g: Game, pct = 0.15, k = 1): string {
   if (g.fin.ipo) return 'Already listed.';
   if (companyValue(g) < IPO_MIN) return 'Banks take you public once you are worth $1B.';
   const v = companyValue(g);
-  g.cash += ipoCash(g, pct, k); g.fin.stake *= 1 - pct;
+  book(g, 'equity', ipoCash(g, pct, k)); g.cash += ipoCash(g, pct, k); g.fin.stake *= 1 - pct;
   g.fin.ipo = { shares: 1e9, px: v / (1 - pct) / 1e9 * k }; // then it moves towards fair value
   return '';
 }
+
+// ---------------------------------------------------------------- the books (as in CPU vs GPU: income statement, balance sheet, cash flow)
+export type Line = 'sales' | 'cloud' | 'ai' | 'cogs' | 'power' | 'marketing' | 'salaries' | 'rnd' | 'interest' | 'minority' | 'capex' | 'invest' | 'debt' | 'equity';
+export type Books = Partial<Record<Line, number>>;
+export const REVENUE: Line[] = ['sales', 'cloud', 'ai'], OPEX: Line[] = ['cogs', 'power', 'marketing', 'salaries', 'rnd'];
+/** Record money in this quarter's books. Revenue and costs both count as positive amounts. */
+export function book(g: Game, l: Line, v: number) {
+  const f = g.fin; f.books[l] = (f.books[l] ?? 0) + v;
+  if (REVENUE.includes(l)) f.opAcc += v; else if (OPEX.includes(l)) f.opAcc -= v;
+  if (l === 'capex') f.plant += v;
+}
+const sum = (b: Books, ls: Line[]) => ls.reduce((a, l) => a + (b[l] ?? 0), 0);
+export const revenueOf = (b: Books) => sum(b, REVENUE);
+export const opIncome = (b: Books) => revenueOf(b) - sum(b, OPEX);
+export const netIncome = (b: Books) => opIncome(b) - (b.interest ?? 0) - (b.minority ?? 0);
 
 // ---------------------------------------------------------------- divisions: spin off and list them on their own
 export type Div = 'gpu' | 'cpu' | 'mobile' | 'pc' | 'robots' | 'cloud' | 'ai';
@@ -105,7 +121,7 @@ export function listDivision(g: Game, d: Div, pct: number): string {
   const v = divValue(g, d), sold = outside(g, d);
   if (v < 1e6) return 'It needs more sales first (worth at least $1M).';
   if (sold + pct > 0.49 + 1e-9) return 'You always keep at least 51% of a division.';
-  g.cash += v * pct * 0.9 * (1 - IPO_FEE); // priced 10% below value, minus the banks' fee
+  g.cash += v * pct * 0.9 * (1 - IPO_FEE); book(g, 'equity', v * pct * 0.9 * (1 - IPO_FEE)); // priced 10% below value, minus the banks' fee
   g.fin.divs[d] = { sold: sold + pct, px: v / 1e8 };
   return '';
 }
@@ -114,14 +130,14 @@ export function takePrivate(g: Game, d: Div): string {
   const sold = outside(g, d); if (!sold) return 'It is not listed.';
   const c = divValue(g, d) * sold * 1.25;
   if (g.cash < c) return `Buying everyone out costs $${Math.round(c).toLocaleString('en-US')}.`;
-  g.cash -= c; delete g.fin.divs[d];
+  g.cash -= c; book(g, 'equity', -c); delete g.fin.divs[d];
   return '';
 }
 /** Sell 5% more of the company to the market for cash. */
 export function secondary(g: Game): string {
   if (!g.fin.ipo) return 'List on the stock market first.';
   if (g.fin.stake < 0.2) return 'Selling more would cost you control of the company.';
-  g.cash += marketCap(g) * 0.05; g.fin.stake *= 0.95;
+  book(g, 'equity', marketCap(g) * 0.05); g.cash += marketCap(g) * 0.05; g.fin.stake *= 0.95;
   return '';
 }
 /** Buy back 2% of the company: your stake goes up. */
@@ -129,7 +145,7 @@ export function buyback(g: Game): string {
   if (!g.fin.ipo) return 'List on the stock market first.';
   const c = marketCap(g) * 0.02;
   if (g.cash < c) return `A buyback of 2% costs $${Math.round(c).toLocaleString('en-US')}.`;
-  g.cash -= c; g.fin.stake = Math.min(1, g.fin.stake / 0.98);
+  g.cash -= c; book(g, 'equity', -c); g.fin.stake = Math.min(1, g.fin.stake / 0.98);
   return '';
 }
 
@@ -146,13 +162,13 @@ export function buyStock(g: Game, sym: string, cash: number): string {
   const px = stockPx(g, sym), sh = Math.floor(Math.min(cash, g.cash) / px);
   if (sh < 1) return 'Not enough cash for one share.';
   const st = g.fin.stocks[sym] ??= { px, sh: 0 };
-  st.sh += sh; g.cash -= sh * px;
+  st.sh += sh; g.cash -= sh * px; book(g, 'invest', sh * px);
   return '';
 }
 export function sellStock(g: Game, sym: string): string {
   const st = g.fin.stocks[sym];
   if (!st?.sh) return 'You hold no shares.';
-  g.cash += st.sh * st.px; st.sh = 0;
+  g.cash += st.sh * st.px; book(g, 'invest', -st.sh * st.px); st.sh = 0;
   return '';
 }
 
@@ -166,6 +182,8 @@ export function finTick(g: Game, dt: number, rand: () => number): number {
   const rate = dt > 0 ? (g.earned - f.lastEarned) / dt : 0;
   f.lastEarned = g.earned;
   f.revPS += (rate - f.revPS) * Math.min(1, dt / 30);
+  f.opPS += ((dt > 0 ? f.opAcc / dt : 0) - f.opPS) * Math.min(1, dt / 30); f.opAcc = 0;
+  f.plant *= 1 - 0.1 / 365 * days; // plant and equipment depreciate about 10% a year
   for (const d of Object.keys(DIVS) as Div[]) { // revenue rate per division, for its value
     const r = dt > 0 ? (f.divAcc[d] ?? 0) / dt : 0;
     f.divRev[d] = (f.divRev[d] ?? 0) + (r - (f.divRev[d] ?? 0)) * Math.min(1, dt / 30); f.divAcc[d] = 0;
@@ -174,7 +192,7 @@ export function finTick(g: Game, dt: number, rand: () => number): number {
   // interest on debt: paid from cash, or added to the debt when cash runs out
   if (f.debt > 0) {
     const due = f.debt * loanRate(g) / 365 * days, paid = Math.min(g.cash, due);
-    g.cash -= paid; f.debt += due - paid;
+    g.cash -= paid; f.debt += due - paid; book(g, 'interest', due);
   }
   for (const s of STOCKS) {
     const st = f.stocks[s.sym] ??= { px: s.px, sh: 0 };
@@ -185,6 +203,6 @@ export function finTick(g: Game, dt: number, rand: () => number): number {
     f.ipo.px = Math.max(0.01, f.ipo.px + (target - f.ipo.px) * Math.min(1, 0.05 * days) + f.ipo.px * 0.02 * Math.sqrt(days) * gauss(rand));
   }
   const q = quarterOf(g);
-  if (q !== f.quarter) { const ended = f.quarter; f.quarter = q; return ended; }
+  if (q !== f.quarter) { const ended = f.quarter; f.quarter = q; f.stmts = [{ q: ended, b: f.books }, ...f.stmts].slice(0, 4); f.books = {}; return ended; }
   return -1;
 }
