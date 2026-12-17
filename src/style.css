@@ -147,3 +147,5 @@ details.proc { border: 1px solid var(--line); border-radius: var(--r); padding: 
 details.proc summary { font-weight: 700; cursor: pointer; }
 details.proc ol { margin: 8px 0 0; padding-left: 20px; display: grid; gap: 6px; font-size: 13px; color: #b8c7d4; }
 details.proc ol b { color: #fff; }
+.row-tag { font: 700 12px var(--font); color: var(--cyan); background: rgba(0, 0, 0, 0.75); border: 1px solid var(--cyan); padding: 4px 10px; border-radius: 10px; white-space: nowrap; max-width: 150px; white-space: normal; text-align: center; }
+.step-tag { font: 600 9px var(--font); color: #e8eef3; background: rgba(0, 0, 0, 0.6); padding: 2px 6px; border-radius: 6px; white-space: nowrap; max-width: 84px; overflow: hidden; text-overflow: ellipsis; }

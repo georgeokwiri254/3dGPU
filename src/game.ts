@@ -52,7 +52,7 @@ export const DC_INCOME = 6; // $/s rent for each GPU card rented out as cloud co
 export const DC_SLOTS = 64; // cards that light every rack; the data centre holds any number (denser racks, same floor)
 
 export type Up = Key | 'lithoN' | 'carry' | 'speed' | 'workers' | 'wspeed' | 'wcarry' | 'bots' | 'botsw';
-export const UPGRADES: Record<Up, { name: string; base: number; max: number }> = {
+export const UPGRADES: Record<Up, { name: string; base: number; max: number; grow?: number }> = { // grow: cost multiplier per level (default 1.7)
   arch: { name: 'Architecture lab', base: 60, max: 10 },
   wafers: { name: 'Wafer supply', base: 150, max: 10 },
   litho: { name: 'Lithography scanner', base: 300, max: 11 },
@@ -72,8 +72,8 @@ export const UPGRADES: Record<Up, { name: string; base: number; max: number }> =
   workers: { name: 'Hire worker', base: 250, max: 6 },
   wspeed: { name: 'Worker speed', base: 400, max: 10 },
   wcarry: { name: 'Worker carry capacity', base: 350, max: 10 },
-  bots: { name: 'IoT factory robots', base: 1500, max: 8 },
-  botsw: { name: 'Robot fleet control', base: 2500, max: 10 },
+  bots: { name: 'IoT factory robots', base: 1500, max: 24, grow: 1.35 },
+  botsw: { name: 'Robot fleet control', base: 2500, max: 20, grow: 1.4 },
 };
 export const UP_KEYS = Object.keys(UPGRADES) as Up[];
 
@@ -140,7 +140,7 @@ export const dcIncome = (g: Game) => g.dc * DC_INCOME * (1 + g.up.dc * 0.15) * g
 export const labRP = (g: Game) => g.lab * (1 + g.up.lab * 0.2) * (1 + g.res.model * 0.5);
 export const DC_RP = 0.1; // research points a second per rented-out data centre GPU (customers' workloads teach you what to build next)
 export const rpRate = (g: Game) => labRP(g) + g.dc * DC_RP;
-export const upCost = (g: Game, u: Up) => Math.round(UPGRADES[u].base * 1.7 ** g.up[u]);
+export const upCost = (g: Game, u: Up) => Math.round(UPGRADES[u].base * (UPGRADES[u].grow ?? 1.7) ** g.up[u]);
 /** Lithography machine generations; the scanner upgrade level moves through them. Finer nodes make every chip worth more. */
 export const LITHO_TIERS = [
   { name: 'DUV dry scanner', spec: 'ArF 193 nm · 38 nm lines', from: 0 },
@@ -154,13 +154,15 @@ const nodeMult = (g: Game, it: Item) => it === 'pwafer' || it === 'chip' || it =
 const resPrice = (g: Game, it: Item) => it === 'card' ? resMult(g, 'gpu') * resMult(g, 'sw') : it === 'cpu' || it === 'pc' ? resMult(g, 'cpu') : it === 'humanoid' ? resMult(g, 'robot') : 1;
 export const price = (g: Game, it: Item) => Math.round(ITEMS[it].price * g.market[it] * nodeMult(g, it) * resPrice(g, it));
 export const botSpeed = (g: Game) => 3.4 * (1 + g.up.botsw * 0.1);
-export const botCap = (g: Game) => 6 + g.up.botsw;
+export const botCap = (g: Game) => 6 + g.up.botsw * 2;
 /** Upgrades for stations in locked zones are hidden; hiring is capped by how many stations there are to staff. */
 export const upAvailable = (g: Game, u: Up) => u in STATIONS ? unlocked(g, u as Key) : u === 'lithoN' ? unlocked(g, 'litho') : u === 'workers' ? g.up.workers < Math.min(UPGRADES.workers.max, g.zone + 2)
-  : u === 'bots' ? g.zone >= 1 && g.up.bots < Math.min(UPGRADES.bots.max, g.zone * 2) : u === 'botsw' ? g.up.bots > 0 : u === 'wcarry' ? g.up.workers > 0 : true;
+  : u === 'bots' ? g.zone >= 1 && g.up.bots < Math.min(UPGRADES.bots.max, g.zone * 3) : u === 'botsw' ? g.up.bots > 0 : u === 'wcarry' ? g.up.workers > 0 : true;
 
 /** The unlocked station that uses this item (the next step in the chain), if any. */
 export const consumer = (g: Game, it: Item): Key | null => KEYS.find(k => unlocked(g, k) && STATIONS[k].needs[it]) ?? null;
+/** Every unlocked station that uses this item: carriers take turns between them (cards go to the data centre, the AI lab and the PC line). */
+export const consumers = (g: Game, it: Item): Key[] => KEYS.filter(k => unlocked(g, k) && STATIONS[k].needs[it]);
 
 export function tick(g: Game, dt: number, rand: () => number = Math.random) {
   for (const k of KEYS) {

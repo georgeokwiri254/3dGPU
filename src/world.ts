@@ -9,9 +9,12 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { clothingMaterial, ceoLook, staffLook, attachGlasses } from './avatar.ts';
-import { Pile, makeItem } from './items.ts';
+import { Pile, makeItem, bake } from './items.ts';
+import { buildHumanoid } from './robot.ts';
+import { PROCESSES } from './process.ts';
+import { MODELS } from './tools3d.ts';
 import {
-  STATIONS, ZONES, ITEMS, KEYS, machines, DC_SLOTS, dcIncome, labRP, consumer, unlocked, take, drop, sell, payUnlock, carryCap, walkSpeed, workerSpeed, workerCap, fmt, archPhase, ARCH_PHASES, lithoTier, LITHO_TIERS, botSpeed, botCap,
+  STATIONS, ZONES, ITEMS, KEYS, machines, DC_SLOTS, dcIncome, labRP, consumer, consumers, unlocked, take, drop, sell, payUnlock, carryCap, walkSpeed, workerSpeed, workerCap, fmt, archPhase, ARCH_PHASES, lithoTier, LITHO_TIERS, botSpeed, botCap,
   type Up, type Track,
   type Game, type Key, type Item,
 } from './game.ts';
@@ -48,7 +51,9 @@ const ZONE_FLOOR: [number, number, number, number, number][] = [ // x0, z0, x1, 
   [-12, 25, 5, 36, 0x0c1a1a], [5, 25, 23, 36, 0x1a120c],    // 6 mobile & embedded chips, 7 gaming PC factory
   [0, 14, 11, 25, 0x14160c], [11, 14, 23, 25, 0x120c1a],    // 8 robotics, 9 frontier lab
 ];
-const BOUNDS = { x0: -12, x1: 23, z0: -9, z1: 36 };
+const BOUNDS = { x0: -12, x1: 40, z0: -9, z1: 36 };
+// "How it's made" hall east of the factory: one line per section, one 3D model per real process step
+const HALL = { x0: 23.5, x1: 40, rowZ: (i: number) => -7.4 + i * 3.1, stepX: (j: number) => 27.4 + j * 1.38 };
 
 export interface WorldHooks { onSell(cash: number): void; onUnlock(zone: number): void; onChange(): void; onStation?(k: Key): void }
 
@@ -135,7 +140,7 @@ export function createWorld(container: HTMLElement, game: Game, hooks: WorldHook
     return g;
   });
   // perimeter walls with a neon skirting line
-  for (const [x, z, w, d] of [[5.5, BOUNDS.z0 - 0.6, 37, 0.3], [BOUNDS.x0 - 0.6, 13.5, 0.3, 46], [BOUNDS.x1 + 0.6, 13.5, 0.3, 46]] as const) {
+  for (const [x, z, w, d] of [[(BOUNDS.x0 + BOUNDS.x1) / 2, BOUNDS.z0 - 0.6, BOUNDS.x1 - BOUNDS.x0 + 1.5, 0.3], [BOUNDS.x0 - 0.6, 13.5, 0.3, 46], [BOUNDS.x1 + 0.6, 13.5, 0.3, 46]] as const) {
     add(new THREE.BoxGeometry(w, 2.6, d), M.black, x, 1.3, z);
     add(new THREE.BoxGeometry(w + 0.02, 0.05, d + 0.02), neon(CYAN, 1.5), x, 0.06, z);
   }
@@ -382,10 +387,47 @@ export function createWorld(container: HTMLElement, game: Game, hooks: WorldHook
   const unlockFill = add(new THREE.CircleGeometry(PAD_R - 0.09, 48), new THREE.MeshBasicMaterial({ color: MAG, transparent: true, opacity: 0.45 }), 0, 0.018, 0, unlock);
   unlockFill.rotation.x = -Math.PI / 2;
 
+  // ---- How it's made hall ----
+  const hallSpots: THREE.Vector3[] = [];
+  {
+    const w = HALL.x1 - HALL.x0, d = BOUNDS.z1 - BOUNDS.z0;
+    const f = add(new THREE.PlaneGeometry(w, d), new THREE.MeshStandardMaterial({ color: 0x0b1016, roughness: 0.5, metalness: 0.2 }), (HALL.x0 + HALL.x1) / 2, 0.006, (BOUNDS.z0 + BOUNDS.z1) / 2);
+    f.rotation.x = -Math.PI / 2;
+    const edge = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.PlaneGeometry(w, d)), new THREE.LineBasicMaterial({ color: CYAN }));
+    edge.rotation.x = -Math.PI / 2; edge.position.set((HALL.x0 + HALL.x1) / 2, 0.013, (BOUNDS.z0 + BOUNDS.z1) / 2); scene.add(edge);
+    PROCESSES.forEach((p, i) => {
+      const z = HALL.rowZ(i), last = HALL.stepX(p.steps.length - 1);
+      add(new THREE.BoxGeometry(last - HALL.stepX(0) + 1.4, 0.04, 1.5), M.belt, (HALL.stepX(0) + last) / 2, 0.02, z); // the line's floor strip
+      add(new THREE.BoxGeometry(last - HALL.stepX(0) + 1.4, 0.02, 0.03), neon(i % 2 ? MAG : CYAN, 1.2), (HALL.stepX(0) + last) / 2, 0.05, z + 0.76);
+      label(`<b>${p.name}</b>`, 'row-tag', scene, 25.3, 0.2, z);
+      p.steps.forEach(([title], j) => {
+        const at = V(HALL.stepX(j), z);
+        hallSpots.push(at);
+        label(`${j + 1}. ${title}`, 'step-tag', scene, at.x, 0.05, z + 0.95);
+      });
+    });
+  }
+  // models are built a few per frame so loading never freezes the game
+  const hallQueue = PROCESSES.flatMap((p, i) => p.steps.map(([, , key], j) => ({ key, x: HALL.stepX(j), z: HALL.rowZ(i) })));
+  function buildHallModel() {
+    const h = hallQueue.shift();
+    if (!h) return;
+    const make = MODELS[h.key];
+    if (!make) return;
+    const raw = make();
+    const obj = bake(raw);
+    const box = new THREE.Box3().setFromObject(obj), size = box.getSize(new THREE.Vector3());
+    const k = Math.min(1.15 / Math.max(size.x, size.z, 1e-6), 1.5 / Math.max(size.y, 1e-6));
+    obj.scale.setScalar(k);
+    const c = box.getCenter(new THREE.Vector3());
+    obj.position.set(h.x - c.x * k, 0.04 - box.min.y * k, h.z - c.z * k);
+    scene.add(obj);
+  }
+
   // ---- People ----
   const loader = new GLTFLoader();
   let model: GLTF | null = null;
-  interface Person { root: THREE.Group; mixer: THREE.AnimationMixer; idle: THREE.AnimationAction; walk: THREE.AnimationAction; walking: boolean; pile: Pile; carry: Item[] }
+  interface Person { root: THREE.Group; mixer: THREE.AnimationMixer; idle: THREE.AnimationAction; walk: THREE.AnimationAction; walking: boolean; pile: Pile; carry: Item[]; pose?(t: number, walking: boolean, carrying: boolean): void }
   function makePerson(look: ReturnType<typeof ceoLook>, glasses?: THREE.Object3D | null): Person | null {
     if (!model) return null;
     const rig = SkeletonUtils.clone(model.scene);
@@ -445,39 +487,30 @@ export function createWorld(container: HTMLElement, game: Game, hooks: WorldHook
   }
 
   // hired workers: each one runs a route from a station's output to where its items go next
-  interface Worker extends Person { bot?: boolean; route: Key | null; state: 'toPick' | 'picking' | 'toDrop' | 'dropping' | 'toDock' | 'selling'; target: THREE.Vector3; wait: number; timer: number }
+  interface Worker extends Person { bot?: boolean; route: Key | null; dest: Key | null; trip: number; state: 'toPick' | 'picking' | 'toDrop' | 'dropping' | 'toDock' | 'selling'; target: THREE.Vector3; wait: number; timer: number }
   const workers: Worker[] = [];
   const routes = () => (['arch', 'wafers', 'litho', 'dicer', 'assembly', 'cpufab', 'mcufab', 'socfab', 'mobo', 'pcline', 'robots'] as Key[]).filter(k => unlocked(game, k));
   // IoT factory robot: a low autonomous mobile robot with a lift deck, lidar puck and status light strip
-  const BOT_MAT = { body: std(0x2b3036, 0.35, 0.6), deck: std(0xaeb6bf, 0.3, 0.9), tyre: std(0x0b0c0e, 0.9, 0) };
   const still = new THREE.AnimationClip('still', 1, []);
   function makeBot(): Person {
-    const root = new THREE.Group();
-    add(new RoundedBoxGeometry(0.8, 0.26, 0.95, 3, 0.08), BOT_MAT.body, 0, 0.2, 0, root);
-    add(new THREE.BoxGeometry(0.7, 0.03, 0.85), BOT_MAT.deck, 0, 0.345, 0, root);
-    add(new THREE.BoxGeometry(0.82, 0.03, 0.97), neon(CYAN, 1.6), 0, 0.12, 0, root).castShadow = false;
-    add(new THREE.CylinderGeometry(0.07, 0.08, 0.08, 16), BOT_MAT.tyre, 0, 0.38, 0.38, root); // lidar
-    add(new THREE.BoxGeometry(0.3, 0.05, 0.02), neon(ACID, 2), 0, 0.22, 0.48, root).castShadow = false; // front status light
-    for (const [x, z] of [[-0.36, 0.3], [0.36, 0.3], [-0.36, -0.3], [0.36, -0.3]]) {
-      const wh = add(new THREE.CylinderGeometry(0.07, 0.07, 0.05, 16), BOT_MAT.tyre, x, 0.07, z, root);
-      wh.rotation.z = Math.PI / 2;
-    }
+    // a modern humanoid robot that walks the routes and carries loads in its hands
+    const h = buildHumanoid(), root = h.root;
     const pile = new Pile(14);
-    pile.group.position.set(0, 0.36, 0);
+    pile.group.position.set(0, 1.02, 0.36);
     root.add(pile.group);
     scene.add(root);
     const mixer = new THREE.AnimationMixer(root), idle = mixer.clipAction(still), walk = mixer.clipAction(still.clone());
     idle.play();
-    return { root, mixer, idle, walk, walking: false, pile, carry: [] };
+    return { root, mixer, idle, walk, walking: false, pile, carry: [], pose: h.pose };
   }
   function addCarrier(p: Person, bot: boolean, i: number) {
     p.root.position.copy(DOCK.pad).add(V(i * 0.6 - 1.5, bot ? -2.4 : -1.5));
-    const w: Worker = { ...p, bot, route: null, state: 'toPick', target: V(0, 0), wait: 0, timer: 0 };
+    const w: Worker = { ...p, bot, route: null, dest: null, trip: workers.length, state: 'toPick', target: V(0, 0), wait: 0, timer: 0 };
     workers.push(w);
     const tag = document.createElement('div');
     tag.className = 'carry-tag';
     tag.textContent = bot ? 'Robot' : 'Worker';
-    const o = new CSS2DObject(tag); o.position.set(0, bot ? 0.9 : 2.1, 0); w.root.add(o);
+    const o = new CSS2DObject(tag); o.position.set(0, 2.1, 0); w.root.add(o);
   }
   function syncWorkers() {
     const count = (bot: boolean) => workers.filter(w => !!w.bot === bot).length;
@@ -548,6 +581,7 @@ export function createWorld(container: HTMLElement, game: Game, hooks: WorldHook
     p.x = THREE.MathUtils.clamp(p.x, BOUNDS.x0 + R, BOUNDS.x1 - R);
     p.z = THREE.MathUtils.clamp(p.z, BOUNDS.z0 + R, BOUNDS.z1 - R);
     const boxes: [THREE.Vector3, number, number][] = KEYS.filter(k => unlocked(game, k)).map(k => [SPOTS[k].pos, SPOTS[k].size[0] / 2 + R, SPOTS[k].size[1] / 2 + R]);
+    for (const h of hallSpots) boxes.push([h, 0.55 + R, 0.55 + R]);
     for (const e of extraLitho) boxes.push([e.group.position, SPOTS.litho.size[0] * EXTRA_SCALE / 2 + R, SPOTS.litho.size[1] * EXTRA_SCALE / 2 + R]);
     for (const [c, hx, hz] of boxes) {
       const dx = p.x - c.x, dz = p.z - c.z;
@@ -633,7 +667,7 @@ export function createWorld(container: HTMLElement, game: Game, hooks: WorldHook
     if (!w.route) { setWalking(w, false); return; }
     const spot = SPOTS[w.route], cap = w.bot ? botCap(game) : workerCap(game);
     const item = STATIONS[w.route].makes!;
-    const dest = consumer(game, item);
+    const dest = w.dest;
     const goal = w.state === 'toPick' || w.state === 'picking' ? spot.outPad! : w.state === 'toDock' || w.state === 'selling' ? DOCK.pad : SPOTS[dest ?? 'arch'].inPad ?? DOCK.pad;
     const to = tmp.copy(goal).sub(w.root.position).setY(0);
     const dist = to.length();
@@ -655,7 +689,11 @@ export function createWorld(container: HTMLElement, game: Game, hooks: WorldHook
       const got = take(game, w.route, w.carry, cap);
       while (got && take(game, w.route, w.carry, cap)); // grab everything ready at once
       w.wait = got ? 0 : w.wait + 0.18;
-      if (w.carry.length >= cap || (w.carry.length && w.wait > 1.5)) w.state = dest ? 'toDrop' : 'toDock';
+      if (w.carry.length >= cap || (w.carry.length && w.wait > 1.5)) {
+        const all = consumers(game, item);
+        w.dest = all.length ? all[w.trip++ % all.length] : null; // take turns between the stations that use it
+        w.state = w.dest ? 'toDrop' : 'toDock';
+      }
     } else if (w.state === 'dropping') {
       if (!dest || !drop(game, dest, w.carry)) {
         if (!w.carry.length) w.state = 'toPick';
@@ -675,6 +713,7 @@ export function createWorld(container: HTMLElement, game: Game, hooks: WorldHook
   function frame() {
     const dt = Math.min(clock.getDelta(), 0.05);
     t += dt;
+    for (let i = 0; i < 2 && hallQueue.length; i++) buildHallModel();
     // player movement, relative to the fixed camera (screen up = north)
     let mx = joy.x, mz = joy.y;
     if (keys.has('a') || keys.has('arrowleft')) mx -= 1;
@@ -701,7 +740,7 @@ export function createWorld(container: HTMLElement, game: Game, hooks: WorldHook
       if (moved) hooks.onChange();
     }
     (player?.pile ?? ghostPile).set(game.carry);
-    for (const w of workers) { stepWorker(w, dt); w.pile.set(w.carry); w.mixer.update(dt); }
+    for (const w of workers) { stepWorker(w, dt); w.pile.set(w.carry); w.mixer.update(dt); w.pose?.(t + w.root.id * 0.37, w.walking, w.carry.length > 0); }
     for (const p of [player, ...engineers]) p?.mixer.update(dt);
 
     for (const k of KEYS) if (unlocked(game, k)) {
@@ -801,6 +840,7 @@ export function createWorld(container: HTMLElement, game: Game, hooks: WorldHook
     if (u === 'bots' || u === 'botsw') {
       const b = makeBot();
       b.pile.set(Array<Item>(4).fill('chip'));
+      b.pose?.(0, false, true);
       return { obj: b.root, done: () => scene.remove(b.root) };
     }
     const p = u === 'speed' ? makePerson(ceoLook(2)) : makePerson(staffLook(11, ACID));

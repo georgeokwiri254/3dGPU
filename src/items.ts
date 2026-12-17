@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { buildCard, type Design } from './gpucard.ts';
 import type { Item } from './game.ts';
 import { buildCpu } from './cpu.ts';
+import { buildHumanoid } from './robot.ts';
 
 /**
  * Realistic carryable items, modelled at real size then enlarged by SHOW so they read from the game camera.
@@ -67,7 +68,7 @@ function photomask() {
 }
 
 /** Merge every mesh under `root` into one mesh per material (instanced parts expanded). */
-function bake(root: THREE.Object3D) {
+export function bake(root: THREE.Object3D) {
   root.updateMatrixWorld(true);
   const byMat = new Map<THREE.Material, THREE.BufferGeometry[]>();
   const put = (m: THREE.Material, geo: THREE.BufferGeometry) => { const l = byMat.get(m) ?? []; l.push(geo); byMat.set(m, l); };
@@ -105,23 +106,12 @@ function bake(root: THREE.Object3D) {
   return out;
 }
 
-// small humanoid robot figure: white shell, dark joints, a glowing visor
+// humanoid robot product: the same modern robot as the factory robots, shrunk to item size
 function humanoid() {
-  const g = new THREE.Group();
-  const shell = new THREE.MeshStandardMaterial({ color: 0xe8ecf0, roughness: 0.35, metalness: 0.3 });
-  const joint = new THREE.MeshStandardMaterial({ color: 0x22262b, roughness: 0.5, metalness: 0.6 });
-  const visor = new THREE.MeshStandardMaterial({ color: 0x001018, emissive: 0x00e5ff, emissiveIntensity: 2 });
-  const part = (geo: THREE.BufferGeometry, m: THREE.Material, x: number, y: number, z = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); g.add(o); };
-  const limb = new THREE.CapsuleGeometry(0.006, 0.03, 4, 8);
-  part(new THREE.BoxGeometry(0.03, 0.04, 0.018), shell, 0, 0.075);           // torso
-  part(new THREE.BoxGeometry(0.022, 0.012, 0.014), joint, 0, 0.05);           // hips
-  part(new THREE.SphereGeometry(0.011, 16, 12), shell, 0, 0.108);             // head
-  part(new THREE.BoxGeometry(0.016, 0.005, 0.004), visor, 0, 0.109, 0.009);   // visor
-  for (const s of [-1, 1]) {
-    part(limb, shell, s * 0.021, 0.072);                                       // arms
-    part(limb, shell, s * 0.007, 0.022);                                       // legs
-    part(new THREE.BoxGeometry(0.01, 0.004, 0.016), joint, s * 0.007, 0.002, 0.003); // feet
-  }
+  const g = new THREE.Group(), h = buildHumanoid();
+  h.pose(0, false, false);
+  h.root.scale.setScalar(0.065);
+  g.add(h.root);
   return g;
 }
 

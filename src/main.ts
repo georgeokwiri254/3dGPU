@@ -99,7 +99,10 @@ function showStation(k: Key) {
     <div class="mk-row"><b>Makes</b><span>${out}</span><span></span></div>
     ${def.makes ? `<div class="mk-row"><b>Speed</b><span>every ${cycleTime(game, k).toFixed(1)} s · Lv ${game.up[k] + 1}</span><span></span></div>` : ''}
     <h3>In the real world</h3><p class="muted" style="font-size:14px">${info.real}</p>
+    ${k === 'litho' ? `<button class="row" id="stLithoN" ${game.up.lithoN >= UPGRADES.lithoN.max || game.cash < upCost(game, 'lithoN') ? 'disabled' : ''}>${game.up.lithoN >= UPGRADES.lithoN.max ? 'All 5 scanners built' : `➕ Buy another scanner ($${fmt(upCost(game, 'lithoN'))}) · now ${game.up.lithoN + 1}`}</button>` : ''}
     <button class="row" id="stMore">Read every step: ${PROCESSES[info.proc].name}</button>`;
+  const lb = document.getElementById('stLithoN');
+  if (lb) lb.onclick = () => { if (buyUpgrade(game, 'lithoN')) { toast('New lithography scanner installed'); world.sync(); save(); renderHud(); showStation('litho'); } };
   $('stMore').onclick = () => {
     $('stInfo').hidden = true;
     open('howto');
@@ -132,7 +135,7 @@ const DESC: Record<Up, string> = {
   arch: 'Faster photomasks, more engineers', wafers: 'Faster wafer deliveries', litho: 'Faster exposure, bigger buffer', lithoN: 'Another scanner beside the first: one more wafer every cycle',
   dicer: 'Faster dicing and packaging', assembly: 'Faster card assembly', dc: '+15% data centre income', cpufab: 'Faster CPU production', mcufab: 'Faster microcontroller production', socfab: 'Faster phone chip production', mobo: 'Faster motherboard production', pcline: 'Faster gaming PC assembly', robots: 'Faster humanoid assembly', lab: '+20% research points',
   carry: 'Carry more items', speed: 'Walk faster', workers: 'Workers carry items for you', wspeed: 'Workers walk faster and carry more', wcarry: 'Each worker carries 2 more items',
-  bots: 'Autonomous robots that carry items between stations', botsw: 'IoT fleet software: robots drive faster and carry more',
+  bots: 'Humanoid robots that carry items between stations', botsw: 'Fleet software: robots walk faster and carry 2 more items',
 };
 function lithoNote() {
   const t = lithoTier(game), next = LITHO_TIERS[t + 1];
@@ -189,6 +192,7 @@ $('roadmapBtn').addEventListener('click', () => {
 document.querySelectorAll<HTMLElement>('.modal').forEach(m => m.addEventListener('click', e => {
   if (e.target === m || (e.target as HTMLElement).closest('[data-close]')) m.hidden = true;
 }));
+$('addCash').addEventListener('click', () => { game.cash += 10_000_000; save(); toast('$10,000,000 added to your cash'); });
 $('reset').addEventListener('click', () => {
   if (!confirm('Start a new game? Your progress will be lost.')) return;
   removeEventListener('beforeunload', save);

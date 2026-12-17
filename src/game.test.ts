@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { newGame, loadGame, tick, take, drop, sell, payUnlock, buyUpgrade, objective, consumer, ZONES, cycleTime, archPhase, giveMillion, lithoTier, price, type Item, type Game } from './game.ts';
+import { newGame, loadGame, tick, take, drop, sell, payUnlock, buyUpgrade, objective, consumer, consumers, ZONES, cycleTime, archPhase, giveMillion, lithoTier, price, type Item, type Game } from './game.ts';
 
 const g = newGame();
 // the architecture lab makes photomasks on its own
@@ -29,6 +29,7 @@ assert.equal(payUnlock(g, 1e9), true);
 assert.equal(g.zone, 1);
 assert.equal(g.cash, 1000 - ZONES[1].cost);
 assert.equal(consumer(g, 'mask'), 'litho');
+{ const h = newGame(); h.zone = 9; assert.ok(consumers(h, 'card').includes('dc') && consumers(h, 'card').includes('lab'), 'cards go to the data centre and the AI lab'); }
 
 // lithography needs both a mask and a wafer
 assert.equal(drop(g, 'litho', hand), 'mask');
@@ -130,9 +131,15 @@ pcg.st.pcline.inbox = { mobo: 1, cpu: 1 }; tick(pcg, 5.1); assert.equal(pcg.st.p
 pcg.st.pcline.inbox.card = 1; tick(pcg, 5.1); assert.equal(pcg.st.pcline.out, 1);
 
 // extra lithography scanners expose one more wafer each per cycle
-import { machines } from './game.ts';
+import { machines, botCap } from './game.ts';
 const lg = newGame(); lg.zone = 1; lg.cash = 1e6;
 assert.ok(buyUpgrade(lg, 'lithoN')); assert.ok(buyUpgrade(lg, 'lithoN')); assert.equal(machines(lg, 'litho'), 3);
 lg.st.litho.inbox = { mask: 5, wafer: 5 }; tick(lg, 3.01);
 assert.equal(lg.st.litho.out, 3); assert.deepEqual(lg.st.litho.inbox, { mask: 2, wafer: 2 });
 lg.st.litho.inbox = { mask: 1, wafer: 4 }; tick(lg, 3.01); assert.equal(lg.st.litho.out, 4); // limited by masks
+
+// robot fleet: up to 3 robots per open area (24 max), fleet control adds 2 carry per level, gentler costs
+const rb = newGame(); rb.zone = 8; rb.cash = 1e12;
+while (buyUpgrade(rb, 'bots'));
+assert.equal(rb.up.bots, 24);
+const bc0 = botCap(rb); assert.ok(buyUpgrade(rb, 'botsw')); assert.equal(botCap(rb), bc0 + 2);
