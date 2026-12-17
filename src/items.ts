@@ -6,10 +6,9 @@ import { buildCpu } from './cpu.ts';
 import { buildHumanoid } from './robot.ts';
 
 /**
- * Realistic carryable items, modelled at real size then enlarged by SHOW so they read from the game camera.
+ * Realistic carryable items, modelled at real size and then scaled to the game's scale (see REAL).
  * Each item is built once and baked into one mesh per material, so a stack of twenty costs little to draw.
  */
-const SHOW = 2.6;
 export const DESIGN: Design = { sms: 132, tensor: 4, cacheMB: 50, mem: 3, channels: 6 }; // a big HBM data-centre GPU
 
 const canvasTex = (w: number, h: number, draw: (g: CanvasRenderingContext2D) => void) => {
@@ -185,12 +184,19 @@ function build() {
   const cpu = buildCpu().group;
   cpu.position.y = 0.0009;
   const t: Record<Item, THREE.Object3D> = { mask: photomask(), wafer: wafer(false), pwafer: wafer(true), chip, card: cardOnly, cpu, humanoid: humanoid(), mcu: mcu(), soc: soc(), mobo: mobo(), pc: pc() };
-  for (const k of Object.keys(t) as Item[]) { const b = bake(t[k]); b.scale.setScalar(SHOW * (k === 'chip' || k === 'cpu' || k === 'soc' ? 2 : k === 'mcu' ? 3 : k === 'humanoid' ? 1.6 : k === 'pc' ? 0.7 : k === 'mobo' ? 0.8 : k === 'wafer' || k === 'pwafer' ? 0.55 : k === 'mask' ? 0.6 : 1)); t[k] = b; } // wafers ~300 mm, masks ~150 mm
+  for (const k of Object.keys(t) as Item[]) { // scale each product to its real size (largest side, in game metres; people are ~1.2 m)
+    const o = bake(t[k]), box = new THREE.Box3().setFromObject(o), size = box.getSize(new THREE.Vector3()), f = REAL[k] / Math.max(size.x, size.y, size.z);
+    o.scale.setScalar(f); ITEM_H[k] = size.y * f + 0.002; FOOT[k] = Math.max(size.x, size.z) * f; t[k] = o;
+  }
   return t;
 }
 
 /** Height each item adds to a stack (after enlarging). */
-export const ITEM_H: Record<Item, number> = { mask: 0.015, wafer: 0.01, pwafer: 0.01, chip: 0.024, card: 0.13, cpu: 0.016, humanoid: 0.53, mcu: 0.012, soc: 0.012, mobo: 0.03, pc: 0.33 };
+/** Largest side of each product in game metres (about 0.7 × real, matching the people). */
+const REAL: Record<Item, number> = { wafer: 0.21, pwafer: 0.21, mask: 0.11, chip: 0.075, cpu: 0.05, soc: 0.035, mcu: 0.03, card: 0.22, mobo: 0.21, pc: 0.33, humanoid: 0.85 };
+/** Height each item adds to a stack, and its footprint (filled in when the models are built). */
+export const ITEM_H = {} as Record<Item, number>;
+const FOOT = {} as Record<Item, number>;
 export const makeItem = (it: Item) => (templates ??= build())[it].clone();
 
 /** A pile of items that rebuilds only when its contents change. */
@@ -198,7 +204,7 @@ export class Pile {
   group = new THREE.Group();
   private key = '';
   private max: number;
-  constructor(max = 16) { this.max = max; this.group.scale.setScalar(0.72); } // products a size smaller
+  constructor(max = 16) { this.max = max; }
   set(items: Item[]) {
     const shown = items.slice(-this.max), key = shown.join();
     if (key === this.key) return;
@@ -209,7 +215,7 @@ export class Pile {
       const o = makeItem(it);
       if (it === 'humanoid') { // crates go on a pallet three wide and two high, then the next row behind
         const n = standing++;
-        o.position.set((n % 3 - 1) * 0.33, Math.floor(n / 3) % 2 * ITEM_H.humanoid, Math.floor(n / 6) * 0.3);
+        o.position.set((n % 3 - 1) * FOOT.humanoid * 0.75, Math.floor(n / 3) % 2 * ITEM_H.humanoid, Math.floor(n / 6) * FOOT.humanoid * 0.6);
       } else {
         o.position.set(Math.sin(i * 2.3) * 0.01, y, Math.cos(i * 1.7) * 0.01);
         o.rotation.y = Math.sin(i * 3.1) * 0.06;

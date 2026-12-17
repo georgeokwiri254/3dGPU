@@ -461,7 +461,7 @@ export function createWorld(container: HTMLElement, game: Game, hooks: WorldHook
       path.forEach((p, j) => { const a = makeArm(p.x + back.x, p.z + back.z, li * 0.7 + j * 1.3, Math.atan2(-back.x, -back.z)); a.base.scale.setScalar(0.5); procArms.push(a); });
     }
     const it = STATIONS[k].makes ?? 'card', items: THREE.Object3D[] = [];
-    for (let i = 0; i < 4; i++) { const o = makeItem(it === 'humanoid' || it === 'pc' ? 'chip' : it); o.scale.multiplyScalar(0.5); scene.add(o); items.push(o); }
+    for (let i = 0; i < 4; i++) { const o = makeItem(it === 'humanoid' || it === 'pc' ? 'chip' : it); scene.add(o); items.push(o); }
     lines.push({ path, len, items });
   }
   function animateLines(t: number) {
@@ -562,7 +562,7 @@ export function createWorld(container: HTMLElement, game: Game, hooks: WorldHook
     rig.rotation.y = Math.PI; // the rig faces -z; people here face +z
     rig.scale.set(0.66, 0.8, 0.7); // smaller and leaner than the stock rig
     const root = new THREE.Group();
-    root.scale.setScalar(0.82); // people a size smaller than the machines
+    root.scale.setScalar(0.74); // people at the same scale as the machines and products
     root.add(rig);
     let base: THREE.MeshStandardMaterial | undefined;
     rig.traverse(o => { if ((o as THREE.SkinnedMesh).isSkinnedMesh && !o.name.includes('visor')) base = (o as THREE.SkinnedMesh).material as THREE.MeshStandardMaterial; });
@@ -625,7 +625,7 @@ export function createWorld(container: HTMLElement, game: Game, hooks: WorldHook
   const BOT_MAT = { body: std(0x2b3036, 0.35, 0.6), deck: std(0xaeb6bf, 0.3, 0.9), tyre: std(0x0b0c0e, 0.9, 0) };
   function makeBot(): Person {
     const root = new THREE.Group();
-    root.scale.setScalar(0.7);
+    root.scale.setScalar(0.5); // a compact factory AMR
     add(new RoundedBoxGeometry(0.8, 0.26, 0.95, 3, 0.08), BOT_MAT.body, 0, 0.2, 0, root);
     add(new THREE.BoxGeometry(0.7, 0.03, 0.85), BOT_MAT.deck, 0, 0.345, 0, root);
     add(new THREE.BoxGeometry(0.82, 0.03, 0.97), neon(CYAN, 1.6), 0, 0.12, 0, root).castShadow = false;
