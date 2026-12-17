@@ -11,7 +11,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { clothingMaterial, ceoLook, staffLook, attachGlasses } from './avatar.ts';
 import { Pile, makeItem } from './items.ts';
 import {
-  STATIONS, ZONES, ITEMS, KEYS, DC_SLOTS, consumer, unlocked, take, drop, sell, payUnlock, carryCap, walkSpeed, workerSpeed, workerCap, fmt,
+  STATIONS, ZONES, ITEMS, KEYS, DC_SLOTS, consumer, unlocked, take, drop, sell, payUnlock, carryCap, walkSpeed, workerSpeed, workerCap, fmt, archPhase, ARCH_PHASES,
   type Game, type Key, type Item,
 } from './game.ts';
 
@@ -462,7 +462,7 @@ export function createWorld(container: HTMLElement, game: Game, hooks: WorldHook
     for (const k of KEYS) {
       const v = views[k], s = game.st[k], def = STATIONS[k];
       if (!unlocked(game, k)) continue;
-      const stock = k === 'dc' ? `${game.dc}/${DC_SLOTS} cards running` : Object.keys(def.needs).map(it => `${ITEMS[it as Item].name} ${s.inbox[it as Item] ?? 0}`).join(' · ');
+      const stock = k === 'arch' ? `Phase ${archPhase(game) + 1}: ${ARCH_PHASES[archPhase(game)].name}` : k === 'dc' ? `${game.dc}/${DC_SLOTS} cards running` : Object.keys(def.needs).map(it => `${ITEMS[it as Item].name} ${s.inbox[it as Item] ?? 0}`).join(' · ');
       v.title.innerHTML = `<b>${def.name}</b> <i>Lv ${game.up[k] + 1}</i>${stock ? `<span>${stock}</span>` : ''}`;
       if (v.outPile) v.outPile.set(Array<Item>(s.out).fill(def.makes!));
       for (const [it, p] of Object.entries(v.inPiles)) p!.set(Array<Item>(s.inbox[it as Item] ?? 0).fill(it as Item));

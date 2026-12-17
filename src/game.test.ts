@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { newGame, loadGame, tick, take, drop, sell, payUnlock, buyUpgrade, objective, consumer, ZONES, cycleTime, type Item } from './game.ts';
+import { newGame, loadGame, tick, take, drop, sell, payUnlock, buyUpgrade, objective, consumer, ZONES, cycleTime, archPhase, giveMillion, type Item } from './game.ts';
 
 const g = newGame();
 // the architecture lab makes photomasks on its own
@@ -71,4 +71,8 @@ for (const m of Object.values(g.market)) assert.ok(m >= 0.6 && m <= 1.5);
 
 // old saves gain new fields
 assert.equal(loadGame({ cash: 5 }).st.dc.out, 0);
+// architecture phases follow the lab level; the $1M top-up is paid once
+const p = newGame();
+assert.equal(archPhase(p), 0); p.up.arch = 5; assert.equal(archPhase(p), 2); p.up.arch = 10; assert.equal(archPhase(p), 4);
+assert.ok(giveMillion(p)); assert.equal(p.cash, 1e6); p.cash = 10; assert.ok(!giveMillion(p)); assert.equal(p.cash, 10);
 console.log('all game checks passed');

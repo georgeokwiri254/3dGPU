@@ -45,7 +45,7 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
 
 /* ---- bottom buttons ---- */
 .bottom { position: fixed; left: 8px; right: 8px; bottom: max(10px, env(safe-area-inset-bottom)); display: flex; gap: 10px; justify-content: center; z-index: 3; }
-.bottom button { flex: 0 1 180px; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px; font-size: 15px; font-weight: 700; letter-spacing: 0.04em;
+.bottom button { flex: 0 1 180px; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px; font-size: 15px; font-weight: 700; letter-spacing: 0.04em;
   background: linear-gradient(180deg, #0b1a24, #050a10); border: 1.5px solid var(--cyan); border-radius: 16px; box-shadow: 0 0 16px rgba(0, 229, 255, 0.35); }
 .bottom button span { font-size: 22px; line-height: 1; }
 .bottom button.can { border-color: var(--acid); box-shadow: 0 0 18px rgba(182, 255, 0, 0.5); }
@@ -71,6 +71,25 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
 button.row { text-align: left; }
 button.danger { border-color: #ff5c8a; color: #ff5c8a; }
 
+/* ---- architecture plan ---- */
+.phase { display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; padding: 10px 12px; border: 1px solid #16303c; border-radius: 12px; background: #0a1118; }
+.phase em { font-style: normal; font-size: 12px; color: var(--muted); }
+.phase small { grid-column: span 2; color: #b8c7d4; }
+.phase .facts { grid-column: span 2; display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; color: var(--cyan); }
+.phase.now { border-color: var(--mag); box-shadow: 0 0 14px rgba(255, 43, 214, 0.3); } .phase.now em { color: var(--mag); }
+.phase.done em { color: var(--acid); }
+
+/* ---- full-screen GPU viewer ---- */
+.viewer { position: fixed; inset: 0; z-index: 20; background: #020306; }
+.viewer[hidden] { display: none; }
+#gpuStage { position: absolute; inset: 0; } #gpuStage canvas { display: block; touch-action: none; }
+.viewer header { position: absolute; top: max(10px, env(safe-area-inset-top)); left: 14px; right: 14px; display: flex; align-items: center; pointer-events: none; }
+.viewer header h2 { flex: 1; margin: 0; color: var(--cyan); letter-spacing: 0.08em; text-shadow: 0 0 10px var(--cyan); border-bottom: 1.5px solid var(--cyan); padding-bottom: 6px; }
+.viewer header button { pointer-events: auto; }
+.viewer .specs { position: absolute; top: calc(max(10px, env(safe-area-inset-top)) + 54px); left: 14px; right: 14px; margin: 0; font-size: 13px; color: var(--text); pointer-events: none; }
+.viewer .views { position: absolute; left: 8px; right: 8px; bottom: max(14px, env(safe-area-inset-bottom)); display: flex; gap: 8px; justify-content: center; }
+.viewer .views button { border-color: #1d3440; } .viewer .views button.on { border-color: var(--acid); color: var(--acid); box-shadow: 0 0 12px rgba(182, 255, 0, 0.4); }
+
 /* ---- 3D labels ---- */
 .st-tag { text-align: center; font: 600 13px var(--font); color: #fff; padding: 4px 10px; border: 1px solid var(--cyan); border-radius: 10px; background: rgba(0, 0, 0, 0.72); white-space: nowrap; }
 .st-tag i { font-style: normal; color: var(--gold); margin-left: 4px; }
@@ -92,4 +111,5 @@ button.danger { border-color: #ff5c8a; color: #ff5c8a; }
   .pill.cash { font-size: 17px; min-width: 0; }
   .banner { font-size: 15px; }
   .update { font-size: 12px; padding: 6px 9px; }
+  .bottom { gap: 6px; } .bottom button { font-size: 12px; padding: 6px 4px; letter-spacing: 0; }
 }

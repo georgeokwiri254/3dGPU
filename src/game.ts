@@ -54,6 +54,7 @@ export interface Game {
   st: Record<Key, Station>; carry: Item[];
   up: Record<Up, number>; market: Record<Item, number>;
   dc: number; earned: number;
+  gift1m?: boolean; // one-time $1M top-up has been paid
 }
 
 export function newGame(): Game {
@@ -69,6 +70,28 @@ export const loadGame = (saved: Partial<Game>): Game => {
   const g = newGame();
   return { ...g, ...saved, st: { ...g.st, ...saved.st }, up: { ...g.up, ...saved.up }, market: { ...g.market, ...saved.market } };
 };
+
+/** Real GPU design phases. The Architecture lab upgrade level moves the project through them (2 levels a phase). */
+export const ARCH_PHASES = [
+  { name: 'Architecture & performance modelling', months: '9-12', team: 150, stations: 2, labs: 1, lab: 'Performance modelling lab',
+    work: 'Set targets (SM count, tensor cores, cache, HBM bandwidth, power). Build a cycle-accurate simulator and run real games and AI workloads on it to choose the design.' },
+  { name: 'RTL design', months: '12-18', team: 500, stations: 4, labs: 2, lab: 'Logic design lab',
+    work: 'Write the SMs, caches, memory controllers and NVLink/PCIe blocks in Verilog. Each block team owns its unit and hands it to verification.' },
+  { name: 'Verification & emulation', months: '12-18 (overlaps RTL)', team: 800, stations: 6, labs: 3, lab: 'Emulation lab',
+    work: 'Millions of random and directed tests. The whole chip runs on emulator racks at about 1 MHz so drivers can boot before silicon exists.' },
+  { name: 'Physical design & timing', months: '6-9', team: 300, stations: 8, labs: 3, lab: 'Physical design lab',
+    work: 'Place and route about 80 billion transistors, close timing at the target clock, check power, IR drop and heat, then sign off.' },
+  { name: 'Tape-out & photomasks', months: '2-3', team: 60, stations: 10, labs: 4, lab: 'Mask data lab',
+    work: 'Send the final GDSII layout to the mask shop. About 80 photomasks are written, one per layer, and shipped to the fab: the start of Chip Manufacturing.' },
+];
+export const archPhase = (g: Game) => Math.min(ARCH_PHASES.length - 1, Math.floor(g.up.arch / 2));
+
+/** One-time top-up to $1M (asked for by the player). Returns true if it was paid now. */
+export function giveMillion(g: Game): boolean {
+  if (g.gift1m) return false;
+  g.cash = Math.max(g.cash, 1e6); g.gift1m = true;
+  return true;
+}
 
 export const unlocked = (g: Game, k: Key) => STATIONS[k].zone <= g.zone;
 export const cycleTime = (g: Game, k: Key) => STATIONS[k].time * 0.85 ** g.up[k];

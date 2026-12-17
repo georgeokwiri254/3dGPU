@@ -31,7 +31,27 @@
   <nav class="bottom">
     <button data-open="upgrades"><span>⬆</span>Upgrades</button>
     <button data-open="market"><span>📈</span>Market</button>
+    <button data-open="plan"><span>🧭</span>Plan</button>
+    <button id="gpuBtn"><span>🔍</span>View GPU</button>
   </nav>
+
+  <section class="modal" id="plan" hidden>
+    <div class="sheet">
+      <header><h2>GPU Architecture Plan</h2><button class="x" data-close aria-label="Close">✕</button></header>
+      <p class="muted">A real high-end GPU takes 3 to 4 years from first idea to tape-out. Upgrade the Architecture lab to move through the phases: each one needs more workstations and research labs.</p>
+      <div class="list" id="planList"></div>
+    </div>
+  </section>
+  <section class="viewer" id="gpuView" hidden>
+    <div id="gpuStage"></div>
+    <header><h2>Finished GPU</h2><button class="x" id="gpuClose" aria-label="Close">✕</button></header>
+    <p class="specs">132 SMs · tensor cores · 50 MB L2 cache · 6 HBM3 stacks · PCIe 5.0 x16<br><span class="muted">Drag to turn, pinch or scroll to zoom</span></p>
+    <nav class="views">
+      <button data-view="card" class="on">Graphics card</button>
+      <button data-view="board">Bare board</button>
+      <button data-view="chip">GPU chip</button>
+    </nav>
+  </section>
 
   <section class="modal" id="upgrades" hidden>
     <div class="sheet">

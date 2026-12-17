@@ -8,7 +8,7 @@ import type { Item } from './game.ts';
  * Each item is built once and baked into one mesh per material, so a stack of twenty costs little to draw.
  */
 const SHOW = 2.6;
-const DESIGN: Design = { sms: 132, tensor: 4, cacheMB: 50, mem: 3, channels: 6 }; // a big HBM data-centre GPU
+export const DESIGN: Design = { sms: 132, tensor: 4, cacheMB: 50, mem: 3, channels: 6 }; // a big HBM data-centre GPU
 
 const canvasTex = (w: number, h: number, draw: (g: CanvasRenderingContext2D) => void) => {
   const c = document.createElement('canvas');

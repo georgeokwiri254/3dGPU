@@ -1,7 +1,7 @@
 import { createWorld } from './world.ts';
 import {
   newGame, loadGame, tick, objective, buyUpgrade, upCost, upAvailable, price, carryCap, dcIncome, fmt,
-  ZONES, ITEMS, UPGRADES, UP_KEYS, STATIONS, SELLABLE, type Game, type Up,
+  giveMillion, archPhase, ARCH_PHASES, ZONES, ITEMS, UPGRADES, UP_KEYS, STATIONS, SELLABLE, type Game, type Up,
 } from './game.ts';
 
 const SAVE_KEY = 'gpu-tycoon-carry-v1';
@@ -9,6 +9,7 @@ const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getEleme
 
 let game: Game;
 try { const s = localStorage.getItem(SAVE_KEY); game = s ? loadGame(JSON.parse(s)) : newGame(); } catch { game = newGame(); }
+if (giveMillion(game)) setTimeout(() => toast('$1,000,000 added to your cash'), 500);
 const save = () => localStorage.setItem(SAVE_KEY, JSON.stringify(game));
 
 function toast(msg: string) {
@@ -43,7 +44,36 @@ function renderHud() {
   document.querySelector('[data-open="upgrades"]')!.classList.toggle('can', canBuy);
   if (!$('upgrades').hidden) renderUpgrades();
   if (!$('market').hidden) renderMarket();
+  if (!$('plan').hidden) renderPlan();
 }
+
+function renderPlan() {
+  const now = archPhase(game);
+  const html = ARCH_PHASES.map((p, i) => {
+    const state = i < now ? 'done' : i === now ? 'now' : '';
+    const tag = i < now ? '✓ Done' : i === now ? 'In progress' : `Lab Lv ${i * 2 + 1}`;
+    return `<div class="phase ${state}"><b>${i + 1}. ${p.name}</b><em>${tag}</em>
+      <small>${p.work}</small>
+      <span class="facts"><span>🖥 ${p.stations} workstations</span><span>🔬 ${p.labs} research lab${p.labs > 1 ? 's' : ''} (${p.lab})</span><span>👥 ~${p.team} engineers</span><span>⏱ ${p.months} months</span></span></div>`;
+  }).join('');
+  const list = $('planList');
+  if (list.dataset.html !== html) { list.innerHTML = html; list.dataset.html = html; }
+}
+
+// ---- full-screen GPU viewer (its 3D code loads on first open) ----
+let viewer: Awaited<ReturnType<typeof import('./viewer.ts')['createViewer']>> | undefined;
+$('gpuBtn').addEventListener('click', async () => {
+  $('gpuView').hidden = false;
+  viewer ??= (await import('./viewer.ts')).createViewer($('gpuStage'));
+  viewer.start();
+});
+$('gpuClose').addEventListener('click', () => { $('gpuView').hidden = true; viewer?.stop(); });
+document.querySelector('#gpuView .views')!.addEventListener('click', e => {
+  const b = (e.target as HTMLElement).closest<HTMLElement>('[data-view]');
+  if (!b || !viewer) return;
+  viewer.show(b.dataset.view as 'card' | 'board' | 'chip');
+  document.querySelectorAll('#gpuView [data-view]').forEach(x => x.classList.toggle('on', x === b));
+});
 
 const GENERAL: Up[] = ['carry', 'speed', 'workers', 'wspeed'];
 const DESC: Record<Up, string> = {
