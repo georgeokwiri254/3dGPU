@@ -1,17 +1,23 @@
 // Pure game rules: no DOM, no Three.js, so they run in Node tests.
 // Carry-and-drop tycoon: stations make items, you (and hired workers) carry them to the next station or the dock.
 
-export type Item = 'mask' | 'wafer' | 'pwafer' | 'chip' | 'card';
+export type Item = 'mask' | 'wafer' | 'pwafer' | 'chip' | 'card' | 'cpu' | 'humanoid' | 'mcu' | 'soc' | 'mobo' | 'pc';
 export const ITEMS: Record<Item, { name: string; price: number }> = {
   mask: { name: 'Photomask', price: 25 },          // the GPU design, written onto a quartz plate
   wafer: { name: 'Silicon wafer', price: 0 },      // raw material: not sold
   pwafer: { name: 'Patterned wafer', price: 140 },
   chip: { name: 'GPU chip', price: 90 },
   card: { name: 'Graphics card', price: 420 },
+  cpu: { name: 'CPU', price: 300 },                 // chiplet CPU made from patterned wafers
+  humanoid: { name: 'Humanoid robot', price: 6000 }, // GPU chip (its AI brain) + CPU (control) + body
+  mcu: { name: 'Microcontroller', price: 12 },        // tiny chip on a mature node: hundreds per wafer
+  soc: { name: 'Phone chip (SoC)', price: 160 },      // CPU + GPU + NPU + modem on one die
+  mobo: { name: 'Motherboard', price: 260 },          // PCB with chipset, VRM and microcontrollers
+  pc: { name: 'Gaming PC', price: 2600 },             // motherboard + CPU + graphics card in a case
 };
-export const SELLABLE: Item[] = ['mask', 'pwafer', 'chip', 'card'];
+export const SELLABLE: Item[] = ['mask', 'pwafer', 'chip', 'card', 'cpu', 'humanoid', 'mcu', 'soc', 'mobo', 'pc'];
 
-export type Key = 'arch' | 'wafers' | 'litho' | 'dicer' | 'assembly' | 'dc';
+export type Key = 'arch' | 'wafers' | 'litho' | 'dicer' | 'assembly' | 'dc' | 'cpufab' | 'mcufab' | 'socfab' | 'mobo' | 'pcline' | 'robots' | 'lab';
 export interface StationDef { name: string; zone: number; needs: Partial<Record<Item, number>>; makes: Item | null; n: number; time: number }
 export const STATIONS: Record<Key, StationDef> = {
   arch: { name: 'Architecture lab', zone: 0, needs: {}, makes: 'mask', n: 1, time: 2.2 },
@@ -20,6 +26,13 @@ export const STATIONS: Record<Key, StationDef> = {
   dicer: { name: 'Dicing & packaging', zone: 2, needs: { pwafer: 1 }, makes: 'chip', n: 4, time: 4 },
   assembly: { name: 'Card assembly', zone: 3, needs: { chip: 1 }, makes: 'card', n: 1, time: 3 },
   dc: { name: 'Data centre', zone: 4, needs: { card: 1 }, makes: null, n: 0, time: 0 },
+  cpufab: { name: 'CPU fab', zone: 5, needs: { pwafer: 1 }, makes: 'cpu', n: 2, time: 3.5 },
+  mcufab: { name: 'Microcontroller fab', zone: 6, needs: { pwafer: 1 }, makes: 'mcu', n: 8, time: 3 },
+  socfab: { name: 'Phone chip fab', zone: 6, needs: { pwafer: 1 }, makes: 'soc', n: 3, time: 4 },
+  mobo: { name: 'Motherboard SMT line', zone: 7, needs: { mcu: 2 }, makes: 'mobo', n: 1, time: 3 },
+  pcline: { name: 'Gaming PC assembly', zone: 7, needs: { mobo: 1, cpu: 1, card: 1 }, makes: 'pc', n: 1, time: 5 },
+  robots: { name: 'Humanoid assembly', zone: 8, needs: { chip: 1, cpu: 1 }, makes: 'humanoid', n: 1, time: 6 },
+  lab: { name: 'Frontier AI lab', zone: 9, needs: { card: 1 }, makes: null, n: 0, time: 0 }, // GPUs here train models: research points
 };
 export const KEYS = Object.keys(STATIONS) as Key[];
 
@@ -29,11 +42,16 @@ export const ZONES = [
   { name: 'Packaging', cost: 2500 },
   { name: 'Card Assembly', cost: 9000 },
   { name: 'Data Centre', cost: 40000 },
+  { name: 'CPU Manufacturing', cost: 150000 },
+  { name: 'Mobile & Embedded Chips', cost: 400000 },
+  { name: 'Gaming PC Factory', cost: 900000 },
+  { name: 'Robotics Division', cost: 1500000 },
+  { name: 'Frontier AI Lab', cost: 3000000 },
 ];
-export const DC_INCOME = 6; // $/s for each card installed in the data centre
-export const DC_SLOTS = 64;
+export const DC_INCOME = 6; // $/s rent for each GPU card rented out as cloud compute
+export const DC_SLOTS = 64; // cards that light every rack; the data centre holds any number (denser racks, same floor)
 
-export type Up = Key | 'carry' | 'speed' | 'workers' | 'wspeed' | 'bots' | 'botsw';
+export type Up = Key | 'carry' | 'speed' | 'workers' | 'wspeed' | 'wcarry' | 'bots' | 'botsw';
 export const UPGRADES: Record<Up, { name: string; base: number; max: number }> = {
   arch: { name: 'Architecture lab', base: 60, max: 10 },
   wafers: { name: 'Wafer supply', base: 150, max: 10 },
@@ -41,10 +59,18 @@ export const UPGRADES: Record<Up, { name: string; base: number; max: number }> =
   dicer: { name: 'Dicing & packaging', base: 1200, max: 10 },
   assembly: { name: 'Card assembly', base: 4000, max: 10 },
   dc: { name: 'Data centre cooling', base: 15000, max: 10 },
+  cpufab: { name: 'CPU fab', base: 30000, max: 10 },
+  mcufab: { name: 'Microcontroller fab', base: 60000, max: 10 },
+  socfab: { name: 'Phone chip fab', base: 70000, max: 10 },
+  mobo: { name: 'Motherboard SMT line', base: 120000, max: 10 },
+  pcline: { name: 'Gaming PC assembly', base: 150000, max: 10 },
+  robots: { name: 'Humanoid assembly', base: 90000, max: 10 },
+  lab: { name: 'Lab training cluster', base: 250000, max: 10 },
   carry: { name: 'Carry capacity', base: 80, max: 10 },
   speed: { name: 'Walk speed', base: 100, max: 10 },
   workers: { name: 'Hire worker', base: 250, max: 6 },
   wspeed: { name: 'Worker speed', base: 400, max: 10 },
+  wcarry: { name: 'Worker carry capacity', base: 350, max: 10 },
   bots: { name: 'IoT factory robots', base: 1500, max: 8 },
   botsw: { name: 'Robot fleet control', base: 2500, max: 10 },
 };
@@ -56,21 +82,24 @@ export interface Game {
   st: Record<Key, Station>; carry: Item[];
   up: Record<Up, number>; market: Record<Item, number>;
   dc: number; earned: number;
+  lab: number; rp: number; res: Record<Track, number>; // GPUs training in the lab, research points, research tier per track
+  rent: number; // cloud compute rental price multiplier, drifts like the market
   gift1m?: boolean; // one-time $1M top-up has been paid
 }
 
 export function newGame(): Game {
   return {
-    cash: 0, zone: 0, unlockPaid: 0, carry: [], dc: 0, earned: 0,
+    cash: 0, zone: 0, unlockPaid: 0, carry: [], dc: 0, earned: 0, rent: 1, lab: 0, rp: 0,
+    res: Object.fromEntries(TRACKS.map(t => [t, 0])) as Record<Track, number>,
     st: Object.fromEntries(KEYS.map(k => [k, { inbox: {}, out: 0, t: 0 }])) as Record<Key, Station>,
     up: Object.fromEntries(UP_KEYS.map(k => [k, 0])) as Record<Up, number>,
-    market: { mask: 1, wafer: 1, pwafer: 1, chip: 1, card: 1 },
+    market: { mask: 1, wafer: 1, pwafer: 1, chip: 1, card: 1, cpu: 1, humanoid: 1, mcu: 1, soc: 1, mobo: 1, pc: 1 },
   };
 }
 /** Fill in anything a save from an older version lacks. */
 export const loadGame = (saved: Partial<Game>): Game => {
   const g = newGame();
-  return { ...g, ...saved, st: { ...g.st, ...saved.st }, up: { ...g.up, ...saved.up }, market: { ...g.market, ...saved.market } };
+  return { ...g, ...saved, st: { ...g.st, ...saved.st }, res: { ...g.res, ...saved.res }, up: { ...g.up, ...saved.up }, market: { ...g.market, ...saved.market } };
 };
 
 /** Real GPU design phases. The Architecture lab upgrade level moves the project through them (2 levels a phase). */
@@ -96,14 +125,16 @@ export function giveMillion(g: Game): boolean {
 }
 
 export const unlocked = (g: Game, k: Key) => STATIONS[k].zone <= g.zone;
-export const cycleTime = (g: Game, k: Key) => STATIONS[k].time * 0.85 ** g.up[k];
+export const cycleTime = (g: Game, k: Key) => STATIONS[k].time * 0.85 ** g.up[k] * 0.92 ** g.res.fab;
 export const outCap = (g: Game, k: Key) => 12 + g.up[k] * 4;
 export const inCap = (g: Game, k: Key) => 8 + g.up[k] * 2;
 export const carryCap = (g: Game) => 4 + g.up.carry * 2;
 export const walkSpeed = (g: Game) => 3.2 * (1 + g.up.speed * 0.08);
 export const workerSpeed = (g: Game) => 2.2 * (1 + g.up.wspeed * 0.1);
-export const workerCap = (g: Game) => 3 + Math.floor(g.up.wspeed / 2);
-export const dcIncome = (g: Game) => g.dc * DC_INCOME * (1 + g.up.dc * 0.15);
+export const workerCap = (g: Game) => 3 + Math.floor(g.up.wspeed / 2) + g.up.wcarry * 2;
+export const dcIncome = (g: Game) => g.dc * DC_INCOME * (1 + g.up.dc * 0.15) * g.rent * resMult(g, 'gpu') * resMult(g, 'hbm') * resMult(g, 'model') * resMult(g, 'sw');
+/** Research points a second from GPUs training models in the lab. */
+export const labRP = (g: Game) => g.lab * (1 + g.up.lab * 0.2) * (1 + g.res.model * 0.5);
 export const upCost = (g: Game, u: Up) => Math.round(UPGRADES[u].base * 1.7 ** g.up[u]);
 /** Lithography machine generations; the scanner upgrade level moves through them. Finer nodes make every chip worth more. */
 export const LITHO_TIERS = [
@@ -114,13 +145,14 @@ export const LITHO_TIERS = [
 ];
 export const lithoTier = (g: Game) => LITHO_TIERS.findLastIndex(t => g.up.litho >= t.from);
 export const NODE_BONUS = 0.25; // +25% on wafers, chips and cards per lithography tier
-const nodeMult = (g: Game, it: Item) => it === 'pwafer' || it === 'chip' || it === 'card' ? 1 + lithoTier(g) * NODE_BONUS : 1;
-export const price = (g: Game, it: Item) => Math.round(ITEMS[it].price * g.market[it] * nodeMult(g, it));
+const nodeMult = (g: Game, it: Item) => it === 'pwafer' || it === 'chip' || it === 'card' || it === 'cpu' || it === 'soc' ? 1 + lithoTier(g) * NODE_BONUS : 1;
+const resPrice = (g: Game, it: Item) => it === 'card' ? resMult(g, 'gpu') * resMult(g, 'sw') : it === 'cpu' || it === 'pc' ? resMult(g, 'cpu') : it === 'humanoid' ? resMult(g, 'robot') : 1;
+export const price = (g: Game, it: Item) => Math.round(ITEMS[it].price * g.market[it] * nodeMult(g, it) * resPrice(g, it));
 export const botSpeed = (g: Game) => 3.4 * (1 + g.up.botsw * 0.1);
 export const botCap = (g: Game) => 6 + g.up.botsw;
 /** Upgrades for stations in locked zones are hidden; hiring is capped by how many stations there are to staff. */
 export const upAvailable = (g: Game, u: Up) => u in STATIONS ? unlocked(g, u as Key) : u === 'workers' ? g.up.workers < Math.min(UPGRADES.workers.max, g.zone + 2)
-  : u === 'bots' ? g.zone >= 1 && g.up.bots < Math.min(UPGRADES.bots.max, g.zone * 2) : u === 'botsw' ? g.up.bots > 0 : true;
+  : u === 'bots' ? g.zone >= 1 && g.up.bots < Math.min(UPGRADES.bots.max, g.zone * 2) : u === 'botsw' ? g.up.bots > 0 : u === 'wcarry' ? g.up.workers > 0 : true;
 
 /** The unlocked station that uses this item (the next step in the chain), if any. */
 export const consumer = (g: Game, it: Item): Key | null => KEYS.find(k => unlocked(g, k) && STATIONS[k].needs[it]) ?? null;
@@ -140,11 +172,13 @@ export function tick(g: Game, dt: number, rand: () => number = Math.random) {
   }
   const income = dcIncome(g) * dt;
   g.cash += income; g.earned += income;
+  g.rp += labRP(g) * dt;
   // market prices drift, pulled back towards normal
   for (const it of SELLABLE) {
     const m = g.market[it] + (rand() - 0.5) * 0.08 * Math.sqrt(dt) + (1 - g.market[it]) * 0.02 * dt;
     g.market[it] = Math.min(1.5, Math.max(0.6, m));
   }
+  g.rent = Math.min(1.5, Math.max(0.6, g.rent + (rand() - 0.5) * 0.08 * Math.sqrt(dt) + (1 - g.rent) * 0.02 * dt));
 }
 
 /** Move one item from a station's output to a carrier. Returns the item or null. */
@@ -159,10 +193,10 @@ export function take(g: Game, k: Key, carry: Item[], cap: number): Item | null {
 /** Drop one item the station needs from a carrier. Returns the item or null. */
 export function drop(g: Game, k: Key, carry: Item[]): Item | null {
   if (!unlocked(g, k)) return null;
-  const s = g.st[k], i = carry.findLastIndex(it => STATIONS[k].needs[it] && (k === 'dc' ? g.dc < DC_SLOTS : (s.inbox[it] ?? 0) < inCap(g, k)));
+  const s = g.st[k], i = carry.findLastIndex(it => STATIONS[k].needs[it] && (!STATIONS[k].makes || (s.inbox[it] ?? 0) < inCap(g, k)));
   if (i < 0) return null;
   const [it] = carry.splice(i, 1);
-  if (k === 'dc') g.dc++; else s.inbox[it] = (s.inbox[it] ?? 0) + 1;
+  if (k === 'dc') g.dc++; else if (k === 'lab') g.lab++; else s.inbox[it] = (s.inbox[it] ?? 0) + 1;
   return it;
 }
 
@@ -200,13 +234,194 @@ export function objective(g: Game): string {
   const held = g.carry[g.carry.length - 1];
   if (held) {
     const c = consumer(g, held);
-    if (c && c !== 'dc' || c === 'dc' && g.dc < DC_SLOTS) return `Drop the ${ITEMS[held].name.toLowerCase()} at the ${STATIONS[c].name}`;
+    if (c) return `Drop the ${ITEMS[held].name.toLowerCase()} at the ${STATIONS[c].name}`;
     return `Sell the ${ITEMS[held].name.toLowerCase()} at the shipping dock`;
   }
   const from = [...KEYS].reverse().find(k => unlocked(g, k) && STATIONS[k].makes && g.st[k].out > 0);
   if (from) return `Pick up ${ITEMS[STATIONS[from].makes!].name.toLowerCase()}s at the ${STATIONS[from].name}`;
   if (next) return `Earn $${fmt(next.cost - g.unlockPaid)} to unlock ${next.name}`;
-  return 'Fill the data centre with graphics cards';
+  return 'Rent out GPUs in the data centre, train models in the lab, and research the next generation';
 }
 
 export const fmt = (n: number) => n >= 1e6 ? `${(n / 1e6).toFixed(2)}M` : n >= 1e4 ? `${(n / 1e3).toFixed(1)}K` : Math.floor(n).toLocaleString('en-US');
+
+/**
+ * Game roadmap: the real chip-making chain, marked by what this game already has.
+ * 'in' = a station or system in this game, 'part' = shown only as a step or inside another station, 'todo' = not in this game yet.
+ * se = Silicon Empire (the CPU vs GPU game) already models it, so its design can be reused.
+ */
+export type RoadStatus = 'in' | 'part' | 'todo';
+export const ROADMAP: { stage: string; steps: { name: string; s: RoadStatus; se?: boolean; note: string }[] }[] = [
+  { stage: 'Research & design', steps: [
+    { name: 'GPU architecture & performance modelling', s: 'in', se: true, note: 'Architecture lab' },
+    { name: 'RTL design, verification & emulation', s: 'part', se: true, note: 'Plan phases only: no labs to staff' },
+    { name: 'Physical design & timing sign-off', s: 'part', se: true, note: 'Plan phase only' },
+    { name: 'EDA tool licences & IP blocks (PCIe, HBM PHY)', s: 'todo', se: true, note: 'Buy or build interface IP' },
+    { name: 'Process node R&D (PDK from the foundry)', s: 'part', note: 'Lithography tiers stand in for this' },
+    { name: 'Tape-out & photomasks', s: 'in', se: true, note: 'Photomask item' },
+  ] },
+  { stage: 'Wafer fab (front end)', steps: [
+    { name: 'Silicon ingot growth, slicing & polishing', s: 'part', note: 'Wafer supply hands out ready wafers' },
+    { name: 'Lithography: DUV → EUV → High-NA EUV', s: 'in', se: true, note: 'Scanner upgrade tiers' },
+    { name: 'Deposition (CVD, ALD) & etch', s: 'todo', se: true, note: 'Repeats ~80 times with lithography' },
+    { name: 'Ion implant & anneal', s: 'todo', se: true, note: '' },
+    { name: 'CMP polishing & copper interconnect (BEOL)', s: 'todo', se: true, note: '' },
+    { name: 'Metrology, inspection & yield learning', s: 'todo', se: true, note: 'Yield would set how many chips a wafer gives' },
+  ] },
+  { stage: 'Test & binning', steps: [
+    { name: 'Wafer probe (sort)', s: 'todo', se: true, note: 'Find bad dies before packaging' },
+    { name: 'Binning into SKUs', s: 'todo', se: true, note: 'Dies with faulty SMs become cheaper cut-down GPUs' },
+    { name: 'Final test & burn-in', s: 'todo', se: true, note: '' },
+  ] },
+  { stage: 'Memory', steps: [
+    { name: 'DRAM fab', s: 'todo', se: true, note: 'Memory dies for HBM and GDDR' },
+    { name: 'HBM stacking with TSVs (8-16 high)', s: 'part', se: true, note: 'Only in the GPU model: no station makes it' },
+    { name: 'HBM research: HBM2e → HBM3 → HBM3e → HBM4 → HBM4e', s: 'in', se: true, note: 'Research → HBM memory' },
+    { name: 'GDDR6 / GDDR7 for gaming cards', s: 'todo', se: true, note: '' },
+    { name: 'LPDDR5X for laptops & edge', s: 'todo', se: true, note: '' },
+  ] },
+  { stage: 'Advanced packaging', steps: [
+    { name: 'Dicing', s: 'in', se: true, note: 'Dicing & packaging station' },
+    { name: 'Silicon interposer & CoWoS (2.5D)', s: 'part', se: true, note: 'Folded into the dicing station' },
+    { name: 'Chiplets & 3D stacking (past the reticle limit)', s: 'todo', se: true, note: '' },
+    { name: 'Package substrate & underfill', s: 'todo', se: true, note: '' },
+  ] },
+  { stage: 'Boards & systems', steps: [
+    { name: 'Graphics card assembly', s: 'in', se: true, note: 'Card assembly station' },
+    { name: 'Power delivery (VRM) & cooling (air, liquid)', s: 'part', se: true, note: 'Shown on the card: no upgrade or research' },
+    { name: 'Servers, racks & NVLink switches', s: 'todo', se: true, note: '' },
+    { name: 'Data centre', s: 'in', se: true, note: 'Earns from installed cards' },
+    { name: 'Drivers & a CUDA-style software stack', s: 'in', se: true, note: 'Software that makes the hardware sell' },
+  ] },
+  { stage: 'Products for each market', steps: [
+    { name: 'Data-centre AI GPU (HBM): Volta → Ampere → Hopper → Blackwell → Rubin', s: 'in', se: true, note: 'Research → GPU generation, with real specs' },
+    { name: 'Gaming GPU (GDDR7)', s: 'todo', se: true, note: '' },
+    { name: 'Workstation GPU (pro drivers, ECC memory)', s: 'todo', se: true, note: '' },
+    { name: 'Laptop GPU (low power, LPDDR / GDDR)', s: 'todo', se: true, note: '' },
+    { name: 'Edge & automotive chips', s: 'todo', se: true, note: '' },
+    { name: 'Export-compliant cut-down data-centre GPU', s: 'todo', se: true, note: 'Lower spec for restricted markets' },
+    { name: 'Phone chip (SoC)', s: 'in', se: true, note: 'Phone chip fab' },
+    { name: 'Microcontrollers', s: 'in', se: true, note: 'Microcontroller fab: hundreds per wafer' },
+    { name: 'Motherboards & gaming PCs', s: 'in', se: true, note: 'Motherboard SMT line + Gaming PC assembly' },
+    { name: 'CPU line (x86 / ARM)', s: 'in', se: true, note: 'The CPU side of CPU vs GPU' },
+  ] },
+  { stage: 'Research (future tech)', steps: [
+    { name: 'Transistors: FinFET → gate-all-around → stacked CFET', s: 'in', se: true, note: 'Each step packs more transistors per mm²' },
+    { name: 'Backside power delivery', s: 'in', note: 'Power wires under the transistors, signals on top' },
+    { name: 'New materials: 2D channels, high-k gates, cobalt & ruthenium wires', s: 'todo', note: '' },
+    { name: 'Silicon photonics & co-packaged optics', s: 'todo', se: true, note: 'Light instead of copper between chips' },
+    { name: 'Memory research: HBM4e, CXL memory pools, processing-in-memory', s: 'todo', se: true, note: '' },
+    { name: 'Quantum & neuromorphic chips', s: 'todo', se: true, note: '' },
+  ] },
+  { stage: 'CPU manufacturing', steps: [
+    { name: 'CPU core design: x86, ARM, RISC-V', s: 'in', se: true, note: 'CPU fab + Research → CPU generation' },
+    { name: 'Out-of-order pipeline, branch prediction, SIMD units', s: 'todo', se: true, note: 'What makes one thread fast' },
+    { name: 'Cache hierarchy: L1 / L2 per core, shared L3', s: 'part', note: 'Shown on the CPU die' },
+    { name: 'Chiplets: core dies + I/O die on one package', s: 'part', se: true, note: 'Shown in View GPU → CPU chip' },
+    { name: 'Same fab steps as the GPU (litho, etch, deposition)', s: 'in', note: 'CPU fab takes patterned wafers' },
+    { name: 'Clock-speed binning & heat spreader lid', s: 'todo', se: true, note: 'Fast dies sold as top models' },
+    { name: 'Desktop, laptop & server CPU lines', s: 'part', se: true, note: '' },
+  ] },
+  { stage: 'AI inference architecture', steps: [
+    { name: 'Inference chips: low-precision tensor cores (FP8, FP4, INT8)', s: 'todo', se: true, note: '' },
+    { name: 'Model serving: batching, KV cache, speculative decoding', s: 'todo', se: true, note: 'More answers per GPU per second' },
+    { name: 'Quantisation & distillation', s: 'todo', se: true, note: 'Smaller models for cheaper chips' },
+    { name: 'Edge inference: phones, laptops, cars (NPUs)', s: 'todo', se: true, note: '' },
+  ] },
+  { stage: 'Data centre architecture', steps: [
+    { name: 'GPU servers: 8 GPUs, CPUs, NICs per node', s: 'todo', se: true, note: '' },
+    { name: 'Rack-scale systems: 72 GPUs on one NVLink domain', s: 'todo', se: true, note: '' },
+    { name: 'Networks: scale-up NVLink, scale-out InfiniBand / Ethernet', s: 'todo', se: true, note: '' },
+    { name: 'Power: substations, 100+ kW per rack', s: 'todo', se: true, note: '' },
+    { name: 'Liquid cooling: direct-to-chip, cooling towers', s: 'todo', se: true, note: 'Data centre cooling upgrade only adds income' },
+    { name: 'Storage & data pipelines', s: 'todo', note: '' },
+  ] },
+  { stage: 'Frontier model labs', steps: [
+    { name: 'Training clusters of 100,000+ GPUs', s: 'part', se: true, note: '' },
+    { name: 'Model architectures: transformer, mixture-of-experts, multimodal', s: 'in', se: true, note: '' },
+    { name: 'Data collection, cleaning & tokenising', s: 'todo', se: true, note: '' },
+    { name: 'Pre-training, fine-tuning & reinforcement learning', s: 'todo', se: true, note: '' },
+    { name: 'Evaluations & safety testing', s: 'todo', note: 'Before release' },
+    { name: 'API & products that sell the model', s: 'part', se: true, note: '' },
+  ] },
+  { stage: 'Robotics', steps: [
+    { name: 'IoT factory robots', s: 'in', note: 'Robots upgrade: carry items between stations' },
+    { name: 'Robot computer: edge SoC (CPU + GPU + NPU)', s: 'part', se: true, note: '' },
+    { name: 'Sensors: cameras, lidar, force & touch', s: 'todo', note: '' },
+    { name: 'Robot AI: perception, planning, vision-language-action models', s: 'in', se: true, note: '' },
+    { name: 'Simulation & sim-to-real training', s: 'todo', note: 'Train in a virtual factory first' },
+    { name: 'Actuators, motors & humanoids', s: 'in', note: 'Robotics division builds humanoids' },
+  ] },
+];
+
+/**
+ * Research: the Frontier AI lab's GPUs earn research points (RP); spend RP and cash to move a track to its next tier.
+ * Tier 0 of each track is what you start with. Specs are the real chips each tier stands for (est. = announced, not shipped).
+ */
+export type Track = 'gpu' | 'hbm' | 'sw' | 'cpu' | 'robot' | 'fab' | 'model';
+export const TRACKS: Track[] = ['gpu', 'hbm', 'sw', 'cpu', 'robot', 'fab', 'model'];
+export const RESEARCH: Record<Track, { name: string; effect: string; bonus: number; tiers: { name: string; spec: string }[] }> = {
+  gpu: { name: 'Data-centre GPU generation', effect: 'card price and GPU rent', bonus: 0.35, tiers: [
+    { name: 'Volta (V100, 2017)', spec: '12 nm · 32 GB HBM2 · 0.9 TB/s · 125 TFLOPS FP16 tensor · 300 W' },
+    { name: 'Ampere (A100, 2020)', spec: '7 nm · 80 GB HBM2e · 2.0 TB/s · 312 TFLOPS FP16 · 400 W' },
+    { name: 'Hopper (H100, 2022)', spec: '4 nm · 80 GB HBM3 · 3.35 TB/s · 990 TFLOPS FP16, 1,979 FP8 · 700 W' },
+    { name: 'Hopper (H200, 2024)', spec: '4 nm · 141 GB HBM3e · 4.8 TB/s · same compute as H100, more memory · 700 W' },
+    { name: 'Blackwell (B200, 2024)', spec: '2 dies joined at 10 TB/s · 208 B transistors · 192 GB HBM3e · 8 TB/s · 9 PFLOPS FP4 · 1,000 W' },
+    { name: 'Blackwell Ultra (B300, 2025)', spec: '288 GB HBM3e · 8 TB/s · 15 PFLOPS FP4 · ~1,400 W · NVL72 racks' },
+    { name: 'Rubin (2026, est.)', spec: '3 nm · 288 GB HBM4 · ~22 TB/s · ~50 PFLOPS FP4 inference · Vera CPU partner' },
+  ] },
+  hbm: { name: 'HBM memory', effect: 'GPU rent (bandwidth feeds the tensor cores)', bonus: 0.15, tiers: [
+    { name: 'HBM2', spec: '8-high stack · 256 GB/s per stack' },
+    { name: 'HBM2e', spec: '8-high · 460 GB/s per stack' },
+    { name: 'HBM3', spec: '12-high · 819 GB/s per stack · 1,024-bit bus' },
+    { name: 'HBM3e', spec: '12-high · 1.2 TB/s per stack · 36 GB' },
+    { name: 'HBM4', spec: '16-high · 2,048-bit bus · ~2 TB/s per stack · logic base die' },
+    { name: 'HBM4e (est.)', spec: 'custom base die with compute logic · ~3 TB/s per stack' },
+  ] },
+  sw: { name: 'CUDA software stack', effect: 'card price and GPU rent (developers buy the platform, not just the chip)', bonus: 0.25, tiers: [
+    { name: 'Drivers only', spec: 'the GPU draws graphics; general code cannot use it' },
+    { name: 'CUDA 1.0 (2007)', spec: 'C/C++ kernels run on thousands of GPU threads: grids → blocks → warps of 32 threads' },
+    { name: 'CUDA libraries: cuBLAS, cuFFT', spec: 'tuned matrix maths and signal processing anyone can call' },
+    { name: 'cuDNN (2014)', spec: 'neural-network layers for TensorFlow and PyTorch: deep learning moves to GPUs' },
+    { name: 'NCCL + NVLink', spec: 'all-reduce across thousands of GPUs: one model trains on a whole cluster' },
+    { name: 'TensorRT & Triton', spec: 'compile trained models for fast, low-precision inference serving' },
+    { name: 'Dynamo & AI Enterprise', spec: 'splits prefill and decode across racks; one stack from laptop to AI factory' },
+  ] },
+  cpu: { name: 'CPU generation', effect: 'CPU price', bonus: 0.3, tiers: [
+    { name: '16-core chiplet desktop CPU', spec: '7 nm core dies + 12 nm I/O die · DDR4' },
+    { name: '64-core server CPU', spec: '5 nm · 8 core dies · DDR5 · PCIe 5.0' },
+    { name: '96-core server CPU with 3D V-Cache', spec: 'extra L3 SRAM stacked on each core die' },
+    { name: '128-core ARM AI host CPU', spec: 'LPDDR5X · NVLink-C2C to the GPU at 900 GB/s' },
+    { name: '192-core 2 nm CPU', spec: 'gate-all-around transistors · backside power' },
+  ] },
+  robot: { name: 'Humanoid robot generation', effect: 'humanoid price', bonus: 0.4, tiers: [
+    { name: 'Gen 1: teleoperated', spec: 'a person drives it remotely; records training data' },
+    { name: 'Gen 2: walking & grasping', spec: 'learned balance from millions of simulated falls' },
+    { name: 'Gen 3: vision-language-action model', spec: 'follows spoken instructions; one model sees, plans and moves' },
+    { name: 'Gen 4: dexterous hands', spec: '22-joint hands with touch sensors' },
+    { name: 'Gen 5: general-purpose worker', spec: 'learns a new factory task from a few demonstrations' },
+  ] },
+  fab: { name: 'Future transistor tech', effect: '8% faster every station', bonus: 0, tiers: [
+    { name: 'FinFET', spec: 'gate wraps three sides of a fin (2011-2022)' },
+    { name: 'Gate-all-around nanosheets', spec: 'gate on all four sides: less leakage (2 nm)' },
+    { name: 'Backside power delivery', spec: 'power wires under the transistors free the top for signals' },
+    { name: 'Stacked CFET', spec: 'n- and p-transistors stacked on each other: twice the density' },
+    { name: '2D-material channels', spec: 'atom-thin MoS₂ channels for sub-1 nm nodes' },
+  ] },
+  model: { name: 'Frontier models', effect: 'GPU rent (sell model API) and +50% research speed', bonus: 0.2, tiers: [
+    { name: 'Dense transformer, 7 B parameters', spec: 'trained on 1 trillion tokens' },
+    { name: '70 B model', spec: '15 trillion tokens · FP8 training on Hopper' },
+    { name: 'Mixture-of-experts, 600 B', spec: 'only ~5% of the weights run per token: cheaper inference' },
+    { name: 'Reasoning model', spec: 'reinforcement learning teaches it to think before answering' },
+    { name: 'Agents & world models', spec: 'plan multi-step work and drive your humanoids' },
+  ] },
+};
+export function resMult(g: Game, t: Track) { return 1 + g.res[t] * RESEARCH[t].bonus; }
+/** Cost of a track's next tier: research points and cash, both tripling each tier. */
+export const resCost = (g: Game, t: Track) => ({ rp: Math.round(200 * 3 ** g.res[t]), cash: Math.round(50000 * 3 ** g.res[t]) });
+export function buyResearch(g: Game, t: Track): boolean {
+  const c = resCost(g, t);
+  if (g.zone < STATIONS.lab.zone || g.res[t] >= RESEARCH[t].tiers.length - 1 || g.rp < c.rp || g.cash < c.cash) return false;
+  g.rp -= c.rp; g.cash -= c.cash; g.res[t]++;
+  return true;
+}

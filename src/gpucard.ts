@@ -13,7 +13,8 @@ export const CARD_L = 0.3, CARD_W = 0.12;
 const FAN_X = [-0.094, 0, 0.094], FAN_R = 0.043;
 const PKG_X = -0.025; // GPU package centre
 
-export interface Card { group: THREE.Group; pkg: THREE.Group; cooler: THREE.Group; spin(dt: number): void }
+/** flow: paths data takes (memory → die edge → L2 → SM, and PCIe → die), in the card's own coordinates. */
+export interface Card { group: THREE.Group; pkg: THREE.Group; cooler: THREE.Group; flow: THREE.Vector3[][]; spin(dt: number): void }
 
 // one seeded random stream so every card looks the same (and the PCB texture is stable)
 const rng = (seed: number) => () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
@@ -253,6 +254,7 @@ export function buildCard(d: Design): Card {
   for (const [w, dd, x, z] of [[0.044, 0.004, 0, -0.02], [0.044, 0.004, 0, 0.02], [0.004, 0.036, -0.02, 0], [0.004, 0.036, 0.02, 0]]) // stiffener frame
     boxAt(w, 0.0022, dd, m.silver, pkg, PKG_X + x, py + 0.002, z);
   const dieSide = THREE.MathUtils.clamp(0.012 + d.sms * 0.00012, 0.014, 0.026); // bigger designs, bigger die
+  const mems: THREE.Vector3[] = [];
   if (hbm) {
     boxAt(0.034, 0.001, 0.03, m.interposer, pkg, PKG_X, py + 0.0015, 0);
     boxAt(dieSide * 0.8, 0.0012, dieSide, [m.interposer, m.interposer, dieMat, m.interposer, m.interposer, m.interposer], pkg, PKG_X, py + 0.0026, 0);
@@ -260,6 +262,7 @@ export function buildCard(d: Design): Card {
     for (let i = 0; i < stacks; i++) {
       const side = i % 2 ? 1 : -1, k = Math.floor(i / 2), per = Math.ceil(stacks / 2);
       boxAt(0.0055, 0.0014, 0.0075, m.hbm, pkg, PKG_X + side * (dieSide * 0.4 + 0.0045), py + 0.0027, (k - (per - 1) / 2) * 0.0085);
+      mems.push(v(PKG_X + side * (dieSide * 0.4 + 0.0045), py + 0.0038, (k - (per - 1) / 2) * 0.0085));
     }
   } else {
     boxAt(dieSide, 0.0012, dieSide * 0.92, [m.interposer, m.interposer, dieMat, m.interposer, m.interposer, m.interposer], pkg, PKG_X, py + 0.0016, 0);
@@ -268,8 +271,18 @@ export function buildCard(d: Design): Card {
       [PKG_X - 0.05, -0.012], [PKG_X - 0.05, 0.012], [PKG_X - 0.028, -0.047], [PKG_X - 0.028, 0.047],
       [PKG_X + 0.032, -0.047], [PKG_X + 0.032, 0.047], [PKG_X - 0.05, -0.034], [PKG_X - 0.05, 0.034],
     ];
+    spots.slice(0, Math.min(12, d.channels)).forEach(([x, z]) => mems.push(v(x, top + 0.0016, z)));
     instances(g.box, m.mem, pkg, spots.slice(0, Math.min(12, d.channels)).map(([x, z]) => ({ pos: v(x, top + 0.0006, z), scale: v(0.014, 0.0012, 0.012) })));
   }
+
+  // ---- data paths: memory → die edge → L2 cache band → an SM, and host PCIe → die ----
+  const dieY = py + (hbm ? 0.0036 : 0.0026), D = v(PKG_X, dieY, 0), half = dieSide * 0.4;
+  const flow = mems.map((p, i) => {
+    const edge = v(PKG_X + THREE.MathUtils.clamp(p.x - PKG_X, -half, half), dieY, THREE.MathUtils.clamp(p.z, -half, half));
+    const sm = v(PKG_X + (i % 2 ? 1 : -1) * half * 0.6, dieY, (i % 4 < 2 ? 1 : -1) * half * 0.7);
+    return [p, edge, v(edge.x, dieY, 0), D, sm];
+  });
+  flow.push([v(-0.03, top + 0.0005, CARD_W / 2), v(PKG_X, top + 0.0005, 0.03), v(PKG_X, dieY, half), D]);
 
   // ---- cooler: copper base, heat pipes, fin stack, shroud, fans, backplate, bracket ----
   boxAt(0.05, 0.003, 0.05, m.copper, cooler, PKG_X, 0.0065, 0);
@@ -307,7 +320,7 @@ export function buildCard(d: Design): Card {
   for (let i = 0; i < 6; i++) boxAt(0.0014, 0.018, 0.0035, m.port, cooler, -CARD_L / 2 - 0.0022, 0.032, -0.05 + i * 0.006); // vent slots
 
   return {
-    group, pkg, cooler,
+    group, pkg, cooler, flow,
     spin(dt: number) { rotors.forEach((r, i) => { r.rotation.y += dt * (i === 1 ? -22 : 22); }); }, // middle fan counter-rotates, like real cards
   };
 }

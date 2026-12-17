@@ -1,7 +1,8 @@
 import { createWorld } from './world.ts';
+import { PROCESSES } from './process.ts';
 import {
   newGame, loadGame, tick, objective, buyUpgrade, upCost, upAvailable, price, carryCap, dcIncome, fmt,
-  giveMillion, archPhase, ARCH_PHASES, lithoTier, LITHO_TIERS, NODE_BONUS, ZONES, ITEMS, UPGRADES, UP_KEYS, STATIONS, SELLABLE, type Game, type Up,
+  giveMillion, archPhase, ARCH_PHASES, ROADMAP, RESEARCH, TRACKS, resCost, buyResearch, labRP, type Track, lithoTier, LITHO_TIERS, NODE_BONUS, ZONES, ITEMS, UPGRADES, UP_KEYS, STATIONS, SELLABLE, type Game, type Up,
 } from './game.ts';
 
 const SAVE_KEY = 'gpu-tycoon-carry-v1';
@@ -38,13 +39,14 @@ function renderHud() {
   const shown = SELLABLE.filter(it => Object.values(STATIONS).some(s => s.makes === it && s.zone <= game.zone)).slice(-2);
   $('marketPill').innerHTML = shown.map(it => {
     const m = game.market[it], dir = m >= (lastMult[it] ?? m) ? '▲' : '▼';
-    return `<span>${ITEMS[it].name} <b class="${m >= 1 ? 'up' : 'down'}">×${m.toFixed(2)} ${dir}</b></span>`;
+    return `<span>${ITEMS[it].name} <b>$${fmt(price(game, it))}</b> <b class="${m >= 1 ? 'up' : 'down'}">×${m.toFixed(2)} ${dir}</b></span>`;
   }).join('');
   const canBuy = UP_KEYS.some(u => upAvailable(game, u) && game.up[u] < UPGRADES[u].max && game.cash >= upCost(game, u));
   document.querySelector('[data-open="upgrades"]')!.classList.toggle('can', canBuy);
   if (!$('upgrades').hidden) renderUpgrades();
   if (!$('market').hidden) renderMarket();
   if (!$('plan').hidden) renderPlan();
+  if (!$('research').hidden) renderResearch();
 }
 
 function renderPlan() {
@@ -60,10 +62,39 @@ function renderPlan() {
   if (list.dataset.html !== html) { list.innerHTML = html; list.dataset.html = html; }
 }
 
+const VIEW_SPECS: Record<string, string> = {
+  card: '132 SMs · tensor cores · 50 MB L2 cache · 6 HBM3 stacks · PCIe 5.0 x16',  // replaced on open by the researched generation
+  board: 'Bare board: 16+3 phase power delivery (VRM), GPU package, PCIe 5.0 edge connector',
+  chip: '<b style="color:#00e5ff">Cyan</b> = reads: HBM stack → memory controller at the die edge → L2 cache → an SM\'s tensor cores. <b style="color:#ff2bd6">Magenta</b> = results written back. Packets from the card edge come from the host CPU over PCIe.',
+  cpu: 'CPU, lid removed: 2 core dies (8 cores, L1/L2 each, shared L3) + 1 I/O die. <b style="color:#00e5ff">Cyan</b> = DDR5 memory → memory controller → fabric → core. <b style="color:#ff2bd6">Magenta</b> = writes back. Same fab steps as the GPU; chiplets keep each die small for better yield.',
+};
+const RES_ICON: Record<Track, string> = { gpu: '🖥️', hbm: '🧱', sw: '💻', cpu: '🔲', robot: '🤖', fab: '⚛️', model: '🧠' };
+function renderResearch() {
+  const open = game.zone >= STATIONS.lab.zone;
+  $('rpInfo').textContent = open ? `${fmt(game.rp)} research points · +${fmt(labRP(game))}/s from ${game.lab} GPUs training in the lab${game.lab ? '' : ': drop graphics cards at the Frontier AI lab'}`
+    : `Unlock the ${ZONES[STATIONS.lab.zone].name} and fill it with graphics cards to earn research points.`;
+  const html = TRACKS.map((t: Track) => {
+    const R = RESEARCH[t], i = game.res[t], cur = R.tiers[i], next = R.tiers[i + 1], c = resCost(game, t);
+    const btn = !next ? '<button class="buy max" disabled>Max</button>'
+      : `<button class="buy" data-res="${t}" ${!open || game.rp < c.rp || game.cash < c.cash ? 'disabled' : ''}>${fmt(c.rp)} RP<br>$${fmt(c.cash)}</button>`;
+    return `<div class="up-row"><span class="img res-ico">${RES_ICON[t]}</span><div class="up-info"><b>${R.name}: ${cur.name}</b><small>${cur.spec}</small>
+      ${next ? `<em class="tier next">Next: ${next.name} · ${next.spec}</em>` : ''}<em class="tier">Boosts ${R.effect}</em>
+      <span class="lvl">Tier ${i + 1}/${R.tiers.length}<span class="pips">${R.tiers.slice(1).map((_, k) => `<i class="${k < i ? 'on' : ''}"></i>`).join('')}</span></span></div>${btn}</div>`;
+  }).join('');
+  const list = $('resList');
+  if (list.dataset.html !== html) { list.innerHTML = html; list.dataset.html = html; }
+}
+$('resList').addEventListener('click', e => {
+  const t = (e.target as HTMLElement).closest<HTMLElement>('[data-res]')?.dataset.res as Track | undefined;
+  if (t && buyResearch(game, t)) { toast(`Researched ${RESEARCH[t].tiers[game.res[t]].name}`); save(); renderHud(); }
+});
+
 // ---- full-screen GPU viewer (its 3D code loads on first open) ----
 let viewer: Awaited<ReturnType<typeof import('./viewer.ts')['createViewer']>> | undefined;
 $('gpuBtn').addEventListener('click', async () => {
   $('gpuView').hidden = false;
+  VIEW_SPECS.card = `${RESEARCH.gpu.tiers[game.res.gpu].name}: ${RESEARCH.gpu.tiers[game.res.gpu].spec}`;
+  if (document.querySelector('#gpuView [data-view="card"]')!.classList.contains('on')) $('gpuSpecs').innerHTML = VIEW_SPECS.card;
   viewer ??= (await import('./viewer.ts')).createViewer($('gpuStage'));
   viewer.start();
 });
@@ -71,15 +102,16 @@ $('gpuClose').addEventListener('click', () => { $('gpuView').hidden = true; view
 document.querySelector('#gpuView .views')!.addEventListener('click', e => {
   const b = (e.target as HTMLElement).closest<HTMLElement>('[data-view]');
   if (!b || !viewer) return;
-  viewer.show(b.dataset.view as 'card' | 'board' | 'chip');
+  viewer.show(b.dataset.view as 'card' | 'board' | 'chip' | 'cpu');
+  $('gpuSpecs').innerHTML = VIEW_SPECS[b.dataset.view!];
   document.querySelectorAll('#gpuView [data-view]').forEach(x => x.classList.toggle('on', x === b));
 });
 
-const GENERAL: Up[] = ['carry', 'speed', 'workers', 'wspeed'], ROBOTICS: Up[] = ['bots', 'botsw'];
+const GENERAL: Up[] = ['carry', 'speed', 'workers', 'wspeed', 'wcarry'], ROBOTICS: Up[] = ['bots', 'botsw'];
 const DESC: Record<Up, string> = {
   arch: 'Faster photomasks, more engineers', wafers: 'Faster wafer deliveries', litho: 'Faster exposure, bigger buffer',
-  dicer: 'Faster dicing and packaging', assembly: 'Faster card assembly', dc: '+15% data centre income',
-  carry: 'Carry more items', speed: 'Walk faster', workers: 'Workers carry items for you', wspeed: 'Workers walk faster and carry more',
+  dicer: 'Faster dicing and packaging', assembly: 'Faster card assembly', dc: '+15% data centre income', cpufab: 'Faster CPU production', mcufab: 'Faster microcontroller production', socfab: 'Faster phone chip production', mobo: 'Faster motherboard production', pcline: 'Faster gaming PC assembly', robots: 'Faster humanoid assembly', lab: '+20% research points',
+  carry: 'Carry more items', speed: 'Walk faster', workers: 'Workers carry items for you', wspeed: 'Workers walk faster and carry more', wcarry: 'Each worker carries 2 more items',
   bots: 'Autonomous robots that carry items between stations', botsw: 'IoT fleet software: robots drive faster and carry more',
 };
 function lithoNote() {
@@ -111,13 +143,29 @@ function renderMarket() {
   $('marketList').innerHTML = SELLABLE.map(it => {
     const m = game.market[it];
     return `<div class="mk-row"><b>${ITEMS[it].name}</b><span>$${price(game, it)}</span><span class="${m >= 1 ? 'up' : 'down'}">×${m.toFixed(2)}</span></div>`;
-  }).join('') + (game.dc ? `<div class="mk-row"><b>Data centre (${game.dc} cards)</b><span>$${fmt(dcIncome(game))}/s</span><span></span></div>` : '');
+  }).join('') + `<div class="mk-row"><b>Compute rental (${game.dc} GPUs rented out)</b><span>$${fmt(dcIncome(game))}/s</span><span class="${game.rent >= 1 ? 'up' : 'down'}">×${game.rent.toFixed(2)}</span></div>`;
 }
 
 // ---- modals ----
 const open = (id: string) => { $(id).hidden = false; renderHud(); };
 document.querySelectorAll<HTMLElement>('[data-open]').forEach(b => b.addEventListener('click', () => open(b.dataset.open!)));
-$('menuBtn').addEventListener('click', () => open('menu'));
+$('menuBtn').addEventListener('click', () => {
+  $('menuPrices').innerHTML = '<h3>Product prices today</h3>' + SELLABLE.map(it => {
+    const made = Object.values(STATIONS).some(s => s.makes === it && s.zone <= game.zone);
+    return `<div class="mk-row"><b>${ITEMS[it].name}${made ? '' : ' <small class="muted">(locked)</small>'}</b><span>$${fmt(price(game, it))}</span><span class="${game.market[it] >= 1 ? 'up' : 'down'}">×${game.market[it].toFixed(2)}</span></div>`;
+  }).join('') + `<div class="mk-row"><b>Compute rental, per GPU</b><span>$${fmt(game.dc ? dcIncome(game) / game.dc : 0)}/s</span><span class="${game.rent >= 1 ? 'up' : 'down'}">×${game.rent.toFixed(2)}</span></div>`;
+  open('menu');
+});
+$('procList').innerHTML = PROCESSES.map(p => `<details class="proc"><summary>${p.name}</summary><p class="muted">${p.intro}</p><ol>${p.steps.map(([t, d]) => `<li><b>${t}.</b> ${d}</li>`).join('')}</ol></details>`).join('');
+$('roadmapBtn').addEventListener('click', () => {
+  $('menu').hidden = true;
+  const tag = { in: '✓ In game', part: '◐ Partly', todo: '○ Missing' };
+  const all = ROADMAP.flatMap(r => r.steps), n = (st: string) => all.filter(x => x.s === st).length;
+  $('roadmapSum').textContent = `${n('in')} in game · ${n('part')} partly · ${n('todo')} missing, of ${all.length} real steps`;
+  $('roadmapList').innerHTML = ROADMAP.map(r => `<h3>${r.stage}</h3>` + r.steps.map(x =>
+    `<div class="phase road-${x.s}"><b>${x.name}</b><em>${tag[x.s]}</em>${x.note || x.se ? `<span class="facts">${x.note ? `<span>${x.note}</span>` : ''}${x.se ? '<span>In Silicon Empire</span>' : ''}</span>` : ''}</div>`).join('')).join('');
+  open('roadmap');
+});
 document.querySelectorAll<HTMLElement>('.modal').forEach(m => m.addEventListener('click', e => {
   if (e.target === m || (e.target as HTMLElement).closest('[data-close]')) m.hidden = true;
 }));

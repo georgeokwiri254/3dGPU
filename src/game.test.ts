@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { newGame, loadGame, tick, take, drop, sell, payUnlock, buyUpgrade, objective, consumer, ZONES, cycleTime, archPhase, giveMillion, lithoTier, price, type Item } from './game.ts';
+import { newGame, loadGame, tick, take, drop, sell, payUnlock, buyUpgrade, objective, consumer, ZONES, cycleTime, archPhase, giveMillion, lithoTier, price, type Item, type Game } from './game.ts';
 
 const g = newGame();
 // the architecture lab makes photomasks on its own
@@ -53,6 +53,7 @@ assert.equal(g.st.dicer.out, 4);
 g.zone = 4;
 const cards: Item[] = ['card', 'card'];
 drop(g, 'dc', cards); drop(g, 'dc', cards);
+g.rent = 1; // rent drifts with the market; pin it to check the base income
 const c0 = g.cash;
 tick(g, 1);
 assert.ok(g.cash - c0 >= 11.9);
@@ -82,3 +83,47 @@ assert.equal(lithoTier(r), 0); const chip0 = price(r, 'chip');
 r.up.litho = 6; assert.equal(lithoTier(r), 2); assert.equal(price(r, 'chip'), Math.round(chip0 * 1.5));
 r.up.litho = 11; assert.equal(lithoTier(r), 3); assert.equal(price(r, 'mask'), Math.round(25 * r.market.mask));
 console.log('all game checks passed');
+
+// roadmap: every step has a known status, and HBM research is listed as missing
+import { ROADMAP } from './game.ts';
+const steps = ROADMAP.flatMap(r => r.steps);
+assert.ok(steps.every(x => ['in', 'part', 'todo'].includes(x.s)));
+assert.equal(steps.find(x => x.name.startsWith('HBM research'))?.s, 'in');
+
+// worker carry capacity: needs a hired worker, then adds 2 items a level
+import { workerCap, dcIncome } from './game.ts';
+const wc = newGame(); wc.cash = 1e6; wc.zone = 1;
+assert.ok(!buyUpgrade(wc, 'wcarry'));
+assert.ok(buyUpgrade(wc, 'workers'));
+const cap0 = workerCap(wc); assert.ok(buyUpgrade(wc, 'wcarry')); assert.equal(workerCap(wc), cap0 + 2);
+
+// the data centre has no card limit, and its rent follows the compute rental price
+const dcg = newGame(); dcg.zone = 4;
+const dcCards: Item[] = Array(70).fill('card');
+while (drop(dcg, 'dc', dcCards));
+assert.equal(dcg.dc, 70);
+const base = dcIncome(dcg); dcg.rent = 1.5; assert.equal(dcIncome(dcg), base * 1.5);
+
+// new divisions: CPU fab turns patterned wafers into CPUs; humanoids need a GPU chip and a CPU; lab GPUs earn research
+import { labRP, buyResearch, resCost, price as priceOf } from './game.ts';
+const nd = newGame(); nd.zone = 9; nd.cash = 1e9;
+nd.st.cpufab.inbox.pwafer = 1; tick(nd, 3.6); assert.equal(nd.st.cpufab.out, 2);
+nd.st.robots.inbox.chip = 1; tick(nd, 7); assert.equal(nd.st.robots.out, 0); // no CPU yet
+nd.st.robots.inbox.cpu = 1; tick(nd, 6.1); assert.equal(nd.st.robots.out, 1);
+const lab: Item[] = ['card', 'card'];
+assert.ok(drop(nd, 'lab', lab) && drop(nd, 'lab', lab)); assert.equal(nd.lab, 2); assert.ok(labRP(nd) > 0);
+// research needs RP and cash, then raises the card price
+assert.ok(!buyResearch(nd, 'gpu'));
+nd.rp = resCost(nd, 'gpu').rp; nd.market.card = 1;
+const cardBefore = priceOf(nd, 'card');
+assert.ok(buyResearch(nd, 'gpu')); assert.equal(nd.res.gpu, 1); assert.ok(priceOf(nd, 'card') > cardBefore);
+// research is locked before the lab opens, and old saves gain the new fields
+const early = newGame(); early.rp = 1e9; early.cash = 1e9; assert.ok(!buyResearch(early, 'hbm'));
+assert.equal(loadGame({ cash: 5 } as Partial<Game>).res.model, 0);
+
+// consumer lines: microcontrollers feed motherboards; a gaming PC needs a motherboard, a CPU and a graphics card
+const pcg = newGame(); pcg.zone = 7;
+pcg.st.mcufab.inbox.pwafer = 1; tick(pcg, 3.1); assert.equal(pcg.st.mcufab.out, 8);
+pcg.st.mobo.inbox.mcu = 2; tick(pcg, 3.1); assert.equal(pcg.st.mobo.out, 1);
+pcg.st.pcline.inbox = { mobo: 1, cpu: 1 }; tick(pcg, 5.1); assert.equal(pcg.st.pcline.out, 0);
+pcg.st.pcline.inbox.card = 1; tick(pcg, 5.1); assert.equal(pcg.st.pcline.out, 1);

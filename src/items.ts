@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { buildCard, type Design } from './gpucard.ts';
 import type { Item } from './game.ts';
+import { buildCpu } from './cpu.ts';
 
 /**
  * Realistic carryable items, modelled at real size then enlarged by SHOW so they read from the game camera.
@@ -104,6 +105,75 @@ function bake(root: THREE.Object3D) {
   return out;
 }
 
+// small humanoid robot figure: white shell, dark joints, a glowing visor
+function humanoid() {
+  const g = new THREE.Group();
+  const shell = new THREE.MeshStandardMaterial({ color: 0xe8ecf0, roughness: 0.35, metalness: 0.3 });
+  const joint = new THREE.MeshStandardMaterial({ color: 0x22262b, roughness: 0.5, metalness: 0.6 });
+  const visor = new THREE.MeshStandardMaterial({ color: 0x001018, emissive: 0x00e5ff, emissiveIntensity: 2 });
+  const part = (geo: THREE.BufferGeometry, m: THREE.Material, x: number, y: number, z = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); g.add(o); };
+  const limb = new THREE.CapsuleGeometry(0.006, 0.03, 4, 8);
+  part(new THREE.BoxGeometry(0.03, 0.04, 0.018), shell, 0, 0.075);           // torso
+  part(new THREE.BoxGeometry(0.022, 0.012, 0.014), joint, 0, 0.05);           // hips
+  part(new THREE.SphereGeometry(0.011, 16, 12), shell, 0, 0.108);             // head
+  part(new THREE.BoxGeometry(0.016, 0.005, 0.004), visor, 0, 0.109, 0.009);   // visor
+  for (const s of [-1, 1]) {
+    part(limb, shell, s * 0.021, 0.072);                                       // arms
+    part(limb, shell, s * 0.007, 0.022);                                       // legs
+    part(new THREE.BoxGeometry(0.01, 0.004, 0.016), joint, s * 0.007, 0.002, 0.003); // feet
+  }
+  return g;
+}
+
+const box = (g: THREE.Group, w: number, h: number, d: number, m: THREE.Material, x = 0, y = 0, z = 0) => {
+  const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y + h / 2, z); g.add(o); return o;
+};
+const plain = (color: number, metalness = 0.2, roughness = 0.5) => new THREE.MeshStandardMaterial({ color, metalness, roughness });
+const glowMat = (color: number) => new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 1.5 });
+// microcontroller: small black QFP package with gull-wing pins on four sides
+function mcu() {
+  const g = new THREE.Group(), pin = plain(0xc9ccd0, 0.9, 0.3);
+  box(g, 0.01, 0.0016, 0.01, plain(0x1a1c1f, 0.1, 0.6));
+  for (let i = 0; i < 8; i++) for (const s of [-1, 1]) {
+    box(g, 0.0004, 0.0003, 0.0016, pin, -0.0042 + i * 0.0012, 0.0002, s * 0.0055);
+    box(g, 0.0016, 0.0003, 0.0004, pin, s * 0.0055, 0.0002, -0.0042 + i * 0.0012);
+  }
+  return g;
+}
+// phone chip: package-on-package (memory on top of the SoC) on a small substrate
+function soc() {
+  const g = new THREE.Group();
+  box(g, 0.014, 0.0008, 0.014, plain(0x2c5a3a));
+  box(g, 0.012, 0.0008, 0.012, plain(0x3a3e44, 0.6, 0.3), 0, 0.0008);
+  box(g, 0.011, 0.0007, 0.011, plain(0x111316, 0.2, 0.4), 0, 0.0016);
+  return g;
+}
+// ATX motherboard: black PCB, CPU socket, RAM slots, PCIe slots, VRM heatsinks, chipset
+function mobo() {
+  const g = new THREE.Group();
+  box(g, 0.244, 0.0016, 0.244, plain(0x15181c, 0.1, 0.7));
+  box(g, 0.045, 0.004, 0.045, plain(0x9aa0a6, 0.8, 0.3), -0.02, 0.0016, -0.05);           // CPU socket
+  for (let i = 0; i < 4; i++) box(g, 0.006, 0.006, 0.13, plain(0x2a2d33), 0.04 + i * 0.009, 0.0016, -0.04); // RAM slots
+  for (const z of [0.04, 0.085]) box(g, 0.09, 0.008, 0.007, plain(0x8a9099, 0.6), -0.03, 0.0016, z);        // PCIe slots
+  for (const [x, z, w, d] of [[-0.07, -0.05, 0.016, 0.06], [-0.02, -0.095, 0.06, 0.016]]) box(g, w, 0.012, d, plain(0x50565e, 0.8, 0.35), x, 0.0016, z); // VRM heatsinks
+  box(g, 0.03, 0.006, 0.03, plain(0x3b4048, 0.7), 0.06, 0.0016, 0.07);                  // chipset
+  box(g, 0.2, 0.0008, 0.003, glowMat(0xff2bd6), 0, 0.0016, 0.118);                     // RGB strip
+  return g;
+}
+// gaming PC: mid-tower case with a glass side, RGB fans and a lit interior
+function pc() {
+  const g = new THREE.Group();
+  box(g, 0.21, 0.46, 0.45, plain(0x0f1114, 0.5, 0.4));
+  const glass = new THREE.MeshPhysicalMaterial({ color: 0x223344, transparent: true, opacity: 0.35, roughness: 0.05 });
+  box(g, 0.002, 0.42, 0.41, glass, 0.106, 0.02);
+  box(g, 0.002, 0.2, 0.3, glowMat(0x00e5ff), 0.1, 0.12, 0.02);
+  for (const y of [0.06, 0.2, 0.34]) {
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.05, 0.006, 8, 24), glowMat(0xff2bd6));
+    ring.position.set(0, y + 0.03, 0.226); g.add(ring);
+  }
+  return g;
+}
+
 let templates: Record<Item, THREE.Object3D> | null = null;
 function build() {
   const card = buildCard(DESIGN);
@@ -111,13 +181,15 @@ function build() {
   card.pkg.position.x = 0.025; // centre the package (it sits off-centre on the card)
   chip.add(card.pkg);
   const cardOnly = buildCard(DESIGN).group;
-  const t = { mask: photomask(), wafer: wafer(false), pwafer: wafer(true), chip, card: cardOnly } as Record<Item, THREE.Object3D>;
-  for (const k of Object.keys(t) as Item[]) { const b = bake(t[k]); b.scale.setScalar(SHOW * (k === 'chip' ? 2 : 1)); t[k] = b; }
+  const cpu = buildCpu().group;
+  cpu.position.y = 0.0009;
+  const t: Record<Item, THREE.Object3D> = { mask: photomask(), wafer: wafer(false), pwafer: wafer(true), chip, card: cardOnly, cpu, humanoid: humanoid(), mcu: mcu(), soc: soc(), mobo: mobo(), pc: pc() };
+  for (const k of Object.keys(t) as Item[]) { const b = bake(t[k]); b.scale.setScalar(SHOW * (k === 'chip' || k === 'cpu' || k === 'soc' ? 2 : k === 'mcu' ? 3 : k === 'humanoid' ? 1.6 : k === 'pc' ? 0.7 : k === 'mobo' ? 0.8 : 1)); t[k] = b; }
   return t;
 }
 
 /** Height each item adds to a stack (after enlarging). */
-export const ITEM_H: Record<Item, number> = { mask: 0.024, wafer: 0.018, pwafer: 0.018, chip: 0.024, card: 0.13 };
+export const ITEM_H: Record<Item, number> = { mask: 0.024, wafer: 0.018, pwafer: 0.018, chip: 0.024, card: 0.13, cpu: 0.016, humanoid: 0.5, mcu: 0.012, soc: 0.012, mobo: 0.03, pc: 0.33 };
 export const makeItem = (it: Item) => (templates ??= build())[it].clone();
 
 /** A pile of items that rebuilds only when its contents change. */

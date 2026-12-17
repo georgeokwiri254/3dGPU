@@ -11,7 +11,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { clothingMaterial, ceoLook, staffLook, attachGlasses } from './avatar.ts';
 import { Pile, makeItem } from './items.ts';
 import {
-  STATIONS, ZONES, ITEMS, KEYS, DC_SLOTS, consumer, unlocked, take, drop, sell, payUnlock, carryCap, walkSpeed, workerSpeed, workerCap, fmt, archPhase, ARCH_PHASES, lithoTier, LITHO_TIERS, botSpeed, botCap,
+  STATIONS, ZONES, ITEMS, KEYS, DC_SLOTS, dcIncome, labRP, consumer, unlocked, take, drop, sell, payUnlock, carryCap, walkSpeed, workerSpeed, workerCap, fmt, archPhase, ARCH_PHASES, lithoTier, LITHO_TIERS, botSpeed, botCap,
   type Up,
   type Game, type Key, type Item,
 } from './game.ts';
@@ -30,13 +30,23 @@ const SPOTS: Record<Key, Spot> = {
   dicer: { pos: V(19, 0), size: [3.2, 2], inPad: V(17.4, 2.5), outPad: V(20.6, 2.5) },
   assembly: { pos: V(12, 8), size: [5, 1.6], inPad: V(9.8, 10.4), outPad: V(14.2, 10.4) },
   dc: { pos: V(-7, 10), size: [7, 2.4], inPad: V(-7, 7.2) },
+  cpufab: { pos: V(-6, 19.5), size: [4.5, 2], inPad: V(-7.8, 22.2), outPad: V(-4.2, 22.2) },
+  mcufab: { pos: V(-8, 30.5), size: [3.6, 2], inPad: V(-9.5, 33.2), outPad: V(-6.5, 33.2) },
+  socfab: { pos: V(0, 30.5), size: [3.6, 2], inPad: V(-1.5, 33.2), outPad: V(1.5, 33.2) },
+  mobo: { pos: V(9.5, 30.5), size: [4, 1.6], inPad: V(7.8, 33.2), outPad: V(11.2, 33.2) },
+  pcline: { pos: V(18, 30.5), size: [4.6, 1.6], inPad: V(16, 33.2), outPad: V(20.4, 33.2) },
+  robots: { pos: V(5.5, 19.5), size: [4.6, 2], inPad: V(3.6, 22.2), outPad: V(7.4, 22.2) },
+  lab: { pos: V(17, 19.5), size: [7, 2.4], inPad: V(17, 22.6) },
 };
 const DOCK = { pos: V(-1, -8.1), pad: V(-1, -6) }; // against the north wall, so it never blocks the camera
-const UNLOCK_AT = [V(0, 0), V(7.5, -2), V(18.5, 4.6), V(12, 11.6), V(-7, 6.8)]; // pad for zone i
+const UNLOCK_AT = [V(0, 0), V(7.5, -2), V(18.5, 4.6), V(12, 11.6), V(-7, 6.8), V(-6, 15.6), V(-4, 26.6), V(14, 26.6), V(5.5, 15.6), V(17, 15.6)]; // pad for zone i
 const ZONE_FLOOR: [number, number, number, number, number][] = [ // x0, z0, x1, z1, colour per zone
   [-12, -8, 2, 3, 0x0c1418], [2, -9, 15, -0.5, 0x10121a], [15, -3, 23, 5, 0x15101a], [6, 5, 17, 13, 0x0e160f], [-12, 5, -1, 14, 0x170d14],
+  [-12, 14, 0, 25, 0x0d1220],                               // 5 CPU fab
+  [-12, 25, 5, 36, 0x0c1a1a], [5, 25, 23, 36, 0x1a120c],    // 6 mobile & embedded chips, 7 gaming PC factory
+  [0, 14, 11, 25, 0x14160c], [11, 14, 23, 25, 0x120c1a],    // 8 robotics, 9 frontier lab
 ];
-const BOUNDS = { x0: -12, x1: 23, z0: -9, z1: 14 };
+const BOUNDS = { x0: -12, x1: 23, z0: -9, z1: 36 };
 
 export interface WorldHooks { onSell(cash: number): void; onUnlock(zone: number): void; onChange(): void }
 
@@ -104,18 +114,18 @@ export function createWorld(container: HTMLElement, game: Game, hooks: WorldHook
   const tl = new THREE.TextureLoader();
   const ft = (f: string, srgb: boolean) => {
     const t = tl.load(`${ASSET}${f}`);
-    t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(18, 13); t.anisotropy = 8;
+    t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(18, 18); t.anisotropy = 8;
     if (srgb) t.colorSpace = THREE.SRGBColorSpace;
     return t;
   };
-  const floor = add(new THREE.PlaneGeometry(70, 52), new THREE.MeshStandardMaterial({ map: ft('floor_diff.jpg', true), normalMap: ft('floor_nor.jpg', false), color: 0x5d646d, roughness: 0.45, metalness: 0.1 }), 5.5, 0, 2.5);
+  const floor = add(new THREE.PlaneGeometry(70, 70), new THREE.MeshStandardMaterial({ map: ft('floor_diff.jpg', true), normalMap: ft('floor_nor.jpg', false), color: 0x5d646d, roughness: 0.45, metalness: 0.1 }), 5.5, 0, 11);
   floor.rotation.x = -Math.PI / 2;
   // each zone gets its own floor tint and neon border; locked zones show a dim outline
   const zoneFloors = ZONE_FLOOR.map(([x0, z0, x1, z1, c], i) => {
     const g = new THREE.Group();
     const f = add(new THREE.PlaneGeometry(x1 - x0, z1 - z0), new THREE.MeshStandardMaterial({ color: c, roughness: 0.55, metalness: 0.2, transparent: true, opacity: 0.9 }), (x0 + x1) / 2, 0.005, (z0 + z1) / 2, g);
     f.rotation.x = -Math.PI / 2;
-    const edge = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.PlaneGeometry(x1 - x0, z1 - z0)), new THREE.LineBasicMaterial({ color: [CYAN, ACID, MAG, GOLD, MAG][i] }));
+    const edge = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.PlaneGeometry(x1 - x0, z1 - z0)), new THREE.LineBasicMaterial({ color: [CYAN, ACID, MAG, GOLD, MAG, CYAN, ACID, GOLD, ACID, MAG][i] }));
     edge.rotation.x = -Math.PI / 2;
     edge.position.set((x0 + x1) / 2, 0.012, (z0 + z1) / 2);
     g.add(edge);
@@ -123,7 +133,7 @@ export function createWorld(container: HTMLElement, game: Game, hooks: WorldHook
     return g;
   });
   // perimeter walls with a neon skirting line
-  for (const [x, z, w, d] of [[5.5, BOUNDS.z0 - 0.6, 37, 0.3], [BOUNDS.x0 - 0.6, 2.5, 0.3, 24], [BOUNDS.x1 + 0.6, 2.5, 0.3, 24]] as const) {
+  for (const [x, z, w, d] of [[5.5, BOUNDS.z0 - 0.6, 37, 0.3], [BOUNDS.x0 - 0.6, 13.5, 0.3, 46], [BOUNDS.x1 + 0.6, 13.5, 0.3, 46]] as const) {
     add(new THREE.BoxGeometry(w, 2.6, d), M.black, x, 1.3, z);
     add(new THREE.BoxGeometry(w + 0.02, 0.05, d + 0.02), neon(CYAN, 1.5), x, 0.06, z);
   }
@@ -225,21 +235,63 @@ export function createWorld(container: HTMLElement, game: Game, hooks: WorldHook
       add(new THREE.BoxGeometry(0.8, 0.03, 0.02), neon(MAG), 0.9, 1.8, 0.61, g);
       return (_t, dt, busy) => { if (busy) blade.rotation.y += dt * 30; };
     }
-    if (k === 'assembly') { // SMT line: conveyor, pick-and-place gantry, a card on the belt
+    if (k === 'assembly' || k === 'mobo' || k === 'pcline') { // SMT / assembly line: conveyor, pick-and-place gantry, the product on the belt
       add(new THREE.BoxGeometry(w, 0.8, d), M.dark, 0, 0.4, 0, g);
       add(new THREE.BoxGeometry(w, 0.04, 0.6), M.belt, 0, 0.82, 0, g);
       add(new THREE.BoxGeometry(1.4, 0.9, 1.2), M.white, -0.6, 1.25, 0, g);
       add(new THREE.BoxGeometry(1.2, 0.03, 0.02), neon(GOLD), -0.6, 1.6, 0.61, g);
-      const card = makeItem('card');
+      const card = makeItem(STATIONS[k].makes!);
       card.position.set(0, 0.85, 0);
       g.add(card);
       const head = add(new THREE.CylinderGeometry(0.05, 0.05, 0.4, 12), M.steel, 1.4, 1.2, 0, g);
       add(new THREE.BoxGeometry(0.06, 0.06, 1.4), M.steel, 1.4, 1.45, 0, g);
       return (t, _dt, busy) => {
         if (!busy) return;
-        card.position.x = -2.2 + ((t * 0.8) % 4.4);
+        card.position.x = -w / 2 + 0.3 + ((t * 0.8) % (w - 0.6));
         head.position.y = 1.15 + Math.abs(Math.sin(t * 4)) * 0.15;
       };
+    }
+    if (k === 'cpufab' || k === 'mcufab' || k === 'socfab') { // deposition/etch cluster tool: wafer handler robot in a vacuum hub, process chambers around it
+      add(new RoundedBoxGeometry(w, 1.2, d, 3, 0.06), M.white, 0, 0.6, 0, g);
+      for (const x of [-1.5, -0.5, 0.5, 1.5]) {
+        add(new THREE.CylinderGeometry(0.32, 0.32, 0.5, 24), M.steel, x, 1.45, -0.3, g);
+        add(new THREE.BoxGeometry(0.4, 0.03, 0.02), neon(CYAN, 1.2), x, 1.0, d / 2 + 0.01, g);
+      }
+      add(new THREE.BoxGeometry(w * 0.8, 0.5, 0.6), M.glass, 0, 1.45, 0.55, g);
+      const arm = new THREE.Group();
+      arm.position.set(0, 1.3, 0.55); g.add(arm);
+      add(new THREE.BoxGeometry(0.8, 0.05, 0.12), M.steel, 0.35, 0, 0, arm);
+      const w8 = makeItem('pwafer'); w8.position.set(0.75, 0.03, 0); arm.add(w8);
+      return (t, _dt, busy) => { if (busy) arm.position.x = Math.sin(t * 1.5) * 1.4; };
+    }
+    if (k === 'robots') { // humanoid on an assembly stand, two robot arms working on it
+      add(new THREE.BoxGeometry(w, 0.3, d), M.dark, 0, 0.15, 0, g);
+      add(new THREE.CylinderGeometry(0.6, 0.6, 0.06, 32), M.steel, 0, 0.33, 0, g);
+      const bot = makeItem('humanoid'); bot.scale.multiplyScalar(3.2); bot.position.set(0, 0.36, 0); g.add(bot);
+      const arms = [-1, 1].map(s => {
+        add(new THREE.CylinderGeometry(0.16, 0.2, 0.5, 16), M.yellow, s * 1.5, 0.55, 0, g);
+        const a = new THREE.Group(); a.position.set(s * 1.5, 0.8, 0); g.add(a);
+        add(new THREE.BoxGeometry(0.12, 0.9, 0.12), M.yellow, 0, 0.45, 0, a);
+        add(new THREE.SphereGeometry(0.07, 12, 8), neon(ACID, 1.5), 0, 0.92, 0, a);
+        a.rotation.z = s * 0.7;
+        return a;
+      });
+      return (t, _dt, busy) => { arms.forEach((a, i) => { a.rotation.z = (i ? 1 : -1) * (0.7 + (busy ? Math.sin(t * 3 + i) * 0.2 : 0)); }); bot.rotation.y = busy ? t * 0.6 : 0; };
+    }
+    if (k === 'lab') { // training cluster racks behind researchers' desks; racks pulse while GPUs train
+      const glow: THREE.MeshStandardMaterial[] = [];
+      for (let i = 0; i < 6; i++) {
+        const x = -2.9 + i * 1.16;
+        add(new THREE.BoxGeometry(1, 2.2, 0.9), M.dark, x, 1.1, -0.6, g);
+        const m = neon(MAG, 0.3); glow.push(m);
+        add(new THREE.BoxGeometry(0.8, 1.8, 0.02), m, x, 1.1, -0.14, g).castShadow = false;
+      }
+      for (const x of [-1.8, 1.8]) {
+        add(new RoundedBoxGeometry(2, 0.06, 0.7, 2, 0.02), M.desk, x, 0.76, 0.7, g);
+        const mon = add(new THREE.PlaneGeometry(0.62, 0.36), new THREE.MeshBasicMaterial({ map: scrTex, toneMapped: false }), x, 1.1, 0.5, g);
+        mon.castShadow = false;
+      }
+      return (t, _dt, busy) => { glow.forEach((m, i) => { m.emissiveIntensity = busy ? 0.45 + Math.sin(t * 4 + i) * 0.3 : 0.15; }); };
     }
     // data centre: rack rows; installed cards light them up
     const led = document.createElement('canvas');
@@ -391,7 +443,7 @@ export function createWorld(container: HTMLElement, game: Game, hooks: WorldHook
   // hired workers: each one runs a route from a station's output to where its items go next
   interface Worker extends Person { bot?: boolean; route: Key | null; state: 'toPick' | 'picking' | 'toDrop' | 'dropping' | 'toDock' | 'selling'; target: THREE.Vector3; wait: number; timer: number }
   const workers: Worker[] = [];
-  const routes = () => (['arch', 'wafers', 'litho', 'dicer', 'assembly'] as Key[]).filter(k => unlocked(game, k));
+  const routes = () => (['arch', 'wafers', 'litho', 'dicer', 'assembly', 'cpufab', 'mcufab', 'socfab', 'mobo', 'pcline', 'robots'] as Key[]).filter(k => unlocked(game, k));
   // IoT factory robot: a low autonomous mobile robot with a lift deck, lidar puck and status light strip
   const BOT_MAT = { body: std(0x2b3036, 0.35, 0.6), deck: std(0xaeb6bf, 0.3, 0.9), tyre: std(0x0b0c0e, 0.9, 0) };
   const still = new THREE.AnimationClip('still', 1, []);
@@ -505,7 +557,7 @@ export function createWorld(container: HTMLElement, game: Game, hooks: WorldHook
     for (const k of KEYS) {
       const v = views[k], s = game.st[k], def = STATIONS[k];
       if (!unlocked(game, k)) continue;
-      const stock = k === 'arch' ? `Phase ${archPhase(game) + 1}: ${ARCH_PHASES[archPhase(game)].name}` : k === 'dc' ? `${game.dc}/${DC_SLOTS} cards running` : Object.keys(def.needs).map(it => `${ITEMS[it as Item].name} ${s.inbox[it as Item] ?? 0}`).join(' · ');
+      const stock = k === 'arch' ? `Phase ${archPhase(game) + 1}: ${ARCH_PHASES[archPhase(game)].name}` : k === 'dc' ? `${game.dc} GPUs rented out · $${fmt(dcIncome(game))}/s` : k === 'lab' ? `${game.lab} GPUs training · ${fmt(labRP(game))} research/s` : Object.keys(def.needs).map(it => `${ITEMS[it as Item].name} ${s.inbox[it as Item] ?? 0}`).join(' · ');
       v.title.innerHTML = `<b>${k === 'litho' ? LITHO_TIERS[lithoTier(game)].name : def.name}</b> <i>Lv ${game.up[k] + 1}</i>${stock ? `<span>${stock}</span>` : ''}`;
       if (v.outPile) v.outPile.set(Array<Item>(s.out).fill(def.makes!));
       for (const [it, p] of Object.entries(v.inPiles)) p!.set(Array<Item>(s.inbox[it as Item] ?? 0).fill(it as Item));
@@ -584,15 +636,20 @@ export function createWorld(container: HTMLElement, game: Game, hooks: WorldHook
     w.timer = 0.18;
     if (w.state === 'picking') {
       const got = take(game, w.route, w.carry, cap);
+      while (got && take(game, w.route, w.carry, cap)); // grab everything ready at once
       w.wait = got ? 0 : w.wait + 0.18;
       if (w.carry.length >= cap || (w.carry.length && w.wait > 1.5)) w.state = dest ? 'toDrop' : 'toDock';
     } else if (w.state === 'dropping') {
       if (!dest || !drop(game, dest, w.carry)) {
         if (!w.carry.length) w.state = 'toPick';
         else if (w.carry.some(it => ITEMS[it].price > 0) && (w.wait += 0.18) > 3) { w.wait = 0; w.state = 'toDock'; } // next station full: sell instead
-      } else if (!w.carry.length) w.state = 'toPick';
+      } else {
+        while (drop(game, dest, w.carry)); // drop everything the station has room for at once
+        if (!w.carry.length) w.state = 'toPick';
+      }
     } else if (w.state === 'selling') {
-      const cash = sell(game, w.carry);
+      let cash = sell(game, w.carry);
+      for (let c; (c = sell(game, w.carry)); ) cash += c; // sell the whole load at once
       if (cash) { popCash(`+$${fmt(cash)}`, w.root.position); hooks.onSell(cash); }
       if (!w.carry.length || !cash) { w.state = 'toPick'; w.carry.length = 0; } // unsellable leftovers are discarded
     }
@@ -618,10 +675,11 @@ export function createWorld(container: HTMLElement, game: Game, hooks: WorldHook
     body.position.copy(playerPos);
     if (player) { setWalking(player, amt > 0.12); player.walk.timeScale = 0.6 + amt * 0.8 * (walkSpeed(game) / 3.2); }
 
-    // standing on a pad moves items every 0.1 s (slower while walking through)
+    // standing on a pad moves every item at once; the unlock pad still fills in steps
     actT -= dt;
     if (actT <= 0) {
-      const moved = act(padAt(playerPos), game.carry, carryCap(game), playerPos, true);
+      const hit = padAt(playerPos), moved = act(hit, game.carry, carryCap(game), playerPos, true);
+      if (moved && hit?.kind !== 'unlock') while (act(hit, game.carry, carryCap(game), playerPos, true));
       actT = moved ? 0.1 : 0.05;
       if (moved) hooks.onChange();
     }
@@ -631,7 +689,7 @@ export function createWorld(container: HTMLElement, game: Game, hooks: WorldHook
 
     for (const k of KEYS) if (unlocked(game, k)) {
       const s = game.st[k];
-      views[k].anim(t, dt, s.t > 0 || k === 'dc' && game.dc > 0);
+      views[k].anim(t, dt, s.t > 0 || k === 'dc' && game.dc > 0 || k === 'lab' && game.lab > 0);
     }
     labelT -= dt;
     if (labelT <= 0) { labelT = 0.2; syncLabels(); drawScreen(t); }
@@ -712,6 +770,7 @@ export function createWorld(container: HTMLElement, game: Game, hooks: WorldHook
     if (!p) return null;
     if (u === 'speed') { p.idle.stop(); p.walk.play(); }
     if (u === 'wspeed') p.pile.set(Array<Item>(4).fill('chip'));
+    if (u === 'wcarry') p.pile.set(Array<Item>(8).fill('chip'));
     p.mixer.update(0.45);
     return { obj: p.root, done: () => scene.remove(p.root) };
   }
