@@ -70,8 +70,11 @@ export function attachGlasses(root: THREE.Object3D, glasses: THREE.Object3D) {
   const head = root.getObjectByName('mixamorigHead');
   if (!head) return;
   const g = glasses.clone();
-  // bind pose world placement: eye line, just in front of the face, a little wider than the model's frame
-  const target = new THREE.Matrix4().compose(new THREE.Vector3(0, 1.69, 0.108), new THREE.Quaternion(), new THREE.Vector3(1.2, 1.1, 1.05));
+  // bind-pose placement in the rig's own space (eye line, just in front of the face, a little wider than the frame),
+  // then through the rig's transform, so the glasses follow however the person is scaled or turned
+  const rig = root.children[0] ?? root;
+  const local = new THREE.Matrix4().compose(new THREE.Vector3(0, 1.69, -0.108), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI), new THREE.Vector3(1.2, 1.1, 1.05));
+  const target = rig.matrixWorld.clone().multiply(local);
   g.matrix.multiplyMatrices(head.matrixWorld.clone().invert(), target);
   g.matrix.decompose(g.position, g.quaternion, g.scale);
   g.traverse(o => { if ((o as THREE.Mesh).isMesh) o.castShadow = true; });
