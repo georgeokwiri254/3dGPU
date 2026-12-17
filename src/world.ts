@@ -12,7 +12,7 @@ import { clothingMaterial, ceoLook, staffLook, attachGlasses } from './avatar.ts
 import { Pile, makeItem } from './items.ts';
 import {
   STATIONS, ZONES, ITEMS, KEYS, DC_SLOTS, dcIncome, labRP, consumer, unlocked, take, drop, sell, payUnlock, carryCap, walkSpeed, workerSpeed, workerCap, fmt, archPhase, ARCH_PHASES, lithoTier, LITHO_TIERS, botSpeed, botCap,
-  type Up,
+  type Up, type Track,
   type Game, type Key, type Item,
 } from './game.ts';
 
@@ -748,7 +748,16 @@ export function createWorld(container: HTMLElement, game: Game, hooks: WorldHook
   const thumbCam = new THREE.PerspectiveCamera(30, 4 / 3, 0.05, 60);
   const thumbCache = new Map<string, string>();
   const bestItem = (): Item => (['card', 'chip', 'pwafer', 'mask'] as Item[]).find(it => consumer(game, it) || KEYS.some(k => unlocked(game, k) && STATIONS[k].makes === it))!;
-  function subject(u: Up): { obj: THREE.Object3D; done(): void } | null {
+  // research tracks: one 3D subject each (an item, or a station's machine)
+  const RES_SUBJECT: Record<Track, Item | Key> = { gpu: 'card', hbm: 'chip', sw: 'arch', cpu: 'cpu', robot: 'humanoid', fab: 'pwafer', model: 'lab' };
+  function subject(u: Up | `res:${Track}`): { obj: THREE.Object3D; done(): void } | null {
+    if (u.startsWith('res:')) {
+      const what = RES_SUBJECT[u.slice(4) as Track];
+      if (what in STATIONS) return subject(what as Key);
+      const o = makeItem(what as Item);
+      scene.add(o);
+      return { obj: o, done: () => scene.remove(o) };
+    }
     if (u in STATIONS) {
       const g = new THREE.Group();
       buildMachine(u as Key, g);
@@ -774,7 +783,7 @@ export function createWorld(container: HTMLElement, game: Game, hooks: WorldHook
     p.mixer.update(0.45);
     return { obj: p.root, done: () => scene.remove(p.root) };
   }
-  function thumb(u: Up): string {
+  function thumb(u: Up | `res:${Track}`): string {
     const key = u === 'litho' ? `litho${lithoTier(game)}` : u;
     const hit = thumbCache.get(key);
     if (hit) return hit;

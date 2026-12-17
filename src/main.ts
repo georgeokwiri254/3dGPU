@@ -77,7 +77,7 @@ function renderResearch() {
     const R = RESEARCH[t], i = game.res[t], cur = R.tiers[i], next = R.tiers[i + 1], c = resCost(game, t);
     const btn = !next ? '<button class="buy max" disabled>Max</button>'
       : `<button class="buy" data-res="${t}" ${!open || game.rp < c.rp || game.cash < c.cash ? 'disabled' : ''}>${fmt(c.rp)} RP<br>$${fmt(c.cash)}</button>`;
-    return `<div class="up-row"><span class="img res-ico">${RES_ICON[t]}</span><div class="up-info"><b>${R.name}: ${cur.name}</b><small>${cur.spec}</small>
+    return `<div class="up-row">${(img => img ? `<img src="${img}" alt="">` : `<span class="img res-ico">${RES_ICON[t]}</span>`)(world.thumb(`res:${t}`))}<div class="up-info"><b>${R.name}: ${cur.name}</b><small>${cur.spec}</small>
       ${next ? `<em class="tier next">Next: ${next.name} · ${next.spec}</em>` : ''}<em class="tier">Boosts ${R.effect}</em>
       <span class="lvl">Tier ${i + 1}/${R.tiers.length}<span class="pips">${R.tiers.slice(1).map((_, k) => `<i class="${k < i ? 'on' : ''}"></i>`).join('')}</span></span></div>${btn}</div>`;
   }).join('');
