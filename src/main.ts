@@ -135,7 +135,7 @@ const DESC: Record<Up, string> = {
   arch: 'Faster photomasks, more engineers', wafers: 'Faster wafer deliveries', litho: 'Faster exposure, bigger buffer', lithoN: 'Another scanner beside the first: one more wafer every cycle',
   dicer: 'Faster dicing and packaging', assembly: 'Faster card assembly', dc: '+15% data centre income', cpufab: 'Faster CPU production', mcufab: 'Faster microcontroller production', socfab: 'Faster phone chip production', mobo: 'Faster motherboard production', pcline: 'Faster gaming PC assembly', robots: 'Faster humanoid assembly', lab: '+20% research points',
   carry: 'Carry more items', speed: 'Walk faster', workers: 'Workers carry items for you', wspeed: 'Workers walk faster and carry more', wcarry: 'Each worker carries 2 more items',
-  bots: 'Humanoid robots that carry items between stations', botsw: 'Fleet software: robots walk faster and carry 2 more items',
+  bots: 'Autonomous floor robots that carry items between stations', botsw: 'Fleet software: robots drive faster and carry 2 more items',
 };
 function lithoNote() {
   const t = lithoTier(game), next = LITHO_TIERS[t + 1];
