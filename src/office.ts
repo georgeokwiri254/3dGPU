@@ -34,7 +34,10 @@ const VIEWS = {
   chip: [new THREE.Vector3(0, 2.6, 1.7), new THREE.Vector3(0, 1.35, 0)],
   team: [new THREE.Vector3(-11.5, 4.2, 9), new THREE.Vector3(-6.5, 1.2, -0.5)],
   data: [new THREE.Vector3(0, 3.7, -1.5), new THREE.Vector3(0, 3.5, -9)],
-  fab: [new THREE.Vector3(40, 7.5, 13.5), new THREE.Vector3(40, 1.2, 0)],
+  fab: [new THREE.Vector3(40, 7.5, 15), new THREE.Vector3(40, 1.2, 2)],
+  line: [new THREE.Vector3(41, 6, 14), new THREE.Vector3(40.5, 0.9, 4.7)],
+  inside: [new THREE.Vector3(43.6, 2.5, 9.6), new THREE.Vector3(43.6, 1.15, 7.75)],
+  show: [new THREE.Vector3(40.6, 1.9, 10.6), new THREE.Vector3(40, 1.4, 7.7)],
   dc: [new THREE.Vector3(-40, 7, 12.5), new THREE.Vector3(-40, 1, -1.5)],
   lab: [new THREE.Vector3(0, 4.2, -28.5), new THREE.Vector3(0, 2.6, -40)],
 } as const;
@@ -345,6 +348,28 @@ export function createOffice(container: HTMLElement, hooks: OfficeHooks) {
     if (k === 'e' && near) hooks.onStation(near.key);
   });
   addEventListener('keyup', e => keys.delete(e.key.toLowerCase()));
+  // touch joystick (shown on touch screens by CSS): drag the knob to walk, further = faster
+  const joy = { x: 0, y: 0 };
+  const joyEl = document.createElement('div');
+  joyEl.className = 'joy';
+  joyEl.setAttribute('aria-label', 'Move joystick');
+  joyEl.innerHTML = '<i></i>';
+  document.body.appendChild(joyEl);
+  const knob = joyEl.firstElementChild as HTMLElement;
+  let joyId: number | null = null;
+  const joyMove = (e: PointerEvent) => {
+    const r = joyEl.getBoundingClientRect(), R = r.width / 2;
+    let dx = e.clientX - (r.left + R), dy = e.clientY - (r.top + R);
+    const len = Math.hypot(dx, dy);
+    if (len > R) { dx *= R / len; dy *= R / len; }
+    joy.x = dx / R; joy.y = dy / R;
+    knob.style.transform = `translate(${dx}px, ${dy}px)`;
+  };
+  joyEl.addEventListener('pointerdown', e => { joyId = e.pointerId; joyEl.setPointerCapture(e.pointerId); joyMove(e); e.preventDefault(); });
+  joyEl.addEventListener('pointermove', e => { if (e.pointerId === joyId) joyMove(e); });
+  const joyEnd = (e: PointerEvent) => { if (e.pointerId !== joyId) return; joyId = null; joy.x = joy.y = 0; knob.style.transform = ''; };
+  joyEl.addEventListener('pointerup', joyEnd);
+  joyEl.addEventListener('pointercancel', joyEnd);
   addEventListener('blur', () => keys.clear());
 
   function collide(p: THREE.Vector3) {
@@ -739,14 +764,16 @@ export function createOffice(container: HTMLElement, hooks: OfficeHooks) {
     const player = workers.get(0);
     const before = player?.root.position.clone();
     if (player) {
-      const mz = (keys.has('s') || keys.has('arrowdown') ? 1 : 0) - (keys.has('w') || keys.has('arrowup') ? 1 : 0);
-      const mx = (keys.has('d') || keys.has('arrowright') ? 1 : 0) - (keys.has('a') || keys.has('arrowleft') ? 1 : 0);
+      let mz = (keys.has('s') || keys.has('arrowdown') ? 1 : 0) - (keys.has('w') || keys.has('arrowup') ? 1 : 0) + joy.y;
+      let mx = (keys.has('d') || keys.has('arrowright') ? 1 : 0) - (keys.has('a') || keys.has('arrowleft') ? 1 : 0) + joy.x;
+      const amount = Math.min(1, Math.hypot(mx, mz));
+      if (amount < 0.15) mx = mz = 0; // joystick dead zone
       if (mx || mz) {
         player.path = [];
         camera.getWorldDirection(fwd).setY(0).normalize();
         right.crossVectors(fwd, UP);
         move.set(0, 0, 0).addScaledVector(fwd, -mz).addScaledVector(right, mx).normalize();
-        player.root.position.addScaledVector(move, PLAYER_SPEED * dt);
+        player.root.position.addScaledVector(move, PLAYER_SPEED * amount * dt);
         player.root.rotation.y = Math.atan2(move.x, move.z);
         setWalking(player, true);
       } else if (!player.path.length) setWalking(player, false);
@@ -839,8 +866,8 @@ export function createOffice(container: HTMLElement, hooks: OfficeHooks) {
   loadModel('modern_coffee_table_01').then(m => place(m, 11.5, -6, 0.2));
   loadModel('potted_plant_04').then(m => { deskPlant = m; if (game) sync(game); });
   loadModel('industrial_microscope').then(m => {
-    add(new THREE.BoxGeometry(1.4, 0.9, 0.7), new THREE.MeshStandardMaterial({ color: 0xd7dade, roughness: 0.35, metalness: 0.3 }), FAB.x + 8, 0.45, FAB.z + 6);
-    place(m, FAB.x + 8, FAB.z + 6, -0.6, 1.3, 0.9);
+    add(new THREE.BoxGeometry(1.4, 0.9, 0.7), new THREE.MeshStandardMaterial({ color: 0xd7dade, roughness: 0.35, metalness: 0.3 }), FAB.x - 6, 0.45, FAB.z + 7.4);
+    place(m, FAB.x - 6, FAB.z + 7.4, 0.6, 1.3, 0.9);
   });
   Promise.all([loader.loadAsync(`${ASSET}Person.glb`), loadModel('round_spectacles').catch(() => null)]).then(([gltf, specs]) => {
     model = gltf; glasses = specs;

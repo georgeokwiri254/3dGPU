@@ -1,7 +1,8 @@
 import * as THREE from 'three';
+import { buildCard, buildRetailBox, CARD_W, type Card } from './gpucard.ts';
 import {
-  evalFor, dcStats, rackSlots, MODELS, NODES, GPUS_PER_RACK, money,
-  type Game, type Design,
+  evalFor, dcStats, MEMS, rackSlots, MODELS, NODES, GPUS_PER_RACK, money,
+  type Game, type Design, type Product,
 } from './sim.ts';
 
 /** World positions of the three process areas (the GPU architecture office sits at the origin). */
@@ -50,6 +51,7 @@ export function buildZones(ctx: ZoneCtx) {
   const fabLight = new THREE.PointLight(AMBER, 30, 28, 1.5);
   fabLight.position.set(0, 6, 0);
   fab.add(fabLight);
+  let producing = false;
   const fabTag = ctx.label('', AMBER);
   fabTag.obj.position.set(0, 4.3, -6);
   fab.add(fabTag.obj);
@@ -90,11 +92,11 @@ export function buildZones(ctx: ZoneCtx) {
   const wg = waferCanvas.getContext('2d')!;
   const waferTex = new THREE.CanvasTexture(waferCanvas);
   waferTex.colorSpace = THREE.SRGBColorSpace;
-  add(new THREE.CylinderGeometry(0.15, 0.25, 1.2, 24), std(0x2a2d33, 0.3, 0.8), 0, 0.6, 6.2, fab);
-  const wafer = add(new THREE.CylinderGeometry(1.1, 1.1, 0.02, 96), new THREE.MeshPhysicalMaterial({ map: waferTex, metalness: 0.5, roughness: 0.15, iridescence: 1, iridescenceIOR: 1.5 }), 0, 2.4, 6.2, fab);
+  add(new THREE.CylinderGeometry(0.15, 0.25, 1.2, 24), std(0x2a2d33, 0.3, 0.8), -9.3, 0.6, 7.4, fab);
+  const wafer = add(new THREE.CylinderGeometry(1.1, 1.1, 0.02, 96), new THREE.MeshPhysicalMaterial({ map: waferTex, metalness: 0.5, roughness: 0.15, iridescence: 1, iridescenceIOR: 1.5 }), -9.3, 2.4, 7.4, fab);
   wafer.rotation.x = Math.PI / 2.4;
   const waferTag = ctx.label('', ACID);
-  waferTag.obj.position.set(0, 3.8, 6.2);
+  waferTag.obj.position.set(-9.3, 3.8, 7.4);
   fab.add(waferTag.obj);
   let lastWaferKey = '';
   function drawWafer(dieMm2: number, yieldRate: number) {
@@ -116,6 +118,159 @@ export function buildZones(ctx: ZoneCtx) {
     wg.restore();
     waferTex.needsUpdate = true;
   }
+
+  // ================= GPU assembly line: bare board → GPU + memory → reflow → cooler → test → box =================
+  const LINE_Z = 4.7, X0 = -10, X1 = 9.4, BELT_Y = 0.85, CARD_S = 3.2;
+  const P_AND_P = -6, OVEN = -2.2, COOLER = 1.8, TEST = 5.2, BOXING = 8;
+  const beltCanvas = document.createElement('canvas');
+  beltCanvas.width = beltCanvas.height = 64;
+  const bg = beltCanvas.getContext('2d')!;
+  bg.fillStyle = '#121417'; bg.fillRect(0, 0, 64, 64);
+  bg.fillStyle = '#262a31'; bg.fillRect(0, 0, 6, 64);
+  const beltTex = new THREE.CanvasTexture(beltCanvas);
+  beltTex.wrapS = beltTex.wrapT = THREE.RepeatWrapping;
+  beltTex.repeat.set(40, 1);
+  const steel = std(0xaeb4bc, 0.3, 0.9), darkSteel = std(0x23262b, 0.4, 0.7);
+  add(new THREE.BoxGeometry(X1 - X0 + 1.2, 0.05, 0.95), new THREE.MeshStandardMaterial({ map: beltTex, roughness: 0.85 }), (X0 + X1) / 2, BELT_Y - 0.03, LINE_Z, fab);
+  for (const dz of [-0.52, 0.52]) add(new THREE.BoxGeometry(X1 - X0 + 1.2, 0.12, 0.08), steel, (X0 + X1) / 2, BELT_Y - 0.04, LINE_Z + dz, fab);
+  for (let x = X0; x <= X1; x += 2.4) for (const dz of [-0.45, 0.45]) add(new THREE.BoxGeometry(0.08, BELT_Y - 0.1, 0.08), darkSteel, x, (BELT_Y - 0.1) / 2, LINE_Z + dz, fab);
+  const stationTag = (x: number, html: string, color: number) => { const t = ctx.label(html, color); t.obj.position.set(x, 2.75, LINE_Z); fab.add(t.obj); return t; };
+  const gantry = (x: number, color: number) => { // two posts, a beam and a moving head
+    for (const dz of [-0.7, 0.7]) add(new THREE.BoxGeometry(0.12, 1.5, 0.12), steel, x, BELT_Y + 0.75, LINE_Z + dz, fab);
+    add(new THREE.BoxGeometry(0.16, 0.16, 1.6), darkSteel, x, BELT_Y + 1.5, LINE_Z, fab);
+    add(new THREE.BoxGeometry(0.17, 0.03, 1.6), neonMat(color, 1.6), x, BELT_Y + 1.59, LINE_Z, fab);
+    const head = new THREE.Group();
+    head.position.set(x, BELT_Y + 1.15, LINE_Z);
+    add(new THREE.BoxGeometry(0.26, 0.5, 0.26), std(0xd9dde2, 0.3, 0.6), 0, 0, 0, head);
+    add(new THREE.CylinderGeometry(0.02, 0.03, 0.25, 12), steel, 0, -0.37, 0, head);
+    fab.add(head);
+    return head;
+  };
+  const ppHead = gantry(P_AND_P, CYAN);
+  stationTag(P_AND_P, '<b>1 · PICK &amp; PLACE</b><span>GPU + memory onto the board</span>', CYAN);
+  // reflow oven: a tunnel with a glowing interior
+  add(new THREE.BoxGeometry(2.6, 0.14, 1.2), darkSteel, OVEN, BELT_Y + 0.62, LINE_Z, fab);
+  for (const dz of [-0.56, 0.56]) add(new THREE.BoxGeometry(2.6, 0.62, 0.08), darkSteel, OVEN, BELT_Y + 0.3, LINE_Z + dz, fab);
+  add(new THREE.BoxGeometry(2.5, 0.02, 1.0), neonMat(0xff6a1a, 1.4), OVEN, BELT_Y + 0.54, LINE_Z, fab);
+  add(new THREE.BoxGeometry(2.6, 0.04, 0.02), neonMat(0xff6a1a, 2), OVEN, BELT_Y + 0.4, LINE_Z + 0.61, fab);
+  const ovenLight = new THREE.PointLight(0xff6a1a, 3, 3, 2);
+  ovenLight.position.set(OVEN, BELT_Y + 0.3, LINE_Z);
+  fab.add(ovenLight);
+  stationTag(OVEN, '<b>2 · REFLOW OVEN</b><span>solder melts at 245 °C</span>', 0xff6a1a);
+  const coolerHead = gantry(COOLER, MAGENTA);
+  stationTag(COOLER, '<b>3 · COOLER MOUNT</b><span>heatsink, fans, backplate</span>', MAGENTA);
+  // burn-in test arch with a sweeping scan light
+  for (const dz of [-0.62, 0.62]) add(new THREE.BoxGeometry(0.18, 1.2, 0.18), darkSteel, TEST, BELT_Y + 0.6, LINE_Z + dz, fab);
+  add(new THREE.BoxGeometry(0.4, 0.18, 1.42), darkSteel, TEST, BELT_Y + 1.2, LINE_Z, fab);
+  const scan = add(new THREE.BoxGeometry(0.03, 0.02, 1.1), neonMat(ACID, 3), TEST, BELT_Y + 1.08, LINE_Z, fab);
+  stationTag(TEST, '<b>4 · BURN-IN TEST</b><span>stress test at full power</span>', ACID);
+  // boxing machine
+  add(new THREE.BoxGeometry(1.0, 0.25, 1.25), std(0x3a3e45, 0.35, 0.4), BOXING, BELT_Y + 0.95, LINE_Z, fab);
+  for (const dz of [-0.6, 0.6]) add(new THREE.BoxGeometry(1.0, 0.95, 0.06), std(0x3a3e45, 0.35, 0.4), BOXING, BELT_Y + 0.45, LINE_Z + dz, fab);
+  add(new THREE.BoxGeometry(1.02, 0.03, 0.03), neonMat(AMBER, 2), BOXING, BELT_Y + 1.08, LINE_Z + 0.63, fab);
+  stationTag(BOXING, '<b>5 · BOXING</b><span>retail box, sealed</span>', AMBER);
+  // finished goods pallet
+  const PALLET = new THREE.Vector3(10.6, 0, LINE_Z);
+  add(new THREE.BoxGeometry(1.2, 0.14, 1.2), std(0x6b4a2b, 0.85, 0), PALLET.x, 0.07, PALLET.z, fab);
+  const stack = new THREE.Group();
+  fab.add(stack);
+  const goodsTag = ctx.label('', ACID);
+  goodsTag.obj.position.set(PALLET.x, 2.75, PALLET.z);
+  fab.add(goodsTag.obj);
+  const lineTag = ctx.label('', CYAN);
+  lineTag.obj.position.set(X0 + 0.5, 3.5, LINE_Z);
+  fab.add(lineTag.obj);
+
+  // cards riding the belt; each shows the parts it has received so far
+  const BELT_SPEED = 0.45; // m/s
+  let lineCards: { card: Card; holder: THREE.Group; box: THREE.Mesh; x: number }[] = [];
+  let lineKey = '', stackKey = '';
+  function syncLine(d: Design, name: string) {
+    const key = JSON.stringify(d) + name;
+    if (key === lineKey) return;
+    lineKey = key;
+    for (const c of lineCards) fab.remove(c.holder);
+    lineCards = [];
+    const n = 9;
+    for (let i = 0; i < n; i++) {
+      const card = buildCard(d), holder = new THREE.Group(), box = buildRetailBox(name);
+      holder.add(card.group, box);
+      box.position.y = 0.035;
+      holder.scale.setScalar(CARD_S);
+      holder.position.set(X0 + ((X1 - X0) * i) / n, BELT_Y + 0.005 * CARD_S, LINE_Z);
+      fab.add(holder);
+      lineCards.push({ card, holder, box, x: holder.position.x });
+    }
+  }
+  function syncStack(units: number, name: string) {
+    const boxes = Math.min(24, Math.round(Math.log10(1 + units) * 4));
+    const key = `${boxes}|${name}`;
+    if (key === stackKey) return;
+    stackKey = key;
+    stack.clear();
+    const proto = buildRetailBox(name);
+    for (let i = 0; i < boxes; i++) {
+      const b = proto.clone();
+      b.scale.multiplyScalar(2.6);
+      const layer = Math.floor(i / 3), slot = i % 3;
+      b.position.set(PALLET.x, 0.14 + 0.075 * 2.6 * (layer + 0.5), PALLET.z + (slot - 1) * 0.17 * 2.6 * 1.02);
+      b.rotation.y = Math.PI / 2 * 0 + (layer % 2 ? 0.02 : -0.02);
+      stack.add(b);
+    }
+  }
+
+  // ---- showroom: every launched product on a rotating pedestal ----
+  const SHOW_Z = 7.7, SHOW_S = 5;
+  const showroom = new THREE.Group();
+  fab.add(showroom);
+  let showCards: { card: Card; holder: THREE.Group; phase: number }[] = [];
+  let showKey = '';
+  function syncShowroom(items: { name: string; design: Design; html: string }[]) {
+    const key = JSON.stringify(items);
+    if (key === showKey) return;
+    showKey = key;
+    showroom.clear();
+    showCards = [];
+    items.forEach((it, i) => {
+      const x = (i - (items.length - 1) / 2) * 3.4;
+      add(new THREE.CylinderGeometry(0.55, 0.65, 1.0, 40), std(0x111317, 0.3, 0.8), x, 0.5, SHOW_Z, showroom);
+      add(new THREE.TorusGeometry(0.56, 0.012, 8, 64), neonMat(i % 2 ? MAGENTA : CYAN, 2.2), x, 1.0, SHOW_Z, showroom).rotation.x = Math.PI / 2;
+      const card = buildCard(it.design), holder = new THREE.Group();
+      card.group.rotation.x = Math.PI / 2; // stand it up: fans face the visitor, PCIe edge down
+      holder.add(card.group);
+      holder.scale.setScalar(SHOW_S);
+      holder.position.set(x, 1.08 + (CARD_W / 2) * SHOW_S, SHOW_Z);
+      showroom.add(holder);
+      const spot = new THREE.SpotLight(0xffffff, 18, 6, 0.45, 0.6, 1.5);
+      spot.position.set(x, 4.2, SHOW_Z + 2);
+      spot.target = holder;
+      showroom.add(spot);
+      const tag = ctx.label(it.html, i % 2 ? MAGENTA : CYAN);
+      tag.obj.position.set(x, 2.45, SHOW_Z);
+      showroom.add(tag.obj);
+      showCards.push({ card, holder, phase: i * 1.7 });
+    });
+    // "inside the card": the lead design with its cooler removed, on a tilted display
+    const x = ((items.length - 1) / 2) * 3.4 + 3.6;
+    add(new THREE.BoxGeometry(2.0, 0.9, 1.2), std(0x111317, 0.3, 0.8), x, 0.45, SHOW_Z, showroom);
+    add(new THREE.BoxGeometry(2.02, 0.025, 0.025), neonMat(ACID, 0.5), x, 0.9, SHOW_Z + 0.61, showroom); // neon edge only: a lit top would drown the board in bloom
+    const bare = buildCard(items[0].design);
+    bare.cooler.visible = false;
+    bare.group.rotation.x = 0.55; // tilt towards the visitor
+    bare.group.scale.setScalar(6);
+    bare.group.position.set(x, 1.12, SHOW_Z);
+    showroom.add(bare.group);
+    const lamp = new THREE.SpotLight(0xffffff, 8, 6, 0.5, 0.5, 1.5);
+    lamp.position.set(x, 3.6, SHOW_Z + 1.4);
+    lamp.target = bare.group;
+    showroom.add(lamp);
+    const tag = ctx.label(`<b>INSIDE THE CARD</b><span>${items[0].name}: GPU die, ${MEMS_LABEL(items[0].design)}, power stages</span>`, ACID);
+    tag.obj.position.set(x, 2.1, SHOW_Z);
+    showroom.add(tag.obj);
+  }
+  const MEMS_LABEL = (d: Design) => (MEMS[d.mem].hbm ? `${MEMS[d.mem].name} stacks` : `${Math.min(12, d.channels)} ${MEMS[d.mem].name} chips`);
+  const segName = { gaming: 'Gaming', training: 'AI training', inference: 'AI inference' } as Record<string, string>;
+  const productHtml = (p: Product) => `<b>${p.name}</b><span>${segName[p.seg] ?? p.seg} · ${money(p.price)} · ${p.lastUnits.toLocaleString()} sold last quarter</span>`;
 
   // ================= Data centre: rows of racks, cold aisles, cooling units =================
   const dc = root(DC);
@@ -259,6 +414,16 @@ export function buildZones(ctx: ZoneCtx) {
       syncMachines(2 + 2 * g.upgrades.fab);
       const s = evalFor(g, d);
       drawWafer(s.area, s.yieldRate);
+      const lead = g.products[0];
+      syncLine(lead?.design ?? d, lead?.name ?? 'Prototype');
+      const units = g.products.reduce((a, p) => a + p.lastUnits, 0);
+      syncStack(units, lead?.name ?? 'Prototype');
+      producing = !!lead;
+      lineTag.el.innerHTML = `<b>GPU ASSEMBLY LINE</b><span>${lead ? `building ${lead.name}` : 'prototype run: launch a chip to start production'}</span>`;
+      goodsTag.el.innerHTML = `<b>FINISHED GOODS</b><span>${units.toLocaleString()} cards shipped last quarter</span>`;
+      syncShowroom(g.products.length
+        ? g.products.map(p => ({ name: p.name, design: p.design, html: productHtml(p) }))
+        : [{ name: 'Prototype', design: d, html: '<b>PROTOTYPE</b><span>your current design · launch it to sell</span>' }]);
       fabTag.el.innerHTML = `<b>CHIP FAB · ${g.upgrades.fab ? `${g.upgrades.fab} own line${g.upgrades.fab > 1 ? 's' : ''}` : 'foundry partner'}</b><span>${NODES[d.node].name} wafer · yield ${(s.yieldRate * 100).toFixed(0)}% · ${money(s.unitCost)} per GPU</span>`;
       waferTag.el.innerHTML = `<b>WAFER MAP</b><span>${Math.floor(s.diesPerWafer * s.yieldRate)} good of ${s.diesPerWafer} dies</span>`;
       const st = dcStats(g);
@@ -272,6 +437,26 @@ export function buildZones(ctx: ZoneCtx) {
       drawLab(g);
     },
     animate(dt: number, t: number) {
+      const speed = producing ? BELT_SPEED : BELT_SPEED * 0.4;
+      beltTex.offset.x -= (dt * speed * 40) / (X1 - X0 + 1.2);
+      for (const c of lineCards) {
+        c.x += dt * speed;
+        if (c.x > X1) c.x = X0;
+        c.holder.position.x = c.x;
+        c.card.pkg.visible = c.x > P_AND_P;
+        c.card.cooler.visible = c.x > COOLER;
+        c.box.visible = c.x > BOXING;
+        c.card.group.visible = c.x < BOXING + 0.3; // inside the box from here on
+        if (c.card.cooler.visible && Math.abs(c.x - TEST) < 0.8) c.card.spin(dt); // fans spin up during the test
+      }
+      ppHead.position.z = LINE_Z + Math.sin(t * 2.2) * 0.45;
+      ppHead.position.y = BELT_Y + 1.15 + Math.max(0, Math.sin(t * 4.4)) * -0.25;
+      coolerHead.position.y = BELT_Y + 1.15 + Math.max(0, Math.sin(t * 1.6)) * -0.3;
+      scan.position.x = TEST + Math.sin(t * 3) * 0.3;
+      for (const s of showCards) {
+        s.holder.rotation.y = Math.sin(t * 0.35 + s.phase) * 0.7;
+        s.card.spin(dt * 0.6);
+      }
       for (const f of foups) {
         f.t = (f.t + dt * 0.05) % 1;
         f.mesh.position.set(-10.5 + f.t * 21, 3.1 + Math.max(0, Math.sin(f.t * Math.PI * 10)) * -0.4, f.z); // dips at each tool

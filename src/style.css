@@ -138,3 +138,13 @@ ol, ul { margin: 0; padding-left: 18px; }
   .views button { padding: 5px 8px; font-size: 11px; }
   #near, #hint { bottom: 56px; }
 }
+
+/* touch joystick: only on touch screens */
+.joy { display: none; position: fixed; left: 22px; bottom: 70px; width: 120px; height: 120px; border-radius: 50%; z-index: 4;
+  border: 2px solid rgba(0, 229, 255, 0.55); background: radial-gradient(circle, rgba(0, 229, 255, 0.10), rgba(0, 0, 0, 0.35));
+  box-shadow: 0 0 18px rgba(0, 229, 255, 0.35), inset 0 0 20px rgba(0, 229, 255, 0.15); touch-action: none; user-select: none; }
+.joy i { position: absolute; left: 50%; top: 50%; width: 52px; height: 52px; margin: -26px 0 0 -26px; border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #6ff3ff, #0090a8); box-shadow: 0 0 16px #00e5ff; pointer-events: none; }
+@media (pointer: coarse) { .joy { display: block; } }
+.viewbtns { display: flex; gap: 8px; margin: 8px 0 4px; }
+.viewbtns button { flex: 1; }

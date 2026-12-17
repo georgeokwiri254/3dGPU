@@ -260,6 +260,10 @@ function renderFab() {
     ['Cost per GPU', `${money(s.unitCost)}${s.unitCost < foundry.unitCost ? ` <span class="muted">(was ${money(foundry.unitCost)})</span>` : ''}`],
   ]);
   $('fabUpgrades').innerHTML = upgradeCards('fab');
+  $('goods').innerHTML = game.products.map(p => {
+    const ps = evalFor(game, p.design);
+    return `<div class="upgrade"><div><b>${p.name}</b><br><small class="muted">${p.lastUnits.toLocaleString()} cards shipped last quarter · costs ${money(ps.unitCost)} to make</small></div><span>${money(p.price)}</span></div>`;
+  }).join('') || '<p class="muted">Nothing in production yet: the line is running a prototype. Launch a chip from GPU Architecture to start selling.</p>';
 }
 
 const dcChip = $<HTMLSelectElement>('dcchip');
@@ -290,6 +294,11 @@ function renderDC() {
   $('dcUpgrades').innerHTML = upgradeCards('dc');
 }
 dcChip.addEventListener('change', renderDC);
+document.querySelectorAll<HTMLButtonElement>('[data-goto]').forEach(b => b.addEventListener('click', () => {
+  office.view(b.dataset.goto as ViewName);
+  if (matchMedia('(max-width: 700px)').matches) openTab('fab'); // on phones close the panel so the view is visible
+}));
+if (matchMedia('(pointer: coarse)').matches) $('hint').innerHTML = 'Move: <b>joystick</b> (bottom left) or tap the floor · Look: drag · Zoom: pinch · Walk to a glowing station to change that part of the GPU';
 for (const [id, n] of [['rack1', 1], ['rack4', 4]] as const) $(id).addEventListener('click', () => {
   $('derr').textContent = buildRacks(game, dcChip.value, n) ?? '';
   save(); refresh();
