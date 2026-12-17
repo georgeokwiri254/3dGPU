@@ -458,6 +458,7 @@ export function createWorld(container: HTMLElement, game: Game, hooks: WorldHook
     });
   }
   /** Builds the next step model whose section is open (a few per frame, so loading never freezes the game). */
+  const HOOD = new THREE.MeshBasicMaterial({ color: 0x9fd8ff, transparent: true, opacity: 0.08, depthWrite: false }); // clear hood glass
   function buildProcModel() {
     const i = procQueue.findIndex(h => unlocked(game, h.k));
     if (i < 0) return;
@@ -472,10 +473,17 @@ export function createWorld(container: HTMLElement, game: Game, hooks: WorldHook
     part.scale.setScalar(k);
     part.position.set(-c.x * k, top - box.min.y * k, -c.z * k);
     obj.add(part);
-    if (small) { // steel workbench with a tool rail
-      add(new THREE.BoxGeometry(STEP_SIZE * 0.9, 0.05, STEP_SIZE * 0.62), M.steel, 0, 0.6, 0, obj);
-      for (const x of [-1, 1]) for (const z of [-1, 1]) add(new THREE.BoxGeometry(0.04, 0.58, 0.04), M.black, x * STEP_SIZE * 0.42, 0.29, z * STEP_SIZE * 0.27, obj);
-      add(new THREE.BoxGeometry(STEP_SIZE * 0.9, 0.3, 0.03), M.black, 0, 0.78, -STEP_SIZE * 0.3, obj);
+    if (small) { // an enclosed automated tool: cabinet base, glass hood over the product, status light and control screen
+      const W = STEP_SIZE * 0.9, D = STEP_SIZE * 0.66;
+      add(new RoundedBoxGeometry(W, 0.58, D, 3, 0.04), M.white, 0, 0.29, 0, obj);
+      add(new THREE.BoxGeometry(W - 0.04, 0.02, D - 0.04), M.dark, 0, 0.6, 0, obj);
+      add(new THREE.BoxGeometry(W, 0.5, D), HOOD, 0, 0.86, 0, obj).castShadow = false;
+      for (const x of [-1, 1]) for (const z of [-1, 1]) add(new THREE.BoxGeometry(0.03, 0.5, 0.03), M.grey, x * (W / 2 - 0.015), 0.86, z * (D / 2 - 0.015), obj);
+      for (const z of [-1, 1]) add(new THREE.BoxGeometry(W, 0.03, 0.03), M.grey, 0, 1.11, z * (D / 2 - 0.015), obj); // open top frame
+      for (const x of [-1, 1]) add(new THREE.BoxGeometry(0.03, 0.03, D), M.grey, x * (W / 2 - 0.015), 1.11, 0, obj);
+      add(new THREE.BoxGeometry(W * 0.8, 0.025, 0.01), neon(CYAN, 1.6), 0, 0.5, D / 2 + 0.006, obj).castShadow = false;
+      add(new THREE.BoxGeometry(0.03, 0.18, 0.24), M.dark, W / 2 + 0.03, 0.85, D / 2 - 0.16, obj);
+      add(new THREE.BoxGeometry(0.005, 0.15, 0.21), neon(ACID, 0.9), W / 2 + 0.047, 0.85, D / 2 - 0.16, obj).castShadow = false;
     }
     obj.position.set(h.at.x, 0, h.at.z);
     scene.add(obj);
