@@ -7,7 +7,7 @@ import { borrow, repay, raise, goPublic, secondary, buyback, buyStock, sellStock
 import { saleMult, candidates, hire, fire, maxTraits, buySub, train, ROLE_NAME, MODEL_SIZES, type Seg, type Role, type ModelSize } from './biz.ts';
 import {
   newGame, loadGame, tick, objective, buyUpgrade, upCost, upAvailable, price, carryCap, dcIncome, fmt,
-  giveMillion, cycleTime, archPhase, ARCH_PHASES, ROADMAP, RESEARCH, TRACKS, resCost, resYear, buyResearch, labRP, rpRate, DC_RP, type Track, lithoTier, LITHO_TIERS, NODE_BONUS, ZONES, ITEMS, UPGRADES, UP_KEYS, STATIONS, SELLABLE, type Game, type Up, type Key, type Item,
+  cycleTime, archPhase, ARCH_PHASES, ROADMAP, RESEARCH, TRACKS, resCost, resYear, buyResearch, labRP, rpRate, DC_RP, type Track, lithoTier, LITHO_TIERS, NODE_BONUS, ZONES, ITEMS, UPGRADES, UP_KEYS, STATIONS, SELLABLE, type Game, type Up, type Key, type Item,
 } from './game.ts';
 
 const SAVE_KEY = 'gpu-tycoon-carry-v1';
@@ -15,7 +15,6 @@ const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getEleme
 
 let game: Game;
 try { const s = localStorage.getItem(SAVE_KEY); game = s ? loadGame(JSON.parse(s)) : newGame(); } catch { game = newGame(); }
-if (giveMillion(game)) setTimeout(() => toast('$1,000,000 added to your cash'), 500);
 let leaving = false; // set while resetting or loading a slot, so the page can't save the old game on its way out
 const save = () => { if (!leaving) localStorage.setItem(SAVE_KEY, JSON.stringify(game)); };
 

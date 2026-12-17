@@ -41,21 +41,21 @@ export const KEYS = Object.keys(STATIONS) as Key[];
 
 export const ZONES = [
   { name: 'GPU Architecture', cost: 0 },
-  { name: 'Chip Manufacturing', cost: 400 },
-  { name: 'Packaging', cost: 2500 },
-  { name: 'Card Assembly', cost: 9000 },
-  { name: 'Data Centre', cost: 40000 },
-  { name: 'CPU Manufacturing', cost: 150000 },
-  { name: 'Mobile & Embedded Chips', cost: 400000 },
-  { name: 'Gaming PC Factory', cost: 900000 },
-  { name: 'Robotics Division', cost: 1500000 },
-  { name: 'Frontier AI Lab', cost: 3000000 },
+  { name: 'Chip Manufacturing', cost: 4000 },
+  { name: 'Packaging', cost: 18000 },
+  { name: 'Card Assembly', cost: 70000 },
+  { name: 'Data Centre', cost: 300000 },
+  { name: 'CPU Manufacturing', cost: 1200000 },
+  { name: 'Mobile & Embedded Chips', cost: 3000000 },
+  { name: 'Gaming PC Factory', cost: 7000000 },
+  { name: 'Robotics Division', cost: 12000000 },
+  { name: 'Frontier AI Lab', cost: 25000000 },
 ];
 export const DC_INCOME = 6; // $/s rent for each GPU card rented out as cloud compute
 export const DC_SLOTS = 64; // cards that light every rack; the data centre holds any number (denser racks, same floor)
 
 export type Up = Key | 'lithoN' | 'carry' | 'speed' | 'workers' | 'wspeed' | 'wcarry' | 'bots' | 'botsw';
-export const UPGRADES: Record<Up, { name: string; base: number; max: number; grow?: number }> = { // grow: cost multiplier per level (default 1.7)
+export const UPGRADES: Record<Up, { name: string; base: number; max: number; grow?: number }> = { // grow: cost multiplier per level (default 1.85)
   arch: { name: 'Architecture lab', base: 60, max: 10 },
   wafers: { name: 'Wafer supply', base: 150, max: 10 },
   litho: { name: 'Lithography scanner', base: 300, max: 11 },
@@ -89,7 +89,6 @@ export interface Game {
   biz: Biz; // market, executives, AI models, section sub-systems
   fin: Fin; // calendar, loans, investors, shares
   lab: number; rp: number; res: Record<Track, number>; // GPUs training in the lab, research points, research tier per track
-  gift1m?: boolean; // one-time $1M top-up has been paid
 }
 
 export function newGame(): Game {
@@ -121,12 +120,6 @@ export const ARCH_PHASES = [
 ];
 export const archPhase = (g: Game) => Math.min(ARCH_PHASES.length - 1, Math.floor(g.up.arch / 2));
 
-/** One-time top-up to $1M (asked for by the player). Returns true if it was paid now. */
-export function giveMillion(g: Game): boolean {
-  if (g.gift1m) return false;
-  g.cash = Math.max(g.cash, 1e6); g.gift1m = true;
-  return true;
-}
 
 export const unlocked = (g: Game, k: Key) => STATIONS[k].zone <= g.zone;
 export const cycleTime = (g: Game, k: Key) => STATIONS[k].time * 0.85 ** g.up[k] * 0.92 ** g.res.fab * 0.94 ** subLvl(g, k, 'speed') * execSpeed(g);
@@ -149,7 +142,9 @@ export const dcIncome = (g: Game) => dcGross(g) - dcPower(g).cost;
 export const labRP = (g: Game) => g.lab * (1 + g.up.lab * 0.2) * (1 + g.res.model * 0.5) * (1 + 0.1 * subLvl(g, 'lab', 'team'));
 export const DC_RP = 0.1; // research points a second per rented-out data centre GPU (customers' workloads teach you what to build next)
 export const rpRate = (g: Game) => (labRP(g) + g.dc * DC_RP) * execRP(g) * modelRP(g) * resMult(g, 'quantum');
-export const upCost = (g: Game, u: Up) => Math.round(UPGRADES[u].base * (UPGRADES[u].grow ?? 1.7) ** g.up[u]);
+// UPGRADE_SCALE: upgrades cost 3x their table price and climb 1.85x a level, so they take real saving
+const UPGRADE_SCALE = 3;
+export const upCost = (g: Game, u: Up) => Math.round(UPGRADE_SCALE * UPGRADES[u].base * (UPGRADES[u].grow ?? 1.85) ** g.up[u]);
 /** Lithography machine generations; the scanner upgrade level moves through them. Finer nodes make every chip worth more. */
 export const LITHO_TIERS = [
   { name: 'DUV dry scanner', spec: 'ArF 193 nm · 38 nm lines', from: 0 },

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { basePrice } from './game.ts';
 import { saleMult, shares, hire, candidates, maxTraits, train, buySub, dcPower, subCost } from './biz.ts';
-import { newGame, loadGame, tick, take, drop, sell, payUnlock, buyUpgrade, objective, consumer, consumers, ZONES, cycleTime, archPhase, giveMillion, lithoTier, price, type Item, type Game } from './game.ts';
+import { newGame, loadGame, tick, take, drop, sell, payUnlock, buyUpgrade, objective, consumer, consumers, ZONES, cycleTime, archPhase, lithoTier, price, type Item, type Game } from './game.ts';
 
 const g = newGame();
 // the architecture lab makes photomasks on its own
@@ -24,12 +24,12 @@ while (take(g, 'arch', hand, 4));
 assert.equal(hand.length, 4);
 
 // unlocking takes money in instalments and opens the next zone
-g.cash = 1000;
+g.cash = 10000;
 assert.equal(payUnlock(g, 100), false);
 assert.equal(g.unlockPaid, 100);
 assert.equal(payUnlock(g, 1e9), true);
 assert.equal(g.zone, 1);
-assert.equal(g.cash, 1000 - ZONES[1].cost);
+assert.equal(g.cash, 10000 - ZONES[1].cost);
 assert.equal(consumer(g, 'mask'), 'litho');
 { const h = newGame(); h.zone = 9; assert.ok(consumers(h, 'card').includes('dc') && consumers(h, 'card').includes('lab'), 'cards go to the data centre and the AI lab'); }
 
@@ -74,10 +74,9 @@ for (const m of Object.values(g.biz.rivalP)) assert.ok(m >= 0.65 && m <= 1.25);
 
 // old saves gain new fields
 assert.equal(loadGame({ cash: 5 }).st.dc.out, 0);
-// architecture phases follow the lab level; the $1M top-up is paid once
+// architecture phases follow the lab level
 const p = newGame();
 assert.equal(archPhase(p), 0); p.up.arch = 5; assert.equal(archPhase(p), 2); p.up.arch = 10; assert.equal(archPhase(p), 4);
-assert.ok(giveMillion(p)); assert.equal(p.cash, 1e6); p.cash = 10; assert.ok(!giveMillion(p)); assert.equal(p.cash, 10);
 // robots unlock with chip manufacturing; lithography tiers raise chip prices
 const r = newGame(); r.cash = 1e9;
 assert.ok(!buyUpgrade(r, 'bots')); r.zone = 1; assert.ok(buyUpgrade(r, 'bots')); assert.ok(buyUpgrade(r, 'botsw'));
