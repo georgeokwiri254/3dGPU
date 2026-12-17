@@ -14,8 +14,8 @@ const mesh = (geo: THREE.BufferGeometry, m: THREE.Material, parent: THREE.Object
   const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = true; parent.add(o); return o;
 };
 const pivot = (parent: THREE.Object3D, x: number, y: number, z = 0) => { const g = new THREE.Group(); g.position.set(x, y, z); parent.add(g); return g; };
-/** A limb segment hanging down from its pivot: capsule of radius r and length len. */
-const limb = (parent: THREE.Object3D, r: number, len: number, m: THREE.Material) => mesh(new THREE.CapsuleGeometry(r, len, 6, 14), m, parent, 0, -len / 2 - r * 0.4);
+/** A limb segment hanging from its pivot down to the next joint `span` below, overlapping both joints so there is no gap. */
+const limb = (parent: THREE.Object3D, r: number, span: number, m: THREE.Material) => mesh(new THREE.CapsuleGeometry(r, span - r, 6, 14), m, parent, 0, -span / 2);
 
 export interface Humanoid {
   root: THREE.Group;
@@ -47,10 +47,10 @@ export function buildHumanoid(): Humanoid {
     const sh = pivot(body, s * 0.25, 1.48);
     mesh(new THREE.SphereGeometry(0.065, 18, 14), joint, sh);
     mesh(new RoundedBoxGeometry(0.13, 0.1, 0.16, 3, 0.05), shell, sh, s * 0.02, 0.02); // shoulder cap
-    limb(sh, 0.048, 0.2, shell);
+    limb(sh, 0.048, 0.3, shell);
     const el = pivot(sh, 0, -0.3);
     mesh(new THREE.SphereGeometry(0.045, 14, 10), joint, el);
-    limb(el, 0.042, 0.19, joint);
+    limb(el, 0.042, 0.29, joint);
     const hand = pivot(el, 0, -0.29);
     mesh(new RoundedBoxGeometry(0.035, 0.08, 0.075, 2, 0.015), joint, hand, 0, -0.03);
     for (let f = 0; f < 4; f++) mesh(new THREE.CapsuleGeometry(0.008, 0.045, 3, 6), joint, hand, 0, -0.1, -0.026 + f * 0.017);
@@ -58,10 +58,10 @@ export function buildHumanoid(): Humanoid {
     // leg: hip, white thigh, black knee, shin with white guard, foot
     const hip = pivot(body, s * 0.1, 0.9);
     mesh(new THREE.SphereGeometry(0.07, 16, 12), joint, hip);
-    limb(hip, 0.068, 0.3, shell);
+    limb(hip, 0.068, 0.42, shell);
     const knee = pivot(hip, 0, -0.42);
     mesh(new THREE.SphereGeometry(0.058, 16, 12), joint, knee);
-    limb(knee, 0.052, 0.3, joint);
+    limb(knee, 0.052, 0.42, joint);
     mesh(new RoundedBoxGeometry(0.09, 0.26, 0.05, 2, 0.02), shell, knee, 0, -0.18, 0.04); // shin guard
     const ankle = pivot(knee, 0, -0.42);
     mesh(new RoundedBoxGeometry(0.1, 0.06, 0.24, 3, 0.025), joint, ankle, 0, -0.03, 0.04);

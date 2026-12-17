@@ -208,3 +208,13 @@ details.proc ol b { color: #fff; }
 .roadmap small { display: block; font-size: 11px; color: #9aa7b0; padding: 2px 0; }
 .roadmap small.done { color: #b6ff00; }
 .roadmap small b { font-size: 11px; display: inline; color: #e8eef3; }
+.viewer .views { max-width: calc(100vw - 20px); overflow-x: auto; scrollbar-width: none; }
+.viewer .hot-layer { position: absolute; inset: 0; pointer-events: none; }
+.viewer .hot { pointer-events: auto; width: 26px; height: 26px; padding: 0; border-radius: 50%; font: 800 12px var(--font); color: #001014;
+  background: var(--cyan); border: 2px solid #fff; box-shadow: 0 0 12px var(--cyan); cursor: pointer; animation: hotPulse 1.8s ease-in-out infinite; }
+.viewer .hot.on { background: var(--acid); box-shadow: 0 0 16px var(--acid); }
+@keyframes hotPulse { 50% { box-shadow: 0 0 24px var(--cyan), 0 0 4px #fff; } }
+.viewer .hot-info { position: absolute; left: 14px; right: 14px; bottom: calc(max(14px, env(safe-area-inset-bottom)) + 64px); padding: 12px 14px; border-radius: 14px;
+  background: rgba(4, 8, 14, 0.85); border: 1px solid rgba(0, 229, 255, 0.35); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); font-size: 13px; line-height: 1.45; }
+.viewer .hot-info b { display: block; color: var(--cyan); font-size: 15px; margin-bottom: 4px; }
+.viewer .hot-info[hidden] { display: none; }

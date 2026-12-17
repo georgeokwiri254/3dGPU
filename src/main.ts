@@ -129,15 +129,16 @@ $('gpuBtn').addEventListener('click', async () => {
   $('gpuView').hidden = false;
   VIEW_SPECS.card = `${RESEARCH.gpu.tiers[game.res.gpu].name}: ${RESEARCH.gpu.tiers[game.res.gpu].spec}`;
   if (document.querySelector('#gpuView [data-view="card"]')!.classList.contains('on')) $('gpuSpecs').innerHTML = VIEW_SPECS.card;
-  viewer ??= (await import('./viewer.ts')).createViewer($('gpuStage'));
+  viewer ??= (await import('./viewer.ts')).createViewer($('gpuStage'), (name, text) => { $('gpuInfo').innerHTML = `<b>${name}</b><span>${text}</span>`; $('gpuInfo').hidden = false; });
   viewer.start();
 });
 $('gpuClose').addEventListener('click', () => { $('gpuView').hidden = true; viewer?.stop(); });
 document.querySelector('#gpuView .views')!.addEventListener('click', e => {
   const b = (e.target as HTMLElement).closest<HTMLElement>('[data-view]');
   if (!b || !viewer) return;
-  viewer.show(b.dataset.view as 'card' | 'board' | 'chip' | 'cpu');
-  $('gpuSpecs').innerHTML = VIEW_SPECS[b.dataset.view!];
+  const spec = viewer.show(b.dataset.view as import('./viewer.ts').View);
+  $('gpuSpecs').innerHTML = VIEW_SPECS[b.dataset.view!] ?? spec;
+  $('gpuInfo').hidden = true;
   document.querySelectorAll('#gpuView [data-view]').forEach(x => x.classList.toggle('on', x === b));
 });
 
