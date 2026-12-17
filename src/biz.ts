@@ -1,7 +1,7 @@
 // Business rules (pure, no DOM): real competitors and market share, executives, AI model releases,
 // data centre power, and the upgradable sub-systems inside every section. Mirrors the CPU vs GPU game.
 import type { Game, Item, Key } from './game.ts';
-import { lithoTier, STATIONS, UPGRADES } from './game.ts';
+import { lithoTier, STATIONS, UPGRADES, SELLABLE } from './game.ts';
 
 // ---------------------------------------------------------------- market: real companies
 export type Seg = Item | 'compute' | 'ai';
@@ -22,11 +22,17 @@ export const RIVALS: Partial<Record<Seg, Rival[]>> = {
   compute: [R('AWS', 'EC2 P6 (B200)', 95, 1.2, 1, 0.8), R('Microsoft Azure', 'ND GB200 v6', 90, 1.15, 1, 0.8), R('Google Cloud', 'A4 VMs + TPUs', 86, 1.1, 1.05, 0.7), R('CoreWeave', 'GB200 NVL72 cloud', 70, 0.9, 1.05, 0.5), R('Oracle', 'OCI Supercluster', 66, 0.85, 1, 0.5)],
   ai: [R('OpenAI', 'GPT-5', 97, 1.2, 1.05, 0.9), R('Google', 'Gemini 2.5 Pro', 92, 1, 1.03, 0.8), R('Anthropic', 'Claude Opus', 90, 1.2, 1.05, 0.6), R('xAI', 'Grok 4', 75, 1, 1, 0.7), R('DeepSeek', 'DeepSeek-R1 (open)', 70, 0.3, 0.95, 0.3), R('Meta', 'Llama 4 (open)', 80, 0.3, 0.92, 0.5)],
 };
+/** Markets you are in: every product you can make, cloud rental once the data centre is open, the API once you have a closed model. */
+export const activeSegs = (g: Game): Seg[] => [
+  ...SELLABLE.filter(it => Object.values(STATIONS).some(s => s.makes === it && s.zone <= g.zone)),
+  ...(g.zone >= STATIONS.dc.zone ? ['compute' as Seg] : []),
+  ...(g.biz.models.some(m => !m.open) ? ['ai' as Seg] : []),
+];
 export const SEG_NAME: Record<'compute' | 'ai', string> = { compute: 'Cloud GPU rental', ai: 'AI model API' };
 /** Logo files in public/assets/logos (real logos are trademarks of their owners, shown to name the rival). Others get a text badge. */
 export const LOGO: Record<string, string> = {
   NVIDIA: 'NVDA', AMD: 'AMD', Intel: 'INTC', 'Intel Foundry': 'INTC', Apple: 'AAPL', Qualcomm: 'QCOM', MediaTek: 'MTK', Samsung: 'SSNLF', 'Samsung Foundry': 'SSNLF',
-  'Texas Instruments': 'TXN', Dell: 'DELL', TSMC: 'TSM', AWS: 'AMZN', 'Microsoft Azure': 'MSFT', 'Google Cloud': 'GOOGL', Google: 'GOOGL', CoreWeave: 'CRWV', Oracle: 'ORCL', Meta: 'META',
+  'Texas Instruments': 'TXN', Dell: 'DELL', TSMC: 'TSM', AWS: 'AMZN', 'Microsoft Azure': 'MSFT', 'Google Cloud': 'GOOGL', Google: 'GOOGL', CoreWeave: 'CRWV', Oracle: 'ORCL', Meta: 'META', ASML: 'ASML', Microsoft: 'MSFT', Amazon: 'AMZN', Micron: 'MU',
 };
 export const MKT_LEVELS = [
   { name: 'Off', pct: 0 }, { name: 'Online ads', pct: 0.03 }, { name: 'Campaigns', pct: 0.06 }, { name: 'Global launches', pct: 0.1 }, { name: 'Superstar keynotes', pct: 0.15 },
@@ -43,7 +49,7 @@ export const ROLE_EFFECT: Record<Role, string> = {
 };
 const KEY: Record<Role, keyof Skills> = { ceo: 'strat', cto: 'tech', cmo: 'mkt' };
 export interface Skills { strat: number; tech: number; mkt: number; ops: number }
-export interface Exec { name: string; role: Role; sk: Skills; real?: boolean; bio?: string }
+export interface Exec { name: string; role: Role; sk: Skills; real?: boolean; bio?: string; power?: 'advise' | 'act'; budget?: number }
 // real executives: name, role, strategy, technology, marketing, operations, bio
 const REAL: [string, Role, number, number, number, number, string][] = [
   ['Jensen Huang', 'ceo', 97, 90, 86, 82, 'Co-founded NVIDIA in 1993 and turned the GPU into the engine of AI.'],
@@ -135,8 +141,9 @@ export interface Biz {
   execs: Partial<Record<Role, Exec>>; pool: Exec[]; poolT: number;
   models: Model[]; training: { size: ModelSize; open: boolean; left: number; total: number } | null;
   sub: Record<string, number>; frac: Partial<Record<Key, number>>;
+  execMonth: number; execLog: string[];
 }
-export const newBiz = (): Biz => ({ price: {}, brand: 50, mkt: 0, rivalP: {}, execs: {}, pool: [], poolT: 0, models: [], training: null, sub: {}, frac: {} });
+export const newBiz = (): Biz => ({ price: {}, brand: 50, mkt: 0, rivalP: {}, execs: {}, pool: [], poolT: 0, models: [], training: null, sub: {}, frac: {}, execMonth: 0, execLog: [] });
 
 // ---------------------------------------------------------------- executive effects
 const ex = (g: Game, r: Role) => g.biz.execs[r];

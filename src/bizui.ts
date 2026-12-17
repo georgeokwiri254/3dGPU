@@ -1,9 +1,14 @@
 // HTML for the Market, Talent and station pop-ups (business layer). Buttons carry data-* attributes; main.ts handles clicks.
 import {
   RIVALS, LOGO, SEG_NAME, MKT_LEVELS, ROLES, ROLE_NAME, ROLE_EFFECT, MODEL_SIZES, SUBS, SUB_MAX, SUB_EFFECT, GPU_WATTS,
-  shares, saleMult, priceLevel, brandTarget, candidates, execFee, execSalary, maxTraitsCost, subCost, dcPower, trainTime, apiIncome,
+  shares, saleMult, activeSegs, priceLevel, brandTarget, candidates, execFee, execSalary, maxTraitsCost, subCost, dcPower, trainTime, apiIncome,
   type Seg, type Role, type ModelSize, type Skills,
 } from './biz.ts';
+import {
+  SPEEDS, dateText, year, companyValue, yourWorth, loanRate, loanOffer, LOAN_SHARES, debtLimit, ROUNDS, roundCash, IPO_MIN, IPO_PCT, marketCap,
+  STOCKS, stockPx, portfolio,
+} from './finance.ts';
+import { advice, BUDGETS } from './execs.ts';
 import { ITEMS, STATIONS, SELLABLE, RESEARCH, DC_INCOME, basePrice, price, dcGross, dcIncome, runCost, fmt, type Game, type Key, type Item } from './game.ts';
 
 const LOGO_URL = `${import.meta.env?.BASE_URL ?? "/"}assets/logos/`; // env is missing when tests run in Node
@@ -14,12 +19,6 @@ export const logo = (co: string) => co === 'You' ? '<span class="logo me">YOU</s
 const money = (n: number) => `$${fmt(n)}`;
 const pct = (x: number) => `${(x * 100).toFixed(x < 0.1 ? 1 : 0)}%`;
 
-/** Markets you are in: every product you can make, cloud rental once the data centre is open, the API once you have a closed model. */
-export const activeSegs = (g: Game): Seg[] => [
-  ...SELLABLE.filter(it => Object.values(STATIONS).some(s => s.makes === it && s.zone <= g.zone)),
-  ...(g.zone >= STATIONS.dc.zone ? ['compute' as Seg] : []),
-  ...(g.biz.models.some(m => !m.open) ? ['ai' as Seg] : []),
-];
 const segName = (s: Seg) => s === 'compute' || s === 'ai' ? SEG_NAME[s] : ITEMS[s as Item].name;
 const unitPrice = (g: Game, s: Seg, level: number) => s === 'compute' ? `${money(DC_INCOME * level)}/s per GPU` : s === 'ai' ? `×${level.toFixed(2)} API price` : money(basePrice(g, s as Item) * level);
 
@@ -41,10 +40,15 @@ export function marketHtml(g: Game): string {
 const SK: [keyof Skills, string][] = [['strat', 'Strategy'], ['tech', 'Technology'], ['mkt', 'Marketing'], ['ops', 'Operations']];
 const skills = (sk: Skills) => `<div class="skills">${SK.map(([k, n]) => `<span><small>${n}</small><span class="bar"><i style="width:${sk[k]}%"></i></span><b>${sk[k]}</b></span>`).join('')}</div>`;
 export function talentHtml(g: Game): string {
-  return `<p class="muted">Executives are paid every second. Hire the best you can afford; <b>Max traits</b> sends them through executive coaching so every skill reaches 100. New candidates arrive every 3 minutes.</p>` + ROLES.map((r: Role) => {
+  const log = g.biz.execLog.length ? `<div class="seg-card"><h3>Recent decisions</h3>${g.biz.execLog.map(l => `<small>• ${l}</small>`).join('')}</div>` : '';
+  return log + `<p class="muted">Executives are paid every second. Hire the best you can afford; <b>Max traits</b> sends them through executive coaching so every skill reaches 100. New candidates arrive every 3 minutes.</p>` + ROLES.map((r: Role) => {
     const e = g.biz.execs[r];
     if (e) return `<div class="seg-card"><h3>${ROLE_NAME[r]}</h3><div class="exec"><b>${e.name}</b>${e.real ? ' <em class="realtag">real</em>' : ''}${e.bio ? `<small class="muted">${e.bio}</small>` : ''}
       ${skills(e.sk)}<small>${ROLE_EFFECT[r]} · pay ${money(execSalary(e))}/s</small>
+      <div class="advice">💬 ${advice(g, r)}</div>
+      <div><small class="muted">POWER</small><div class="seg"><button data-power="${r}:advise" class="${e.power !== 'act' ? 'on' : ''}">Advise only</button><button data-power="${r}:act" class="${e.power === 'act' ? 'on' : ''}">Act on own</button></div>
+      ${e.power === 'act' ? `<div class="seg">${BUDGETS.map(b => `<button data-budget="${r}:${b}" class="${(e.budget ?? 0.1) === b ? 'on' : ''}">${b * 100}% of cash</button>`).join('')}</div>
+      <small class="muted">${r === 'ceo' ? 'Once a month the CEO invests this share of cash + shares in the most promising stocks, and sells the rest.' : r === 'cto' ? 'Once a month the CTO reinvests up to this share of cash in research and section upgrades.' : 'Once a month the CMO tunes every price, keeps marketing on and spends part of this share on a brand campaign.'}</small>` : ''}</div>
       <div class="row-btns"><button class="buy" data-max="${r}" ${Object.values(e.sk).every(v => v >= 100) ? 'disabled' : ''}>🚀 Max traits ${Object.values(e.sk).every(v => v >= 100) ? '(done)' : money(maxTraitsCost(e))}</button><button class="buy ghost" data-fire="${r}">Let go</button></div></div></div>`;
     return `<div class="seg-card"><h3>${ROLE_NAME[r]} <small class="muted">vacant</small></h3><small class="muted">${ROLE_EFFECT[r]}</small>` +
       candidates(g, r).slice(0, 6).map((c, i) => `<div class="exec cand"><b>${c.name}</b>${c.real ? ' <em class="realtag">real</em>' : ''}${c.bio ? `<small class="muted">${c.bio}</small>` : ''}${skills(c.sk)}
@@ -96,4 +100,34 @@ export function stationExtras(g: Game, k: Key): string {
   const rc = runCost(g, k);
   return (rc ? `<div class="mk-row"><b>Running cost</b><span>${money(rc)} a batch (power, chemicals, gases)</span><span></span></div>` : '')
     + (k === 'dc' ? dcHtml(g) : '') + (k === 'lab' ? labHtml(g) : '') + subsHtml(g, k);
+}
+
+// ---------------------------------------------------------------- finance screen
+export function financeHtml(g: Game): string {
+  const f = g.fin, v = companyValue(g), row = (a: string, b: string) => `<div class="mk-row"><b>${a}</b><span>${b}</span><span></span></div>`;
+  const r = ROUNDS[f.round];
+  return `<div class="biz-top">
+      <div><b>📅 ${dateText(g)}</b> <small class="muted">game speed</small><div class="seg">${SPEEDS.map((d, i) => `<button data-speed="${i}" class="${f.speed === i ? 'on' : ''}">${d} day${d > 1 ? 's' : ''}/s</button>`).join('')}</div>
+      <small class="muted">New GPU generations and research arrive in their real years; loan interest is charged every day.</small></div>
+      ${row('Company value', money(v))}${row('Your stake', `${pct(f.stake)} = ${money(yourWorth(g))}`)}${row('Revenue', `${money(f.revPS)}/s`)}${row('Shares you own in others', money(portfolio(g)))}
+    </div>
+    <div class="seg-card"><h3>🏦 Bank loans</h3>
+      ${row('Debt', `${money(f.debt)} of ${money(debtLimit(g))} limit`)}${row('Interest rate', `${(loanRate(g) * 100).toFixed(1)}% a year (${year(g) < 2022 ? 'cheap money era' : 'higher-rate era'})`)}
+      <div class="row-btns">${LOAN_SHARES.map((_, i) => `<button class="buy" data-fin="loan:${i}" ${loanOffer(g, i) < 1000 ? 'disabled' : ''}>Borrow ${money(loanOffer(g, i))}</button>`).join('')}
+      <button class="buy ghost" data-fin="repay" ${f.debt <= 0 ? 'disabled' : ''}>Repay ${money(Math.min(g.cash, f.debt))}</button></div></div>
+    <div class="seg-card"><h3>🚀 Venture capital</h3>
+      ${f.ipo ? '<small class="muted">You are public now: raise money on the stock market instead.</small>'
+        : r ? `<small>${r.name} round led by <b>${r.lead}</b>: they invest ${money(roundCash(g, r))} for ${pct(r.pct)} of the company${v < r.min ? ` (once you are worth ${money(r.min)})` : ''}.</small>
+          <button class="buy" data-fin="vc" ${v < r.min ? 'disabled' : ''}>Take ${money(roundCash(g, r))}</button>`
+        : '<small class="muted">All private rounds done.</small>'}
+      <small class="muted">Rounds so far: ${ROUNDS.slice(0, f.round).map(x => x.name).join(', ') || 'none'}</small></div>
+    <div class="seg-card"><h3>📈 Stock market</h3>
+      ${f.ipo ? `${row('Your share price', `$${f.ipo.px.toFixed(2)} · market cap ${money(marketCap(g))}`)}
+        <div class="row-btns"><button class="buy" data-fin="offer">Sell 5% more shares (+${money(marketCap(g) * 0.05)})</button><button class="buy ghost" data-fin="buyback">Buy back 2% (${money(marketCap(g) * 0.02)})</button></div>`
+        : `<small>IPO: sell ${pct(IPO_PCT)} of the company to the public once you are worth ${money(IPO_MIN)}.</small><button class="buy" data-fin="ipo" ${v < IPO_MIN ? 'disabled' : ''}>Go public (+${money(v * IPO_PCT / (1 - IPO_PCT))})</button>`}
+      <h3>Invest in other companies</h3><small class="muted">Prices start at their real 2017 levels and grow at roughly their real rates, with daily swings. Give your CEO power in Talent to invest for you.</small>
+      ${STOCKS.map(st => { const h = f.stocks[st.sym]?.sh ?? 0, px = stockPx(g, st.sym);
+        return `<div class="sh-row stock">${logo(st.co)}<span class="sh-name"><b>${st.sym} · ${st.co}</b><small>$${px.toFixed(2)}${h ? ` · you hold ${h.toLocaleString('en-US')} = ${money(h * px)}` : ''}</small></span>
+          <button class="buy sm" data-fin="buy:${st.sym}" ${g.cash < px ? 'disabled' : ''}>Buy 10%</button><button class="buy sm ghost" data-fin="sell:${st.sym}" ${h ? '' : 'disabled'}>Sell</button></div>`; }).join('')}
+    </div>`;
 }

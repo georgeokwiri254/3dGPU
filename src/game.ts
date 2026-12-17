@@ -1,4 +1,6 @@
 // Pure game rules: no DOM, no Three.js, so they run in Node tests.
+import { type Fin, newFin, finTick, year } from './finance.ts';
+import { execTick } from './execs.ts';
 import { type Biz, newBiz, saleMult, mktPct, subLvl, execSpeed, execRP, execResCost, dcPower, apiIncome, modelRP, bizTick } from './biz.ts';
 // Carry-and-drop tycoon: stations make items, you (and hired workers) carry them to the next station or the dock.
 
@@ -85,13 +87,14 @@ export interface Game {
   up: Record<Up, number>;
   dc: number; earned: number;
   biz: Biz; // market, executives, AI models, section sub-systems
+  fin: Fin; // calendar, loans, investors, shares
   lab: number; rp: number; res: Record<Track, number>; // GPUs training in the lab, research points, research tier per track
   gift1m?: boolean; // one-time $1M top-up has been paid
 }
 
 export function newGame(): Game {
   return {
-    cash: 0, zone: 0, unlockPaid: 0, carry: [], dc: 0, earned: 0, lab: 0, rp: 0, biz: newBiz(),
+    cash: 0, zone: 0, unlockPaid: 0, carry: [], dc: 0, earned: 0, lab: 0, rp: 0, biz: newBiz(), fin: newFin(),
     res: Object.fromEntries(TRACKS.map(t => [t, 0])) as Record<Track, number>,
     st: Object.fromEntries(KEYS.map(k => [k, { inbox: {}, out: 0, t: 0 }])) as Record<Key, Station>,
     up: Object.fromEntries(UP_KEYS.map(k => [k, 0])) as Record<Up, number>,
@@ -100,7 +103,7 @@ export function newGame(): Game {
 /** Fill in anything a save from an older version lacks. */
 export const loadGame = (saved: Partial<Game>): Game => {
   const g = newGame();
-  return { ...g, ...saved, st: { ...g.st, ...saved.st }, res: { ...g.res, ...saved.res }, up: { ...g.up, ...saved.up }, biz: { ...g.biz, ...saved.biz } };
+  return { ...g, ...saved, st: { ...g.st, ...saved.st }, res: { ...g.res, ...saved.res }, up: { ...g.up, ...saved.up }, biz: { ...g.biz, ...saved.biz }, fin: { ...g.fin, ...saved.fin, lastEarned: saved.earned ?? 0 } };
 };
 
 /** Real GPU design phases. The Architecture lab upgrade level moves the project through them (2 levels a phase). */
@@ -211,6 +214,9 @@ export function tick(g: Game, dt: number, rand: () => number = Math.random) {
   g.cash += income; g.earned += income;
   g.rp += rpRate(g) * dt;
   bizTick(g, dt, rand, Math.max(0, income)); // marketing budget, executive pay, rival prices, model training
+  finTick(g, dt, rand); // calendar, loan interest, share prices
+  const acts = execTick(g); // executives with power to act spend their budget once a month
+  if (acts.length) g.biz.execLog = [...acts, ...g.biz.execLog].slice(0, 8);
 }
 
 /** Move one item from a station's output to a carrier. Returns the item or null. */
@@ -451,9 +457,13 @@ export const RESEARCH: Record<Track, { name: string; effect: string; bonus: numb
 export function resMult(g: Game, t: Track) { return 1 + g.res[t] * RESEARCH[t].bonus; }
 /** Cost of a track's next tier: research points and cash, both tripling each tier. */
 export const resCost = (g: Game, t: Track) => ({ rp: Math.round(200 * 3 ** g.res[t]), cash: Math.round(50000 * 3 ** g.res[t] * execResCost(g)) });
+/** The year a research tier becomes possible (real launch years for GPUs; the others every 18 months). */
+const GPU_YEARS = [2017, 2020.4, 2022.7, 2024, 2024.9, 2025.6, 2026.7];
+export const resYear = (t: Track, tier: number) => t === 'gpu' ? GPU_YEARS[tier] ?? 2027 : START + tier * 1.5;
+const START = 2017;
 export function buyResearch(g: Game, t: Track): boolean {
   const c = resCost(g, t);
-  if (g.res[t] >= RESEARCH[t].tiers.length - 1 || g.rp < c.rp || g.cash < c.cash) return false;
+  if (g.res[t] >= RESEARCH[t].tiers.length - 1 || year(g) < resYear(t, g.res[t] + 1) || g.rp < c.rp || g.cash < c.cash) return false;
   g.rp -= c.rp; g.cash -= c.cash; g.res[t]++;
   return true;
 }

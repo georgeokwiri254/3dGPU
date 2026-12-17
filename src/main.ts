@@ -1,6 +1,7 @@
 import { createWorld } from './world.ts';
 import { PROCESSES, STATION_INFO } from './process.ts';
-import { marketHtml, talentHtml, stationExtras } from './bizui.ts';
+import { marketHtml, talentHtml, stationExtras, financeHtml } from './bizui.ts';
+import { borrow, repay, raise, goPublic, secondary, buyback, buyStock, sellStock, dateText, quarterOf, quarterName, SPEEDS } from './finance.ts';
 import { saleMult, candidates, hire, fire, maxTraits, buySub, train, ROLE_NAME, MODEL_SIZES, type Seg, type Role, type ModelSize } from './biz.ts';
 import {
   newGame, loadGame, tick, objective, buyUpgrade, upCost, upAvailable, price, carryCap, dcIncome, fmt,
@@ -49,6 +50,8 @@ function renderHud() {
   if (!$('upgrades').hidden) renderUpgrades();
   if (!$('market').hidden) renderMarket();
   if (!$('talent').hidden) setHtml('talentList', talentHtml(game));
+  if (!$('finance').hidden) setHtml('financeList', financeHtml(game));
+  $('date').textContent = `📅 ${dateText(game)} · ${SPEEDS[game.fin.speed]}×`;
   if (!$('stInfo').hidden && stKey) setHtml('stExtra', stationExtras(game, stKey));
   if (!$('plan').hidden) renderPlan();
   if (!$('research').hidden) renderResearch();
@@ -174,7 +177,7 @@ $('upList').addEventListener('click', e => {
 function renderMarket() { setHtml('marketList', marketHtml(game)); }
 // one click handler for every business button (market, talent, station pop-up)
 document.addEventListener('click', e => {
-  const b = (e.target as HTMLElement).closest<HTMLElement>('[data-price],[data-mkt],[data-hire],[data-fire],[data-max],[data-sub],[data-train]');
+  const b = (e.target as HTMLElement).closest<HTMLElement>('[data-price],[data-mkt],[data-hire],[data-fire],[data-max],[data-sub],[data-train],[data-power],[data-budget],[data-fin],[data-speed]');
   if (!b) return;
   const d = b.dataset;
   let msg = '';
@@ -185,9 +188,28 @@ document.addEventListener('click', e => {
   else if (d.max) msg = maxTraits(game, d.max as Role) || 'Coaching done: every skill is now 100';
   else if (d.sub) { const [k, id] = d.sub.split('.'); if (buySub(game, k as Key, id)) world.sync(); }
   else if (d.train) { const [s, o] = d.train.split(':'); msg = train(game, s as ModelSize, o === 'open') || `Training started: ${MODEL_SIZES[s as ModelSize].name}`; }
+  else if (d.power) { const [r, p] = d.power.split(':'); const e = game.biz.execs[r as Role]; if (e) { e.power = p as 'advise' | 'act'; e.budget ??= 0.1; } }
+  else if (d.budget) { const [r, v] = d.budget.split(':'); const e = game.biz.execs[r as Role]; if (e) e.budget = +v; }
+  else if (d.speed) game.fin.speed = +d.speed;
+  else if (d.fin) {
+    const [a, x] = d.fin.split(':');
+    msg = a === 'loan' ? borrow(game, +x) || 'Loan received' : a === 'repay' ? repay(game) || 'Debt repaid' : a === 'vc' ? raise(game) || 'Investment received'
+      : a === 'ipo' ? goPublic(game) || 'You are now listed on the stock market!' : a === 'offer' ? secondary(game) || 'Shares sold' : a === 'buyback' ? buyback(game) || 'Shares bought back'
+      : a === 'buy' ? buyStock(game, x, game.cash * 0.1) || `Bought ${x}` : sellStock(game, x) || `Sold ${x}`;
+  }
   if (msg) toast(msg);
   save(); renderHud();
 });
+// tap the date to change the game speed
+$('date').addEventListener('click', () => { game.fin.speed = (game.fin.speed + 1) % SPEEDS.length; renderHud(); });
+// a short report every quarter
+let lastQ = quarterOf(game), qEarned = game.earned;
+setInterval(() => {
+  const q = quarterOf(game);
+  if (q === lastQ) return;
+  toast(`${quarterName(lastQ)} report: revenue $${fmt(game.earned - qEarned)}`);
+  lastQ = q; qEarned = game.earned;
+}, 1000);
 
 // ---- modals ----
 const open = (id: string) => { $(id).hidden = false; renderHud(); };

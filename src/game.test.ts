@@ -116,12 +116,12 @@ const lab: Item[] = ['card', 'card'];
 assert.ok(drop(nd, 'lab', lab) && drop(nd, 'lab', lab)); assert.equal(nd.lab, 2); assert.ok(labRP(nd) > 0);
 // research needs RP and cash, then raises the card price
 assert.ok(!buyResearch(nd, 'gpu'));
-nd.rp = resCost(nd, 'gpu').rp;
+nd.rp = resCost(nd, 'gpu').rp; nd.fin.day = 365 * 4; // Ampere ships in 2020
 const cardBefore = priceOf(nd, 'card');
 assert.ok(buyResearch(nd, 'gpu')); assert.equal(nd.res.gpu, 1); assert.ok(priceOf(nd, 'card') > cardBefore);
 // research needs research points; rented data centre GPUs earn them before the lab opens
 const early = newGame(); early.cash = 1e9; assert.ok(!buyResearch(early, 'hbm'));
-early.dc = 100; early.zone = 4; tick(early, 20); assert.ok(early.rp >= 199 && buyResearch(early, 'hbm'));
+early.dc = 100; early.zone = 4; early.fin.day = 600; tick(early, 20); assert.ok(early.rp >= 199 && buyResearch(early, 'hbm'));
 assert.equal(loadGame({ cash: 5 } as Partial<Game>).res.model, 0);
 
 // consumer lines: microcontrollers feed motherboards; a gaming PC needs a motherboard, a CPU and a graphics card
@@ -178,3 +178,30 @@ assert.ok(marketHtml(ui).includes('NVIDIA') && talentHtml(ui).includes('Jensen H
 for (const k of KEYS) assert.ok(stationExtras(ui, k).includes('Upgrade the systems'));
 assert.ok(stationExtras(ui, 'dc').includes('PUE') && stationExtras(ui, 'lab').includes('Leaderboard'));
 console.log('screens render');
+
+// time and finance: the calendar moves, research waits for its year, loans charge interest, VC and IPO raise cash
+import { dateText, borrow, raise, goPublic, buyStock, sellStock, companyValue, ROUNDS } from './finance.ts';
+const fn = newGame(); assert.equal(dateText(fn), 'Jan 2017');
+fn.rp = 1e9; fn.cash = 1e9; assert.ok(!buyResearch(fn, 'gpu')); // Ampere is not out in 2017
+fn.fin.day = 365 * 3.5; assert.ok(buyResearch(fn, 'gpu'));
+const fv = newGame(); fv.cash = 1e6; assert.equal(borrow(fv, 0), ''); const d0 = fv.fin.debt; assert.ok(d0 > 0);
+fv.cash = 0; tick(fv, 30); assert.ok(fv.fin.debt > d0); // unpaid interest adds to the debt
+const vc = newGame(); vc.cash = 5e5; const c0v = vc.cash; assert.equal(raise(vc), ''); assert.ok(vc.cash > c0v && vc.fin.stake < 1 && vc.fin.round === 1);
+assert.ok(ROUNDS.length === 5);
+const ip = newGame(); ip.cash = 2e9; assert.ok(companyValue(ip) >= 1e9); assert.equal(goPublic(ip), ''); assert.ok(ip.fin.ipo && ip.fin.stake < 1);
+assert.equal(buyStock(ip, 'NVDA', 1e6), ''); assert.ok(ip.fin.stocks.NVDA.sh > 0); assert.equal(sellStock(ip, 'NVDA'), ''); assert.equal(ip.fin.stocks.NVDA.sh, 0);
+console.log('finance checks passed');
+
+// executive powers: a CEO allowed to act invests in stocks; a CTO allowed to act reinvests in upgrades
+import { candidates as candOf, hire as hireExec } from './biz.ts';
+const pw = newGame(); pw.zone = 9; pw.cash = 1e9;
+hireExec(pw, candOf(pw, 'ceo')[0]); pw.biz.execs.ceo!.power = 'act'; pw.biz.execs.ceo!.budget = 0.25;
+hireExec(pw, candOf(pw, 'cto')[0]); pw.biz.execs.cto!.power = 'act'; pw.biz.execs.cto!.budget = 0.1;
+for (let i = 0; i < 40; i++) tick(pw, 1);
+assert.ok(Object.values(pw.fin.stocks).some(s => s.sh > 0), 'CEO bought shares');
+assert.ok(Object.values(pw.biz.sub).some(v => v > 0), 'CTO upgraded a system');
+assert.ok(pw.biz.execLog.length > 0);
+console.log('executive power checks passed');
+import { financeHtml } from './bizui.ts';
+assert.ok(financeHtml(ip).includes('NVDA') && financeHtml(newGame()).includes('Seed'));
+console.log('finance screen renders');

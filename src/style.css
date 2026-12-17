@@ -33,11 +33,11 @@ button:disabled { opacity: 0.4; cursor: not-allowed; }
 .update.ready { color: #fff; background: linear-gradient(135deg, rgba(255, 43, 214, 0.35), rgba(0, 229, 255, 0.25)); animation: updPulse 1.4s infinite; }
 @keyframes updPulse { 50% { box-shadow: 0 0 0 1px var(--mag), 0 0 24px var(--mag); } }
 
-.banner { position: fixed; top: calc(max(8px, env(safe-area-inset-top)) + 52px); left: 50%; transform: translateX(-50%); width: auto; max-width: min(440px, calc(100vw - 48px));
-  background: var(--panel); border: 1px solid rgba(255, 43, 214, 0.45); border-radius: 999px; padding: 4px 14px; text-align: center; font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; box-shadow: 0 0 12px rgba(255, 43, 214, 0.18); z-index: 2; }
-.zonebar { position: fixed; top: calc(max(8px, env(safe-area-inset-top)) + 80px); left: 50%; transform: translateX(-50%); width: min(380px, calc(100vw - 64px));
-  display: flex; align-items: center; gap: 10px; background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 3px 12px; font-size: 11px; z-index: 2; }
-.zonebar .track { flex: 1; height: 4px; background: rgba(255, 255, 255, 0.08); border-radius: 3px; overflow: hidden; }
+.banner { position: fixed; top: calc(max(8px, env(safe-area-inset-top)) + 54px); left: 50%; transform: translateX(-50%); width: min(560px, calc(100vw - 16px));
+  background: var(--panel); border: 1px solid rgba(255, 43, 214, 0.45); border-radius: var(--r); padding: 10px 14px; text-align: center; font-size: 16px; font-weight: 600; box-shadow: 0 0 22px rgba(255, 43, 214, 0.22); z-index: 2; }
+.zonebar { position: fixed; top: calc(max(8px, env(safe-area-inset-top)) + 106px); left: 50%; transform: translateX(-50%); width: min(560px, calc(100vw - 16px));
+  display: flex; align-items: center; gap: 10px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 7px 12px; font-size: 13px; z-index: 2; }
+.zonebar .track { flex: 1; height: 6px; background: rgba(255, 255, 255, 0.08); border-radius: 3px; overflow: hidden; }
 .zonebar .track i { display: block; height: 100%; width: 0; border-radius: 3px; background: linear-gradient(90deg, var(--cyan), var(--mag)); box-shadow: 0 0 10px var(--cyan); transition: width 0.4s; }
 #zoneCost { color: var(--gold); font-weight: 700; }
 
@@ -133,6 +133,7 @@ button.danger { color: #ff5c8a; border-color: rgba(255, 92, 138, 0.35); }
 
 @media (max-width: 520px) {
   .pill.cash { font-size: 17px; min-width: 0; }
+  .banner { font-size: 15px; }
   .update { font-size: 12px; padding: 6px 9px; }
   .bottom button { font-size: 11px; }
   .up-row img, .up-row .img { width: 68px; height: 51px; }
@@ -189,3 +190,7 @@ details.proc ol b { color: #fff; }
 .warn { color: #ffb000; font-weight: 700; }
 .train { display: grid; gap: 4px; padding: 10px; border-radius: 12px; background: rgba(255,43,214,.1); }
 .realtag { justify-self: start; }
+.date { font: 700 12px var(--font); color: var(--cyan); background: rgba(0,229,255,.1); border: 1px solid rgba(0,229,255,.4); border-radius: 999px; padding: 2px 8px; white-space: nowrap; }
+.advice { font-size: 13px; padding: 8px 10px; border-radius: 10px; background: rgba(0,229,255,.08); }
+.sh-row.stock { grid-template-columns: auto 1fr auto auto; }
+.buy.sm { padding: 6px 10px; font-size: 12px; min-width: 0; }

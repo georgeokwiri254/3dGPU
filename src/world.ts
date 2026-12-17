@@ -477,6 +477,7 @@ export function createWorld(container: HTMLElement, game: Game, hooks: WorldHook
     if (!model) return null;
     const rig = SkeletonUtils.clone(model.scene);
     rig.rotation.y = Math.PI; // the rig faces -z; people here face +z
+    rig.scale.set(0.66, 0.8, 0.7); // smaller and leaner than the stock rig
     const root = new THREE.Group();
     root.add(rig);
     let base: THREE.MeshStandardMaterial | undefined;
@@ -494,7 +495,7 @@ export function createWorld(container: HTMLElement, game: Game, hooks: WorldHook
     const idle = clip('Idle'), walk = clip('Walk');
     idle.play();
     const pile = new Pile(14);
-    pile.group.position.set(0, 0.95, 0.42); // held in front of the chest
+    pile.group.position.set(0, 0.76, 0.34); // held in front of the chest
     root.add(pile.group);
     scene.add(root);
     return { root, mixer, idle, walk, walking: false, pile, carry: [] };
@@ -565,7 +566,7 @@ export function createWorld(container: HTMLElement, game: Game, hooks: WorldHook
     tag.className = 'carry-tag';
     tag.textContent = bot ? 'Robot' : 'Worker';
     w.tag = tag;
-    const o = new CSS2DObject(tag); o.position.set(0, bot ? 0.9 : 2.1, 0); w.root.add(o);
+    const o = new CSS2DObject(tag); o.position.set(0, bot ? 0.9 : 1.7, 0); w.root.add(o);
   }
   function syncWorkers() {
     const count = (bot: boolean) => workers.filter(w => !!w.bot === bot).length;
