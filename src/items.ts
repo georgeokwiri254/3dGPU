@@ -174,12 +174,12 @@ function build() {
   const cpu = buildCpu().group;
   cpu.position.y = 0.0009;
   const t: Record<Item, THREE.Object3D> = { mask: photomask(), wafer: wafer(false), pwafer: wafer(true), chip, card: cardOnly, cpu, humanoid: humanoid(), mcu: mcu(), soc: soc(), mobo: mobo(), pc: pc() };
-  for (const k of Object.keys(t) as Item[]) { const b = bake(t[k]); b.scale.setScalar(SHOW * (k === 'chip' || k === 'cpu' || k === 'soc' ? 2 : k === 'mcu' ? 3 : k === 'humanoid' ? 1.6 : k === 'pc' ? 0.7 : k === 'mobo' ? 0.8 : 1)); t[k] = b; }
+  for (const k of Object.keys(t) as Item[]) { const b = bake(t[k]); b.scale.setScalar(SHOW * (k === 'chip' || k === 'cpu' || k === 'soc' ? 2 : k === 'mcu' ? 3 : k === 'humanoid' ? 1.6 : k === 'pc' ? 0.7 : k === 'mobo' ? 0.8 : k === 'wafer' || k === 'pwafer' ? 0.55 : k === 'mask' ? 0.6 : 1)); t[k] = b; } // wafers ~300 mm, masks ~150 mm
   return t;
 }
 
 /** Height each item adds to a stack (after enlarging). */
-export const ITEM_H: Record<Item, number> = { mask: 0.024, wafer: 0.018, pwafer: 0.018, chip: 0.024, card: 0.13, cpu: 0.016, humanoid: 0.5, mcu: 0.012, soc: 0.012, mobo: 0.03, pc: 0.33 };
+export const ITEM_H: Record<Item, number> = { mask: 0.015, wafer: 0.01, pwafer: 0.01, chip: 0.024, card: 0.13, cpu: 0.016, humanoid: 0.5, mcu: 0.012, soc: 0.012, mobo: 0.03, pc: 0.33 };
 export const makeItem = (it: Item) => (templates ??= build())[it].clone();
 
 /** A pile of items that rebuilds only when its contents change. */
@@ -193,13 +193,18 @@ export class Pile {
     if (key === this.key) return;
     this.key = key;
     this.group.clear();
-    let y = 0;
+    let y = 0, standing = 0;
     shown.forEach((it, i) => {
       const o = makeItem(it);
-      o.position.set(Math.sin(i * 2.3) * 0.01, y, Math.cos(i * 1.7) * 0.01);
-      o.rotation.y = Math.sin(i * 3.1) * 0.06;
+      if (it === 'humanoid') { // robots stand side by side in rows, never stacked on each other
+        const n = standing++;
+        o.position.set((n % 4 - 1.5) * 0.3, 0, Math.floor(n / 4) * 0.3);
+      } else {
+        o.position.set(Math.sin(i * 2.3) * 0.01, y, Math.cos(i * 1.7) * 0.01);
+        o.rotation.y = Math.sin(i * 3.1) * 0.06;
+        y += ITEM_H[it];
+      }
       this.group.add(o);
-      y += ITEM_H[it];
     });
   }
 }
