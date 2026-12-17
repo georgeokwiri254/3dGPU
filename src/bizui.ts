@@ -5,8 +5,8 @@ import {
   type Seg, type Role, type ModelSize, type Skills,
 } from './biz.ts';
 import {
-  SPEEDS, dateText, year, companyValue, yourWorth, loanRate, loanOffer, LOAN_SHARES, debtLimit, ROUNDS, roundCash, IPO_MIN, IPO_PCT, marketCap,
-  STOCKS, stockPx, portfolio,
+  SPEEDS, dateText, year, companyValue, yourWorth, loanRate, loanOffer, LOAN_SHARES, debtLimit, ROUNDS, roundCash, IPO_MIN, IPO_PCTS, IPO_PRICES, ipoCash, marketCap,
+  STOCKS, stockPx, portfolio, DIVS, DIV_PCTS, divValue, outside, type Div,
 } from './finance.ts';
 import { advice, BUDGETS } from './execs.ts';
 import { ITEMS, STATIONS, SELLABLE, RESEARCH, DC_INCOME, basePrice, price, dcGross, dcIncome, runCost, fmt, type Game, type Key, type Item } from './game.ts';
@@ -39,9 +39,20 @@ export function marketHtml(g: Game): string {
 
 const SK: [keyof Skills, string][] = [['strat', 'Strategy'], ['tech', 'Technology'], ['mkt', 'Marketing'], ['ops', 'Operations']];
 const skills = (sk: Skills) => `<div class="skills">${SK.map(([k, n]) => `<span><small>${n}</small><span class="bar"><i style="width:${sk[k]}%"></i></span><b>${sk[k]}</b></span>`).join('')}</div>`;
+/** HQ: this month's decisions from executives without power to act, waiting for your approval. */
+function hqHtml(g: Game): string {
+  const p = g.biz.proposals ?? [], any = ROLES.some(r => g.biz.execs[r]);
+  if (!any) return '<div class="seg-card"><h3>🏢 HQ decisions</h3><small class="muted">Hire a CEO, CTO or CMO below. Each month they send their decisions here for you to approve, or carry them out alone if you give them power to act.</small></div>';
+  return `<div class="seg-card"><h3>🏢 HQ decisions <small class="muted">this month</small></h3>
+    ${p.length ? p.map((d, i) => `<div class="dec"><span><b>${d.role.toUpperCase()}</b> ${d.text}<small class="muted">${d.why}</small></span>
+      <button class="buy sm" data-dec="yes:${i}">Approve</button><button class="buy sm ghost" data-dec="no:${i}">Reject</button></div>`).join('')
+      + `<div class="row-btns"><button class="buy" data-dec="all">Approve all</button><button class="buy ghost" data-dec="none">Reject all</button></div>`
+      : '<small class="muted">Nothing waiting. Executives send new decisions at the start of each game month; those with power to act carry them out alone.</small>'}
+    ${g.biz.execLog.length ? `<h3>Done</h3>${g.biz.execLog.map(l => `<small>• ${l}</small>`).join('')}` : ''}</div>`;
+}
+
 export function talentHtml(g: Game): string {
-  const log = g.biz.execLog.length ? `<div class="seg-card"><h3>Recent decisions</h3>${g.biz.execLog.map(l => `<small>• ${l}</small>`).join('')}</div>` : '';
-  return log + `<p class="muted">Executives are paid every second. Hire the best you can afford; <b>Max traits</b> sends them through executive coaching so every skill reaches 100. New candidates arrive every 3 minutes.</p>` + ROLES.map((r: Role) => {
+  return hqHtml(g) + `<p class="muted">Executives are paid every second. Hire the best you can afford; <b>Max traits</b> sends them through executive coaching so every skill reaches 100. New candidates arrive every 3 minutes.</p>` + ROLES.map((r: Role) => {
     const e = g.biz.execs[r];
     if (e) return `<div class="seg-card"><h3>${ROLE_NAME[r]}</h3><div class="exec"><b>${e.name}</b>${e.real ? ' <em class="realtag">real</em>' : ''}${e.bio ? `<small class="muted">${e.bio}</small>` : ''}
       ${skills(e.sk)}<small>${ROLE_EFFECT[r]} · pay ${money(execSalary(e))}/s</small>
@@ -124,7 +135,13 @@ export function financeHtml(g: Game): string {
     <div class="seg-card"><h3>📈 Stock market</h3>
       ${f.ipo ? `${row('Your share price', `$${f.ipo.px.toFixed(2)} · market cap ${money(marketCap(g))}`)}
         <div class="row-btns"><button class="buy" data-fin="offer">Sell 5% more shares (+${money(marketCap(g) * 0.05)})</button><button class="buy ghost" data-fin="buyback">Buy back 2% (${money(marketCap(g) * 0.02)})</button></div>`
-        : `<small>IPO: sell ${pct(IPO_PCT)} of the company to the public once you are worth ${money(IPO_MIN)}.</small><button class="buy" data-fin="ipo" ${v < IPO_MIN ? 'disabled' : ''}>Go public (+${money(v * IPO_PCT / (1 - IPO_PCT))})</button>`}
+        : `<small>IPO: list the company once it is worth ${money(IPO_MIN)}${v < IPO_MIN ? ` (now ${money(v)})` : ''}. Choose how much to sell and how to price it; the banks keep 7%.</small>
+          ${IPO_PRICES.map((p, j) => `<small class="muted">${p.name}</small><div class="row-btns">${IPO_PCTS.map(x => `<button class="buy sm" data-fin="ipo:${x}:${p.k}" ${v < IPO_MIN ? 'disabled' : ''}>Sell ${pct(x)} · +${money(ipoCash(g, x, p.k))}</button>`).join('')}</div>`).join('')}`}
+      <h3>List a division</h3><small class="muted">Take a division public on its own: you sell part of it (keeping at least 51%), the money comes to you, and the outside shareholders get their share of its sales from then on.</small>
+      ${(Object.keys(DIVS) as Div[]).filter(d => g.zone >= DIVS[d].zone).map(d => { const dv = divValue(g, d), o = outside(g, d), L = f.divs[d];
+        return `<div class="dec"><span><b>${DIVS[d].name}</b><small class="muted">worth ${money(dv)}${L ? ` · ${pct(o)} listed · share $${L.px.toFixed(2)}` : ''}</small></span>
+          ${DIV_PCTS.filter(x => o + x <= 0.49 + 1e-9).slice(0, 2).map(x => `<button class="buy sm" data-fin="div:${d}:${x}" ${dv < 1e6 ? 'disabled' : ''}>Sell ${pct(x)}</button>`).join('')}
+          ${o ? `<button class="buy sm ghost" data-fin="priv:${d}">Buy back ${money(dv * o * 1.25)}</button>` : ''}</div>`; }).join('')}
       <h3>Invest in other companies</h3><small class="muted">Prices start at their real 2017 levels and grow at roughly their real rates, with daily swings. Give your CEO power in Talent to invest for you.</small>
       ${STOCKS.map(st => { const h = f.stocks[st.sym]?.sh ?? 0, px = stockPx(g, st.sym);
         return `<div class="sh-row stock">${logo(st.co)}<span class="sh-name"><b>${st.sym} · ${st.co}</b><small>$${px.toFixed(2)}${h ? ` · you hold ${h.toLocaleString('en-US')} = ${money(h * px)}` : ''}</small></span>

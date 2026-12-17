@@ -1,6 +1,6 @@
 // Finance and time (pure rules): the calendar, bank loans, venture capital rounds, the IPO and your share price,
 // and trading real chip/cloud stocks. 1 game day passes every (1 / speed) seconds; the game starts in January 2017.
-import type { Game } from './game.ts';
+import type { Game, Item } from './game.ts';
 
 export const START_YEAR = 2017;
 export const SPEEDS = [1, 2, 5, 10]; // game days per real second
@@ -9,8 +9,9 @@ export interface Fin {
   ipo: { shares: number; px: number } | null;
   stocks: Record<string, { px: number; sh: number }>;
   revPS: number; lastEarned: number; qStart: number; quarter: number;
+  divRev: Partial<Record<Div, number>>; divAcc: Partial<Record<Div, number>>; divs: Partial<Record<Div, { sold: number; px: number }>>;
 }
-export const newFin = (): Fin => ({ day: 0, speed: 1, debt: 0, stake: 1, round: 0, ipo: null, stocks: {}, revPS: 0, lastEarned: 0, qStart: 0, quarter: 0 });
+export const newFin = (): Fin => ({ day: 0, speed: 1, debt: 0, stake: 1, round: 0, ipo: null, stocks: {}, revPS: 0, lastEarned: 0, qStart: 0, quarter: 0, divRev: {}, divAcc: {}, divs: {} });
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 export const year = (g: Game) => START_YEAR + g.fin.day / 365;
@@ -67,14 +68,53 @@ export function raise(g: Game): string {
 
 // ---------------------------------------------------------------- IPO and your shares
 export const IPO_MIN = 1e9;
-export const IPO_PCT = 0.15;
+export const IPO_PCTS = [0.1, 0.15, 0.25];
+/** IPO pricing: below fair value the shares usually jump on day one; above it they can fall. */
+export const IPO_PRICES = [{ name: 'Below value (first-day pop)', k: 0.85 }, { name: 'Fair value', k: 1 }, { name: 'Premium (risky)', k: 1.15 }];
+export const IPO_FEE = 0.07; // the banks' underwriting fee
+export const ipoCash = (g: Game, pct: number, k: number) => companyValue(g) * pct / (1 - pct) * k * (1 - IPO_FEE);
 export const marketCap = (g: Game) => g.fin.ipo ? g.fin.ipo.px * g.fin.ipo.shares : 0;
-export function goPublic(g: Game): string {
+export function goPublic(g: Game, pct = 0.15, k = 1): string {
   if (g.fin.ipo) return 'Already listed.';
   if (companyValue(g) < IPO_MIN) return 'Banks take you public once you are worth $1B.';
   const v = companyValue(g);
-  g.cash += v * IPO_PCT / (1 - IPO_PCT); g.fin.stake *= 1 - IPO_PCT;
-  g.fin.ipo = { shares: 1e9, px: v / (1 - IPO_PCT) / 1e9 };
+  g.cash += ipoCash(g, pct, k); g.fin.stake *= 1 - pct;
+  g.fin.ipo = { shares: 1e9, px: v / (1 - pct) / 1e9 * k }; // then it moves towards fair value
+  return '';
+}
+
+// ---------------------------------------------------------------- divisions: spin off and list them on their own
+export type Div = 'gpu' | 'cpu' | 'mobile' | 'pc' | 'robots' | 'cloud' | 'ai';
+export const DIVS: Record<Div, { name: string; items: Item[]; zone: number }> = {
+  gpu: { name: 'GPUs & graphics cards', items: ['mask', 'pwafer', 'chip', 'card'], zone: 0 },
+  cloud: { name: 'Cloud (data centre)', items: [], zone: 4 },
+  cpu: { name: 'CPU division', items: ['cpu'], zone: 5 },
+  mobile: { name: 'Mobile & embedded chips', items: ['soc', 'mcu'], zone: 6 },
+  pc: { name: 'Gaming PC factory', items: ['mobo', 'pc'], zone: 7 },
+  robots: { name: 'Robotics division', items: ['humanoid'], zone: 8 },
+  ai: { name: 'Frontier AI lab', items: [], zone: 9 },
+};
+export const divOf = (it: Item): Div => (Object.keys(DIVS) as Div[]).find(d => DIVS[d].items.includes(it)) ?? 'gpu';
+/** Share of a division's money that belongs to outside shareholders after its IPO. */
+export const outside = (g: Game, d: Div) => g.fin.divs[d]?.sold ?? 0;
+export const noteRevenue = (g: Game, d: Div, cash: number) => { g.fin.divAcc[d] = (g.fin.divAcc[d] ?? 0) + cash; };
+export const divValue = (g: Game, d: Div) => (g.fin.divRev[d] ?? 0) * 365 * 5;
+export const DIV_PCTS = [0.1, 0.25, 0.49];
+export function listDivision(g: Game, d: Div, pct: number): string {
+  if (g.zone < DIVS[d].zone) return 'Unlock that division first.';
+  const v = divValue(g, d), sold = outside(g, d);
+  if (v < 1e6) return 'It needs more sales first (worth at least $1M).';
+  if (sold + pct > 0.49 + 1e-9) return 'You always keep at least 51% of a division.';
+  g.cash += v * pct * 0.9 * (1 - IPO_FEE); // priced 10% below value, minus the banks' fee
+  g.fin.divs[d] = { sold: sold + pct, px: v / 1e8 };
+  return '';
+}
+/** Buy the outside shareholders out at a 25% premium. */
+export function takePrivate(g: Game, d: Div): string {
+  const sold = outside(g, d); if (!sold) return 'It is not listed.';
+  const c = divValue(g, d) * sold * 1.25;
+  if (g.cash < c) return `Buying everyone out costs $${Math.round(c).toLocaleString('en-US')}.`;
+  g.cash -= c; delete g.fin.divs[d];
   return '';
 }
 /** Sell 5% more of the company to the market for cash. */
@@ -126,6 +166,11 @@ export function finTick(g: Game, dt: number, rand: () => number): number {
   const rate = dt > 0 ? (g.earned - f.lastEarned) / dt : 0;
   f.lastEarned = g.earned;
   f.revPS += (rate - f.revPS) * Math.min(1, dt / 30);
+  for (const d of Object.keys(DIVS) as Div[]) { // revenue rate per division, for its value
+    const r = dt > 0 ? (f.divAcc[d] ?? 0) / dt : 0;
+    f.divRev[d] = (f.divRev[d] ?? 0) + (r - (f.divRev[d] ?? 0)) * Math.min(1, dt / 30); f.divAcc[d] = 0;
+    const L = f.divs[d]; if (L) L.px = Math.max(0.01, L.px + (divValue(g, d) / 1e8 - L.px) * Math.min(1, 0.05 * days) + L.px * 0.02 * Math.sqrt(days) * gauss(rand));
+  }
   // interest on debt: paid from cash, or added to the debt when cash runs out
   if (f.debt > 0) {
     const due = f.debt * loanRate(g) / 365 * days, paid = Math.min(g.cash, due);

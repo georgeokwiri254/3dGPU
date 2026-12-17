@@ -1,5 +1,5 @@
 // Pure game rules: no DOM, no Three.js, so they run in Node tests.
-import { type Fin, newFin, finTick, year } from './finance.ts';
+import { type Fin, newFin, finTick, year, divOf, outside, noteRevenue } from './finance.ts';
 import { execTick } from './execs.ts';
 import { type Biz, newBiz, saleMult, mktPct, subLvl, execSpeed, execRP, execResCost, dcPower, apiIncome, modelRP, bizTick } from './biz.ts';
 // Carry-and-drop tycoon: stations make items, you (and hired workers) carry them to the next station or the dock.
@@ -210,13 +210,15 @@ export function tick(g: Game, dt: number, rand: () => number = Math.random) {
       g.cash -= Math.min(g.cash, runCost(g, k) * batches);
     }
   }
-  const income = (dcIncome(g) + apiIncome(g)) * dt;
+  const dcI = dcIncome(g) * dt, apiI = apiIncome(g) * dt;
+  noteRevenue(g, 'cloud', Math.max(0, dcI)); noteRevenue(g, 'ai', apiI);
+  const income = dcI * (1 - outside(g, 'cloud')) + apiI * (1 - outside(g, 'ai'));
   g.cash += income; g.earned += income;
   g.rp += rpRate(g) * dt;
   bizTick(g, dt, rand, Math.max(0, income)); // marketing budget, executive pay, rival prices, model training
   finTick(g, dt, rand); // calendar, loan interest, share prices
   const acts = execTick(g); // executives with power to act spend their budget once a month
-  if (acts.length) g.biz.execLog = [...acts, ...g.biz.execLog].slice(0, 8);
+  if (acts.length) g.biz.execLog = [...acts, ...g.biz.execLog].slice(0, 12);
 }
 
 /** Move one item from a station's output to a carrier. Returns the item or null. */
@@ -242,7 +244,9 @@ export function drop(g: Game, k: Key, carry: Item[]): Item | null {
 export function sell(g: Game, carry: Item[]): number {
   const i = carry.findLastIndex(it => SELLABLE.includes(it));
   if (i < 0) return 0;
-  const [it] = carry.splice(i, 1), cash = price(g, it) * (1 - mktPct(g)); // the marketing budget is a share of sales
+  const [it] = carry.splice(i, 1), d = divOf(it), gross = price(g, it) * (1 - mktPct(g)); // the marketing budget is a share of sales
+  noteRevenue(g, d, gross);
+  const cash = gross * (1 - outside(g, d)); // a listed division shares its sales with outside shareholders
   g.cash += cash; g.earned += cash;
   return cash;
 }

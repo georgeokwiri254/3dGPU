@@ -194,3 +194,5 @@ details.proc ol b { color: #fff; }
 .advice { font-size: 13px; padding: 8px 10px; border-radius: 10px; background: rgba(0,229,255,.08); }
 .sh-row.stock { grid-template-columns: auto 1fr auto auto; }
 .buy.sm { padding: 6px 10px; font-size: 12px; min-width: 0; }
+.dec { display: flex; gap: 6px; align-items: center; padding: 6px 0; border-bottom: 1px solid #ffffff14; }
+.dec > span { flex: 1; display: flex; flex-direction: column; gap: 2px; font-size: 13px; }

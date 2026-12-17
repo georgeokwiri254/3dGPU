@@ -201,7 +201,22 @@ for (let i = 0; i < 40; i++) tick(pw, 1);
 assert.ok(Object.values(pw.fin.stocks).some(s => s.sh > 0), 'CEO bought shares');
 assert.ok(Object.values(pw.biz.sub).some(v => v > 0), 'CTO upgraded a system');
 assert.ok(pw.biz.execLog.length > 0);
+// HQ: an executive without power to act sends decisions for approval instead
+import { apply as applyDec } from './execs.ts';
+const hq = newGame(); hq.zone = 9; hq.cash = 1e9; hireExec(hq, candOf(hq, 'cto')[0]);
+for (let i = 0; i < 40; i++) tick(hq, 1);
+assert.ok(!Object.values(hq.biz.sub).some(v => v > 0), 'an advising CTO does nothing alone');
+const props = hq.biz.proposals.filter(d => d.act[0] === 'sub'); assert.ok(props.length > 0);
+assert.ok(applyDec(hq, props[0]) && Object.values(hq.biz.sub).some(v => v > 0), 'approved decision is carried out');
 console.log('executive power checks passed');
+// IPO terms and listing a division
+import { listDivision, takePrivate, outside, ipoCash } from './finance.ts';
+const ip2 = newGame(); ip2.cash = 2e9; const big = ipoCash(ip2, 0.25, 1); assert.ok(big > ipoCash(ip2, 0.1, 1) && ipoCash(ip2, 0.1, 1.15) > ipoCash(ip2, 0.1, 0.85));
+assert.equal(goPublic(ip2, 0.25, 1), ''); assert.ok(Math.abs(ip2.fin.stake - 0.75) < 1e-9);
+const dv = newGame(); dv.zone = 9; assert.notEqual(listDivision(dv, 'pc', 0.25), ''); // no sales yet
+dv.fin.divRev.pc = 1000; const c1 = dv.cash; assert.equal(listDivision(dv, 'pc', 0.25), ''); assert.ok(dv.cash > c1 && outside(dv, 'pc') === 0.25);
+assert.notEqual(listDivision(dv, 'pc', 0.49), ''); // must keep 51%
+dv.cash = 1e12; assert.equal(takePrivate(dv, 'pc'), ''); assert.equal(outside(dv, 'pc'), 0);
 import { financeHtml } from './bizui.ts';
 assert.ok(financeHtml(ip).includes('NVDA') && financeHtml(newGame()).includes('Seed'));
 console.log('finance screen renders');

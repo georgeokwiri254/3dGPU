@@ -1,6 +1,7 @@
 // Business rules (pure, no DOM): real competitors and market share, executives, AI model releases,
 // data centre power, and the upgradable sub-systems inside every section. Mirrors the CPU vs GPU game.
 import type { Game, Item, Key } from './game.ts';
+import type { Decision } from './execs.ts';
 import { lithoTier, STATIONS, UPGRADES, SELLABLE } from './game.ts';
 
 // ---------------------------------------------------------------- market: real companies
@@ -141,9 +142,9 @@ export interface Biz {
   execs: Partial<Record<Role, Exec>>; pool: Exec[]; poolT: number;
   models: Model[]; training: { size: ModelSize; open: boolean; left: number; total: number } | null;
   sub: Record<string, number>; frac: Partial<Record<Key, number>>;
-  execMonth: number; execLog: string[];
+  execMonth: number; execLog: string[]; proposals: Decision[];
 }
-export const newBiz = (): Biz => ({ price: {}, brand: 50, mkt: 0, rivalP: {}, execs: {}, pool: [], poolT: 0, models: [], training: null, sub: {}, frac: {}, execMonth: 0, execLog: [] });
+export const newBiz = (): Biz => ({ price: {}, brand: 50, mkt: 0, rivalP: {}, execs: {}, pool: [], poolT: 0, models: [], training: null, sub: {}, frac: {}, execMonth: 0, execLog: [], proposals: [] });
 
 // ---------------------------------------------------------------- executive effects
 const ex = (g: Game, r: Role) => g.biz.execs[r];

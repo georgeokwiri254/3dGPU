@@ -1,37 +1,27 @@
-// Executive powers (as in CPU vs GPU): each executive can only advise, or act on their own with a budget
-// (a share of the company's cash). Once a game month: the CEO rebalances a stock portfolio, the CTO reinvests in
-// research and section upgrades, the CMO reinvests in brand campaigns and tunes prices.
-import type { Game, Track } from './game.ts';
+// Executive decisions (as in CPU vs GPU): once a game month each executive drafts concrete decisions within their
+// budget. HQ shows them for you to approve or reject; an executive with power to act carries them out alone.
+// CEO: stock portfolio. CTO: research and section upgrades. CMO: prices, marketing level and brand campaigns.
+import type { Game, Track, Key } from './game.ts';
 import { TRACKS, RESEARCH, resCost, buyResearch, resYear, KEYS, unlocked } from './game.ts';
-import { SUBS, subCost, buySub, saleMult, priceLevel, activeSegs as activeSegsOf, type Role, type Seg } from './biz.ts';
-import { STOCKS, stockPx, portfolio, buyStock, year, companyValue } from './finance.ts';
+import { SUBS, SUB_MAX, SUB_EFFECT, subCost, buySub, saleMult, priceLevel, activeSegs, MKT_LEVELS, SEG_NAME, type Role, type Seg } from './biz.ts';
+import { ITEMS } from './game.ts';
+import { STOCKS, stockPx, portfolio, buyStock, sellStock, year, companyValue } from './finance.ts';
 
 export type Power = 'advise' | 'act';
 export const BUDGETS = [0.1, 0.25, 0.5];
+export type Act = ['buy', string, number] | ['sell', string] | ['research', Track] | ['sub', Key, string] | ['price', Seg, number] | ['mkt', number] | ['brand', number];
+export interface Decision { role: Role; text: string; why: string; act: Act }
 const month = (g: Game) => Math.floor(g.fin.day / 30);
+const $ = (n: number) => `$${n >= 1e9 ? `${(n / 1e9).toFixed(2)}B` : n >= 1e6 ? `${(n / 1e6).toFixed(2)}M` : n >= 1e3 ? `${(n / 1e3).toFixed(1)}K` : Math.round(n)}`;
+const segName = (s: Seg) => s === 'compute' || s === 'ai' ? SEG_NAME[s] : ITEMS[s].name;
 
 /** How the CEO rates a stock: long-run growth, read more accurately by a CEO with strong strategy. */
 function view(g: Game, sym: string) {
   const s = STOCKS.find(x => x.sym === sym)!, ceo = g.biz.execs.ceo, skill = ceo ? ceo.sk.strat / 100 : 0;
-  let h = 7; for (const c of sym + month(g) / 3) h = (h * 31 + c.charCodeAt(0)) % 1000; // stable opinion for a quarter
+  let h = 7; for (const c of sym + Math.floor(month(g) / 3)) h = (h * 31 + c.charCodeAt(0)) % 1000; // the opinion holds for a quarter
   return s.cagr + (h / 1000 - 0.5) * 0.4 * (1 - skill);
 }
 export const ceoPicks = (g: Game) => STOCKS.map(s => ({ sym: s.sym, co: s.co, v: view(g, s.sym) })).filter(x => x.v > 0).sort((a, b) => b.v - a.v).slice(0, 4);
-
-/** Cheapest research the company can buy now (points, cash and the calendar all allow it). */
-function nextResearch(g: Game): Track | null {
-  const ok = TRACKS.filter(t => g.res[t] < RESEARCH[t].tiers.length - 1 && year(g) >= resYear(t, g.res[t] + 1));
-  return ok.sort((a, b) => resCost(g, a).cash - resCost(g, b).cash)[0] ?? null;
-}
-function cheapestSub(g: Game) {
-  let best: { k: typeof KEYS[number]; id: string; c: number } | null = null;
-  for (const k of KEYS) if (unlocked(g, k)) for (const s of SUBS[k]) {
-    if ((g.biz.sub[`${k}.${s.id}`] ?? 0) >= 10) continue;
-    const c = subCost(g, k, s.id); if (!best || c < best.c) best = { k, id: s.id, c };
-  }
-  return best;
-}
-/** The best price step for a market (the CMO tunes this). */
 function bestPrice(g: Game, s: Seg) {
   const cur = priceLevel(g, s); let best = cur, top = -1;
   for (const p of [cur - 0.05, cur, cur + 0.05]) {
@@ -42,45 +32,68 @@ function bestPrice(g: Game, s: Seg) {
   return Math.round(best * 100) / 100;
 }
 
-/** What each executive recommends right now (shown in Talent). */
-export function advice(g: Game, r: Role): string {
-  if (r === 'ceo') { const p = ceoPicks(g); return p.length ? `Invest in ${p.map(x => `${x.co} (${x.sym})`).join(', ')}. Company worth $${(companyValue(g) / 1e6).toFixed(1)}M.` : 'Keep the cash for now.'; }
-  if (r === 'cto') { const t = nextResearch(g); return t ? `Research ${RESEARCH[t].tiers[g.res[t] + 1].name} next (${RESEARCH[t].name}).` : 'Upgrade section systems: research is waiting for its year.'; }
-  const segs = activeSegsOf(g).filter(s => bestPrice(g, s) !== priceLevel(g, s));
-  return segs.length ? `Change prices in ${segs.length} market${segs.length > 1 ? 's' : ''} (${segs.slice(0, 3).join(', ')}) and keep marketing on.` : 'Prices are right; spend on brand campaigns.';
+/** The decisions an executive wants this month, within their budget (a share of cash). */
+export function plan(g: Game, r: Role): Decision[] {
+  const e = g.biz.execs[r]; if (!e) return [];
+  const budget = e.budget ?? 0.1, out: Decision[] = [];
+  if (r === 'ceo') {
+    const target = (g.cash + portfolio(g)) * budget, picks = ceoPicks(g);
+    for (const s of STOCKS) { const st = g.fin.stocks[s.sym]; if (st?.sh && !picks.some(p => p.sym === s.sym)) out.push({ role: r, text: `Sell all ${s.co} (${s.sym}) shares, ${$(st.sh * st.px)}`, why: 'No longer among the best growth prospects.', act: ['sell', s.sym] }); }
+    for (const p of picks) {
+      const have = (g.fin.stocks[p.sym]?.sh ?? 0) * stockPx(g, p.sym), want = target / picks.length;
+      if (want > have * 1.05 && want - have > 100) out.push({ role: r, text: `Buy ${$(want - have)} of ${p.co} (${p.sym})`, why: `Expected growth about ${(p.v * 100).toFixed(0)}% a year.`, act: ['buy', p.sym, want - have] });
+    }
+  } else if (r === 'cto') {
+    let left = g.cash * budget;
+    const res = TRACKS.filter(t => g.res[t] < RESEARCH[t].tiers.length - 1 && year(g) >= resYear(t, g.res[t] + 1)).sort((a, b) => resCost(g, a).cash - resCost(g, b).cash);
+    for (const t of res) { const c = resCost(g, t); if (c.cash <= left && g.rp >= c.rp) { left -= c.cash; out.push({ role: r, text: `Research ${RESEARCH[t].tiers[g.res[t] + 1].name}`, why: `${RESEARCH[t].name}: boosts ${RESEARCH[t].effect}. Costs ${$(c.cash)} + ${Math.round(c.rp)} pts.`, act: ['research', t] }); } }
+    const subs = KEYS.filter(k => unlocked(g, k)).flatMap(k => SUBS[k].filter(s => (g.biz.sub[`${k}.${s.id}`] ?? 0) < SUB_MAX).map(s => ({ k, s, c: subCost(g, k, s.id) }))).sort((a, b) => a.c - b.c);
+    for (const x of subs.slice(0, 6)) if (x.c <= left) { left -= x.c; out.push({ role: r, text: `Upgrade ${x.s.name}`, why: `${SUB_EFFECT[x.s.kind]}. Costs ${$(x.c)}.`, act: ['sub', x.k, x.s.id] }); }
+  } else {
+    for (const s of activeSegs(g)) { const p = bestPrice(g, s), cur = priceLevel(g, s); if (p !== cur) out.push({ role: r, text: `${p > cur ? 'Raise' : 'Cut'} the ${segName(s)} price to ×${p.toFixed(2)}`, why: p > cur ? 'Buyers will still come: each sale earns more.' : 'Win more buyers from the rivals.', act: ['price', s, p] }); }
+    const lvl = budget >= 0.5 ? 4 : budget >= 0.25 ? 3 : 2;
+    if (g.biz.mkt < lvl) out.push({ role: r, text: `Set marketing to ${MKT_LEVELS[lvl].name} (${MKT_LEVELS[lvl].pct * 100}% of sales)`, why: 'A stronger brand wins buyers at the same price.', act: ['mkt', lvl] });
+    const spend = g.cash * budget * 0.2;
+    if (spend > 1000 && g.biz.brand < 95) out.push({ role: r, text: `Run a ${$(spend)} brand campaign`, why: `Brand ${g.biz.brand.toFixed(0)}/100 now.`, act: ['brand', spend] });
+  }
+  return out;
 }
 
-/** Once a game month, executives with power to act spend their budget. Returns a short log line per action. */
+/** Carry out one decision. Returns false if it can no longer be done. */
+export function apply(g: Game, d: Decision): boolean {
+  const a = d.act;
+  switch (a[0]) {
+    case 'buy': return !buyStock(g, a[1], a[2]);
+    case 'sell': return !sellStock(g, a[1]);
+    case 'research': return buyResearch(g, a[1]);
+    case 'sub': return buySub(g, a[1], a[2]);
+    case 'price': g.biz.price[a[1]] = a[2]; return true;
+    case 'mkt': g.biz.mkt = a[1]; return true;
+    case 'brand': {
+      if (g.cash < a[1]) return false;
+      g.cash -= a[1]; g.biz.brand = Math.min(100, g.biz.brand + Math.min(8, 4 * a[1] / Math.max(1, companyValue(g) * 0.01)));
+      return true;
+    }
+  }
+}
+
+/** Short advice line for Talent. */
+export function advice(g: Game, r: Role): string {
+  const p = plan(g, r);
+  return p.length ? p.slice(0, 2).map(d => d.text).join('; ') + (p.length > 2 ? ` (+${p.length - 2} more in HQ)` : '') : 'Nothing to change this month.';
+}
+
+/** Once a game month: executives who may act carry out their plan; the others send it to HQ for approval. */
 export function execTick(g: Game): string[] {
   const m = month(g), b = g.biz, log: string[] = [];
   if (m === b.execMonth) return log;
   b.execMonth = m;
+  b.proposals = [];
   for (const r of ['ceo', 'cto', 'cmo'] as Role[]) {
-    const e = b.execs[r];
-    if (!e || e.power !== 'act') continue;
-    const budget = e.budget ?? 0.1;
-    if (r === 'ceo') { // rebalance: target = budget share of cash + portfolio, spread over the top picks
-      const target = (g.cash + portfolio(g)) * budget, picks = ceoPicks(g);
-      for (const s of STOCKS) { const st = g.fin.stocks[s.sym]; if (st?.sh && !picks.some(p => p.sym === s.sym)) { g.cash += st.sh * st.px; st.sh = 0; log.push(`CEO sold ${s.sym}`); } }
-      for (const p of picks) {
-        const have = (g.fin.stocks[p.sym]?.sh ?? 0) * stockPx(g, p.sym), want = target / picks.length;
-        if (want > have * 1.05 && !buyStock(g, p.sym, want - have)) log.push(`CEO bought ${p.sym}`);
-      }
-    } else if (r === 'cto') { // reinvest in research first, then the cheapest section upgrades
-      let left = g.cash * budget;
-      for (let i = 0; i < 20; i++) {
-        const t = nextResearch(g);
-        if (t && resCost(g, t).cash <= left && buyResearch(g, t)) { left -= resCost(g, t).cash; log.push(`CTO researched ${RESEARCH[t].tiers[g.res[t]].name}`); continue; }
-        const s = cheapestSub(g);
-        if (s && s.c <= left && buySub(g, s.k, s.id)) { left -= s.c; log.push(`CTO upgraded ${SUBS[s.k].find(x => x.id === s.id)!.name}`); continue; }
-        break;
-      }
-    } else { // CMO: tune every price, keep marketing on, and buy a brand campaign
-      for (const s of activeSegsOf(g)) b.price[s] = bestPrice(g, s);
-      b.mkt = Math.max(b.mkt, budget >= 0.5 ? 4 : budget >= 0.25 ? 3 : 2);
-      const spend = g.cash * budget * 0.2;
-      if (spend > 1000) { g.cash -= spend; b.brand = Math.min(100, b.brand + Math.min(8, 4 * spend / Math.max(1, companyValue(g) * 0.01))); log.push('CMO ran a brand campaign'); }
-    }
+    const e = b.execs[r]; if (!e) continue;
+    const ds = plan(g, r);
+    if (e.power === 'act') { for (const d of ds) if (apply(g, d)) log.push(`${r.toUpperCase()}: ${d.text}`); }
+    else b.proposals.push(...ds);
   }
   return log;
 }

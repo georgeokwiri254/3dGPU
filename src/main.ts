@@ -1,6 +1,8 @@
 import { createWorld } from './world.ts';
 import { PROCESSES, STATION_INFO } from './process.ts';
 import { marketHtml, talentHtml, stationExtras, financeHtml } from './bizui.ts';
+import { listDivision, takePrivate, type Div } from './finance.ts';
+import { apply as applyDecision } from './execs.ts';
 import { borrow, repay, raise, goPublic, secondary, buyback, buyStock, sellStock, dateText, quarterOf, quarterName, SPEEDS } from './finance.ts';
 import { saleMult, candidates, hire, fire, maxTraits, buySub, train, ROLE_NAME, MODEL_SIZES, type Seg, type Role, type ModelSize } from './biz.ts';
 import {
@@ -177,7 +179,7 @@ $('upList').addEventListener('click', e => {
 function renderMarket() { setHtml('marketList', marketHtml(game)); }
 // one click handler for every business button (market, talent, station pop-up)
 document.addEventListener('click', e => {
-  const b = (e.target as HTMLElement).closest<HTMLElement>('[data-price],[data-mkt],[data-hire],[data-fire],[data-max],[data-sub],[data-train],[data-power],[data-budget],[data-fin],[data-speed]');
+  const b = (e.target as HTMLElement).closest<HTMLElement>('[data-price],[data-mkt],[data-hire],[data-fire],[data-max],[data-sub],[data-train],[data-power],[data-budget],[data-fin],[data-speed],[data-dec]');
   if (!b) return;
   const d = b.dataset;
   let msg = '';
@@ -191,10 +193,17 @@ document.addEventListener('click', e => {
   else if (d.power) { const [r, p] = d.power.split(':'); const e = game.biz.execs[r as Role]; if (e) { e.power = p as 'advise' | 'act'; e.budget ??= 0.1; } }
   else if (d.budget) { const [r, v] = d.budget.split(':'); const e = game.biz.execs[r as Role]; if (e) e.budget = +v; }
   else if (d.speed) game.fin.speed = +d.speed;
+  else if (d.dec) { // HQ: approve or reject executives' decisions
+    const [a, i] = d.dec.split(':'), p = game.biz.proposals;
+    const pick = a === 'all' || a === 'none' ? p.splice(0) : p.splice(+i, 1);
+    if (a === 'yes' || a === 'all') { const ok = pick.filter(x => applyDecision(game, x)); game.biz.execLog = [...ok.map(x => `${x.role.toUpperCase()}: ${x.text}`), ...game.biz.execLog].slice(0, 12); msg = ok.length ? `Approved ${ok.length}` : 'Could not be done any more'; }
+    world.sync();
+  }
   else if (d.fin) {
     const [a, x] = d.fin.split(':');
     msg = a === 'loan' ? borrow(game, +x) || 'Loan received' : a === 'repay' ? repay(game) || 'Debt repaid' : a === 'vc' ? raise(game) || 'Investment received'
-      : a === 'ipo' ? goPublic(game) || 'You are now listed on the stock market!' : a === 'offer' ? secondary(game) || 'Shares sold' : a === 'buyback' ? buyback(game) || 'Shares bought back'
+      : a === 'ipo' ? goPublic(game, +x, +d.fin.split(':')[2]) || 'You are now listed on the stock market!'
+      : a === 'div' ? listDivision(game, x as Div, +d.fin.split(':')[2]) || 'Division listed' : a === 'priv' ? takePrivate(game, x as Div) || 'Division is fully yours again' : a === 'offer' ? secondary(game) || 'Shares sold' : a === 'buyback' ? buyback(game) || 'Shares bought back'
       : a === 'buy' ? buyStock(game, x, game.cash * 0.1) || `Bought ${x}` : sellStock(game, x) || `Sold ${x}`;
   }
   if (msg) toast(msg);
