@@ -63,7 +63,7 @@ const PROC_LINES: [number, Key, number, number, number, number, number, number, 
   [8, 'mcufab', -11.3, 35.3, 1.12, 0, 0, 0, 7], [7, 'socfab', -3.4, 35.3, 1.12, 0, 0, 0, 6],
   [9, 'mobo', 5.6, 35.3, 1.05, 0, 0, 0, 8], [10, 'pcline', 13.9, 35.3, 1.05, 0, 0, 0, 9],
 ];
-const STEP_SIZE = 0.98; // footprint of each process model (metres)
+const STEP_SIZE = 0.86; // footprint of each process machine (metres); the conveyor shows between them
 
 export interface WorldHooks { onSell(cash: number): void; onUnlock(zone: number): void; onChange(): void; onStation?(k: Key): void }
 
@@ -404,8 +404,37 @@ export function createWorld(container: HTMLElement, game: Game, hooks: WorldHook
     const [, , x, z, dx, dz, rx, rz, per] = l, row = Math.floor(j / per), c = row % 2 ? per - 1 - (j % per) : j % per;
     return V(x + dx * c + rx * row, z + dz * c + rz * row);
   };
-  const procQueue = PROC_LINES.flatMap(l => PROCESSES[l[0]].steps.map(([title, , key], j) => ({ k: l[1], key, title, n: j + 1, at: stepAt(l, j), next: j + 1 < PROCESSES[l[0]].steps.length ? stepAt(l, j + 1) : null, head: j === 0 ? PROCESSES[l[0]].name : '' })));
-  const ARROW = new THREE.ShapeGeometry(new THREE.Shape([new THREE.Vector2(0, 0.16), new THREE.Vector2(0.13, -0.1), new THREE.Vector2(0, -0.03), new THREE.Vector2(-0.13, -0.1)]));
+  const procQueue = PROC_LINES.flatMap((l, li) => PROCESSES[l[0]].steps.map(([title, , key], j) => ({ li, k: l[1], key, title, n: j + 1, at: stepAt(l, j), head: j === 0 ? PROCESSES[l[0]].name : '' })));
+  // a working production line: conveyor through every machine, a robot arm at each one, products riding the belt
+  interface Line { path: THREE.Vector3[]; len: number; items: THREE.Object3D[] }
+  const lines: Line[] = [];
+  const BELT = std(0x1b1f24, 0.4, 0.6);
+  function buildLine(li: number) {
+    const l = PROC_LINES[li], n = PROCESSES[l[0]].steps.length, path = Array.from({ length: n }, (_, j) => stepAt(l, j));
+    let len = 0;
+    for (let j = 0; j + 1 < n; j++) {
+      const a = path[j], b = path[j + 1], d = a.distanceTo(b), yaw = Math.atan2(b.x - a.x, b.z - a.z);
+      len += d;
+      const seg = add(new THREE.BoxGeometry(0.36, 0.07, d), BELT, (a.x + b.x) / 2, 0.035, (a.z + b.z) / 2); seg.rotation.y = yaw;
+      for (const side of [-0.19, 0.19]) { const rail = add(new THREE.BoxGeometry(0.03, 0.03, d), neon(CYAN, 0.6), (a.x + b.x) / 2 + Math.cos(yaw) * side, 0.08, (a.z + b.z) / 2 - Math.sin(yaw) * side); rail.rotation.y = yaw; rail.castShadow = false; }
+    }
+    // the arm stands behind each machine (north side, or east of a north-south line) and reaches over it
+    const along = path[1] ? path[1].clone().sub(path[0]).normalize() : V(1, 0), back = Math.abs(along.x) > 0.5 ? V(0, -0.62) : V(0.62, 0);
+    path.forEach((p, j) => { const a = makeArm(p.x + back.x, p.z + back.z, li * 0.7 + j * 1.3, Math.atan2(-back.x, -back.z)); a.base.scale.setScalar(0.5); procArms.push(a); });
+    const it = STATIONS[l[1]].makes ?? 'card', items: THREE.Object3D[] = [];
+    for (let i = 0; i < 4; i++) { const o = makeItem(it === 'humanoid' || it === 'pc' ? 'chip' : it); o.scale.multiplyScalar(0.7); scene.add(o); items.push(o); }
+    lines.push({ path, len, items });
+  }
+  function animateLines(t: number) {
+    for (const ln of lines) ln.items.forEach((o, i) => {
+      let s = (t * 0.45 + i * ln.len / ln.items.length) % ln.len;
+      for (let j = 0; j + 1 < ln.path.length; j++) {
+        const d = ln.path[j].distanceTo(ln.path[j + 1]);
+        if (s <= d) { o.position.lerpVectors(ln.path[j], ln.path[j + 1], s / d).setY(0.08); break; }
+        s -= d;
+      }
+    });
+  }
   /** Builds the next step model whose section is open (a few per frame, so loading never freezes the game). */
   function buildProcModel() {
     const i = procQueue.findIndex(h => unlocked(game, h.k));
@@ -419,23 +448,17 @@ export function createWorld(container: HTMLElement, game: Game, hooks: WorldHook
     const c = box.getCenter(new THREE.Vector3());
     obj.position.set(h.at.x - c.x * k, 0.02 - box.min.y * k, h.at.z - c.z * k);
     scene.add(obj);
-    add(new THREE.CircleGeometry(0.6, 36), M.belt, h.at.x, 0.012, h.at.z).rotation.x = -Math.PI / 2; // plinth
-    label(`<b>${h.n}</b> ${h.title}`, 'step-tag', scene, h.at.x, 0.05, h.at.z + 0.66);
-    if (h.head) label(`▶ ${h.head}`, 'flow-tag', scene, h.at.x, 1.7, h.at.z);
-    if (h.next) { // glowing arrow on the floor pointing to the next step
-      const a = add(ARROW, neon(CYAN, 2), (h.at.x + h.next.x) / 2, 0.03, (h.at.z + h.next.z) / 2);
-      a.rotation.set(-Math.PI / 2, 0, Math.atan2(-(h.next.x - h.at.x), -(h.next.z - h.at.z)));
-      a.castShadow = false;
-    }
+    label(`<b>${h.n}</b> ${h.title}`, 'step-tag', scene, h.at.x, 0.05, h.at.z + 0.6);
+    if (h.head) { label(`▶ ${h.head}`, 'flow-tag', scene, h.at.x, 1.6, h.at.z); buildLine(h.li); }
     hallSpots.push(h.at);
   }
 
   // ---- industrial robot arms: one works at every process, a second joins at level 5 ----
   const ARM_MAT = { body: std(0xf08a1a, 0.4, 0.35), joint: std(0x2a2f36, 0.7, 0.3), grip: std(0xaab2bb, 0.9, 0.25) };
-  interface Arm { base: THREE.Group; shoulder: THREE.Group; elbow: THREE.Group; phase: number }
-  const arms: Arm[] = [];
+  interface Arm { base: THREE.Group; shoulder: THREE.Group; elbow: THREE.Group; phase: number; yaw: number }
+  const arms: Arm[] = [], procArms: Arm[] = [];
   let armSig = '';
-  function makeArm(x: number, z: number, phase: number): Arm {
+  function makeArm(x: number, z: number, phase: number, yaw = 0): Arm {
     const base = new THREE.Group(); base.position.set(x, 0, z); scene.add(base);
     add(new THREE.CylinderGeometry(0.22, 0.26, 0.14, 24), ARM_MAT.joint, 0, 0.07, 0, base);
     add(new THREE.CylinderGeometry(0.15, 0.18, 0.3, 20), ARM_MAT.body, 0, 0.29, 0, base);
@@ -447,7 +470,7 @@ export function createWorld(container: HTMLElement, game: Game, hooks: WorldHook
     add(new RoundedBoxGeometry(0.1, 0.5, 0.1, 2, 0.03), ARM_MAT.body, 0, 0.25, 0, elbow);
     add(new THREE.CylinderGeometry(0.05, 0.05, 0.06, 12), ARM_MAT.joint, 0, 0.53, 0, elbow);
     for (const d of [-0.035, 0.035]) add(new THREE.BoxGeometry(0.02, 0.09, 0.04), ARM_MAT.grip, d, 0.6, 0, elbow);
-    return { base, shoulder, elbow, phase };
+    return { base, shoulder, elbow, phase, yaw };
   }
   function syncArms() {
     const want = KEYS.map(k => STATIONS[k].makes && unlocked(game, k) ? (game.up[k] >= 4 ? 2 : 1) : 0);
@@ -461,9 +484,9 @@ export function createWorld(container: HTMLElement, game: Game, hooks: WorldHook
     });
   }
   function animateArms(t: number) {
-    for (const a of arms) {
+    for (const a of [...arms, ...procArms]) {
       const s = Math.sin(t * 1.3 + a.phase);
-      a.base.rotation.y = s * 1.1;
+      a.base.rotation.y = a.yaw + s * (a.yaw ? 0.5 : 1.1);
       a.shoulder.rotation.x = 0.35 + Math.sin(t * 2.6 + a.phase) * 0.25;
       a.elbow.rotation.x = 1.1 + Math.cos(t * 2.6 + a.phase) * 0.35;
     }
@@ -780,7 +803,7 @@ export function createWorld(container: HTMLElement, game: Game, hooks: WorldHook
     const dt = Math.min(clock.getDelta(), 0.05);
     t += dt;
     for (let i = 0; i < 2 && procQueue.length; i++) buildProcModel();
-    syncArms(); animateArms(t);
+    syncArms(); animateArms(t); animateLines(t);
     // player movement, relative to the fixed camera (screen up = north)
     let mx = joy.x, mz = joy.y;
     if (keys.has('a') || keys.has('arrowleft')) mx -= 1;
