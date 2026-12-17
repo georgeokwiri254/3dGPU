@@ -40,8 +40,6 @@ const SPOTS: Record<Key, Spot> = {
   robots: { pos: V(5.5, 19.5), size: [4.6, 2], inPad: V(3.6, 22.2), outPad: V(7.4, 22.2) },
   lab: { pos: V(17, 19.5), size: [7, 2.4], inPad: V(17, 22.6) },
 };
-const EXTRA_LITHO_AT = [V(16.8, -7.7), V(21.2, -7.7), V(16.8, -4.9), V(21.2, -4.9)]; // empty bay north-east of the fab
-const EXTRA_SCALE = 0.7;
 const DOCK = { pos: V(-1, -8.1), pad: V(-1, -6) }; // against the north wall, so it never blocks the camera
 const UNLOCK_AT = [V(0, 0), V(7.5, -2), V(18.5, 4.6), V(12, 11.6), V(-7, 6.8), V(-6, 15.6), V(-4, 26.6), V(14, 26.6), V(5.5, 15.6), V(17, 15.6)]; // pad for zone i
 const ZONE_FLOOR: [number, number, number, number, number][] = [ // x0, z0, x1, z1, colour per zone
@@ -75,7 +73,7 @@ const CELL_OF = Object.fromEntries(CELLS.map(c => [c[0], c])) as Partial<Record<
 // sections without a cell (data centre, frontier lab) keep a line of exhibits along a free edge:
 // [PROCESSES index, station, first x, first z, step along a row (dx, dz), next row offset (dx, dz), steps per row]
 const PROC_LINES: [number, Key, number, number, number, number, number, number, number][] = [
-  [4, 'dc', -10.4, 12.6, 1.4, 0, 0, 0, 7], [11, 'dc', -11.4, 3.6, 0, 1.35, 0, 0, 7], [13, 'lab', 15.4, 24.0, 1.4, 0, 0, 0, 6],
+  [4, 'dc', -10.4, 12.6, 1.4, 0, 0, 0, 7], [13, 'lab', 15.4, 24.0, 1.4, 0, 0, 0, 6],
 ];
 const STEP_SIZE = 1.1;
 // steps that show the product itself rather than a machine: drawn small, on a workbench
@@ -192,8 +190,6 @@ export function createWorld(container: HTMLElement, game: Game, hooks: WorldHook
   drawScreen(0);
 
   // ---- Stations ----
-  const extraLitho: { group: THREE.Group; anim(t: number, dt: number, busy: boolean): void }[] = [];
-  let shownTier = lithoTier(game);
   interface StationView { group: THREE.Group; body: THREE.Group; title: HTMLElement; outPile?: Pile; inPiles: Partial<Record<Item, Pile>>; anim(t: number, dt: number, busy: boolean): void; pads: THREE.Group }
   const views = {} as Record<Key, StationView>;
   const padMesh = (color: number, pos: THREE.Vector3, parent: THREE.Object3D) => {
@@ -440,7 +436,7 @@ export function createWorld(container: HTMLElement, game: Game, hooks: WorldHook
       const seg = add(new THREE.BoxGeometry(0.36, 0.07, d), BELT, (a.x + b.x) / 2, 0.035, (a.z + b.z) / 2); seg.rotation.y = yaw;
       for (const side of [-0.19, 0.19]) { const rail = add(new THREE.BoxGeometry(0.03, 0.03, d), neon(CYAN, 0.6), (a.x + b.x) / 2 + Math.cos(yaw) * side, 0.08, (a.z + b.z) / 2 - Math.sin(yaw) * side); rail.rotation.y = yaw; rail.castShadow = false; }
     }
-    if (cell) { // robot arms stand in the cell's centre aisle, each serving the machines on both rows
+    if (k === 'arch' || k === 'lab') { /* design and AI work happen at computers: no robot arms */ } else if (cell) { // robot arms stand in the cell's centre aisle, each serving the machines on both rows
       const per = Math.ceil(n / 2);
       for (let c = 0; c < per; c++) { const a = makeArm(cell[2] + cellAt(n, c).x, cell[3], k.length + c * 1.3); a.base.scale.setScalar(0.55); procArms.push(a); }
     } else { // exhibit lines: the arm stands behind each machine
@@ -487,7 +483,8 @@ export function createWorld(container: HTMLElement, game: Game, hooks: WorldHook
       const v = views[h.k], local = obj.position.clone().sub(v.group.position);
       obj.position.copy(local); v.body.add(obj);
     } else hallSpots.push(h.at);
-    label(h.title, 'step-tag', h.li < 0 ? views[h.k].body : scene, h.li < 0 ? h.at.x - SPOTS[h.k].pos.x : h.at.x, 0.05, (h.li < 0 ? h.at.z - SPOTS[h.k].pos.z : h.at.z) + 0.55);
+    const back = h.li < 0 && h.at.z < SPOTS[h.k].pos.z, name = h.title.replace(/\s*\(.*?\)/g, '');
+    label(name, 'step-tag', h.li < 0 ? views[h.k].body : scene, h.li < 0 ? h.at.x - SPOTS[h.k].pos.x : h.at.x, 0.05, (h.li < 0 ? h.at.z - SPOTS[h.k].pos.z : h.at.z) + (back ? -0.7 : 0.7));
     if (h.head) { if (h.li >= 0) label(`▶ ${h.head}`, 'flow-tag', scene, h.at.x, 1.6, h.at.z); buildLine(h.li); }
   }
 
@@ -511,7 +508,7 @@ export function createWorld(container: HTMLElement, game: Game, hooks: WorldHook
     return { base, shoulder, elbow, phase, yaw };
   }
   function syncArms() {
-    const want = KEYS.map(k => STATIONS[k].makes && unlocked(game, k) ? (game.up[k] >= 4 ? 2 : 1) : 0);
+    const want = KEYS.map(k => STATIONS[k].makes && k !== 'arch' && unlocked(game, k) ? (game.up[k] >= 4 ? 2 : 1) : 0);
     const sig = want.join();
     if (sig === armSig) return;
     armSig = sig;
@@ -702,7 +699,6 @@ export function createWorld(container: HTMLElement, game: Game, hooks: WorldHook
     const boxes: [THREE.Vector3, number, number][] = KEYS.filter(k => unlocked(game, k)).map(k => [SPOTS[k].pos, SPOTS[k].size[0] / 2 + R, SPOTS[k].size[1] / 2 + R]);
     for (const h of hallSpots) boxes.push([h, STEP_SIZE / 2 + R, STEP_SIZE / 2 + R]);
     for (const a of arms) boxes.push([a.base.position, 0.26 + R, 0.26 + R]);
-    for (const e of extraLitho) boxes.push([e.group.position, SPOTS.litho.size[0] * EXTRA_SCALE / 2 + R, SPOTS.litho.size[1] * EXTRA_SCALE / 2 + R]);
     for (const [c, hx, hz] of boxes) {
       const dx = p.x - c.x, dz = p.z - c.z;
       if (Math.abs(dx) < hx && Math.abs(dz) < hz) {
@@ -876,7 +872,6 @@ export function createWorld(container: HTMLElement, game: Game, hooks: WorldHook
     for (const k of KEYS) if (unlocked(game, k)) {
       const s = game.st[k];
       views[k].anim(t, dt, s.t > 0 || k === 'dc' && game.dc > 0 || k === 'lab' && game.lab > 0);
-      if (k === 'litho') extraLitho.forEach((e, i) => e.anim(t + i, dt, s.t > 0));
     }
     labelT -= dt;
     if (labelT <= 0) { labelT = 0.2; syncLabels(); drawScreen(t); }
@@ -907,7 +902,7 @@ export function createWorld(container: HTMLElement, game: Game, hooks: WorldHook
   camera.position.set(playerPos.x, 13, playerPos.z + 9);
   camLook.copy(playerPos);
   syncZones();
-  syncLitho();
+ 
   syncLabels();
   frame();
 
@@ -922,19 +917,6 @@ export function createWorld(container: HTMLElement, game: Game, hooks: WorldHook
     for (const [x, z] of [[-11.3, -8.3], [-11.3, 4.4], [1.6, -8.3], [22.3, -2.4], [5.6, 13.3]]) { const c = g.scene.clone(); c.position.set(x, 0, z); scene.add(c); }
   }).catch(() => {});
 
-  function syncLitho() {
-    if (shownTier !== lithoTier(game)) {
-      shownTier = lithoTier(game);
-      for (const e of extraLitho.splice(0)) scene.remove(e.group); // rebuilt below in the new generation
-    }
-    while (extraLitho.length < machines(game, 'litho') - 1) { // extra scanners in the empty bay north-east of the fab
-      const group = new THREE.Group();
-      group.position.copy(EXTRA_LITHO_AT[extraLitho.length]);
-      group.scale.setScalar(EXTRA_SCALE);
-      scene.add(group);
-      extraLitho.push({ group, anim: buildMachine('litho', group) });
-    }
-  }
 
   // ---- Upgrade pictures: render the real model in an empty corner of the scene and keep the image ----
   const STUDIO = V(300, 300);
@@ -1019,7 +1001,7 @@ export function createWorld(container: HTMLElement, game: Game, hooks: WorldHook
 
   return {
     /** Call after upgrades or unlocks so workers, engineers and zones match the game. */
-    sync() { shownZone = -1; syncZones(); syncEngineers(); syncLitho(); syncWorkers(); syncLabels(); },
+    sync() { shownZone = -1; syncZones(); syncEngineers(); syncWorkers(); syncLabels(); },
     thumb,
   };
 }

@@ -33,7 +33,7 @@ const world = createWorld($('stage'), game, {
 
 // ---- HUD ----
 function renderHud() {
-  $('cash').textContent = fmt(game.cash);
+  $('cash').textContent = `$${fmt(game.cash)}`;
   $('goal').textContent = objective(game);
   const next = ZONES[game.zone + 1];
   $('zoneName').textContent = next ? `Next: ${next.name}` : 'All areas unlocked';

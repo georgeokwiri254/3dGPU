@@ -112,6 +112,17 @@ function humanoid() {
   h.pose(0, false, false);
   h.root.scale.setScalar(0.065);
   g.add(h.root);
+  // shipped standing in a crate: cardboard sides, a clear window at the front, a pallet-strap band
+  const b = new THREE.Box3().setFromObject(h.root), s = b.getSize(new THREE.Vector3()), c = b.getCenter(new THREE.Vector3());
+  h.root.position.set(-c.x, 0.004 - b.min.y, -c.z);
+  const w = s.x + 0.012, ht = s.y + 0.01, d = Math.max(s.z, w * 0.6) + 0.01, t = 0.0025;
+  const card = new THREE.MeshStandardMaterial({ color: 0xb8875a, roughness: 0.9 }), strap = new THREE.MeshStandardMaterial({ color: 0x1b1f24, roughness: 0.6 });
+  const win = new THREE.MeshPhysicalMaterial({ color: 0xcfe8ff, roughness: 0.05, transparent: true, opacity: 0.18 });
+  const p = (gw: number, gh: number, gd: number, m: THREE.Material, x: number, y: number, z: number) => { const o = new THREE.Mesh(new THREE.BoxGeometry(gw, gh, gd), m); o.position.set(x, y, z); g.add(o); };
+  p(w, t, d, card, 0, t / 2, 0); p(w, t, d, card, 0, ht, 0); // floor and lid
+  p(t, ht, d, card, -w / 2, ht / 2, 0); p(t, ht, d, card, w / 2, ht / 2, 0); p(w, ht, t, card, 0, ht / 2, -d / 2); // sides and back
+  p(w, ht, t / 2, win, 0, ht / 2, d / 2); // window
+  p(w + 0.002, 0.006, d + 0.002, strap, 0, ht * 0.75, 0);
   return g;
 }
 
@@ -179,7 +190,7 @@ function build() {
 }
 
 /** Height each item adds to a stack (after enlarging). */
-export const ITEM_H: Record<Item, number> = { mask: 0.015, wafer: 0.01, pwafer: 0.01, chip: 0.024, card: 0.13, cpu: 0.016, humanoid: 0.5, mcu: 0.012, soc: 0.012, mobo: 0.03, pc: 0.33 };
+export const ITEM_H: Record<Item, number> = { mask: 0.015, wafer: 0.01, pwafer: 0.01, chip: 0.024, card: 0.13, cpu: 0.016, humanoid: 0.53, mcu: 0.012, soc: 0.012, mobo: 0.03, pc: 0.33 };
 export const makeItem = (it: Item) => (templates ??= build())[it].clone();
 
 /** A pile of items that rebuilds only when its contents change. */
@@ -196,9 +207,9 @@ export class Pile {
     let y = 0, standing = 0;
     shown.forEach((it, i) => {
       const o = makeItem(it);
-      if (it === 'humanoid') { // robots stand side by side in rows, never stacked on each other
+      if (it === 'humanoid') { // crates go on a pallet three wide and two high, then the next row behind
         const n = standing++;
-        o.position.set((n % 4 - 1.5) * 0.3, 0, Math.floor(n / 4) * 0.3);
+        o.position.set((n % 3 - 1) * 0.33, Math.floor(n / 3) % 2 * ITEM_H.humanoid, Math.floor(n / 6) * 0.3);
       } else {
         o.position.set(Math.sin(i * 2.3) * 0.01, y, Math.cos(i * 1.7) * 0.01);
         o.rotation.y = Math.sin(i * 3.1) * 0.06;
