@@ -58,7 +58,7 @@ export function createViewer(host: HTMLElement) {
   const pkgCentre = new THREE.Box3().setFromObject(card.pkg).getCenter(new THREE.Vector3());
   const gpuFlow = dataFlow(card.flow);
   card.group.add(gpuFlow.obj);
-  const cpu = buildCpu(), cpuFlow = dataFlow(cpu.flow, 8);
+  const cpu = buildCpu(true), cpuFlow = dataFlow(cpu.flow, 8);
   cpu.group.add(cpuFlow.obj);
   scene.add(cpu.group);
 
@@ -71,7 +71,7 @@ export function createViewer(host: HTMLElement) {
     card: () => { card.cooler.visible = true; camera.position.set(0.22, 0.26, 0.34); controls.target.set(0, 0.01, 0); },
     board: () => { card.cooler.visible = false; camera.position.set(0.05, 0.3, 0.22); controls.target.set(0, 0, 0); },
     chip: () => { card.cooler.visible = false; camera.position.set(pkgCentre.x + 0.03, 0.08, 0.06); controls.target.copy(pkgCentre); },
-    cpu: () => { camera.position.set(0.02, 0.06, 0.05); controls.target.set(0, 0, 0); },
+    cpu: () => { camera.position.set(0.03, 0.085, 0.075); controls.target.set(0.008, 0.002, -0.008); },
   };
   const show = (v: keyof typeof views) => {
     card.group.visible = v !== 'cpu'; cpu.group.visible = v === 'cpu'; gpuFlow.obj.visible = v === 'chip';

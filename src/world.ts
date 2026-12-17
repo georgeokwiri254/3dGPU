@@ -11,7 +11,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { clothingMaterial, ceoLook, staffLook, attachGlasses } from './avatar.ts';
 import { Pile, makeItem } from './items.ts';
 import {
-  STATIONS, ZONES, ITEMS, KEYS, DC_SLOTS, dcIncome, labRP, consumer, unlocked, take, drop, sell, payUnlock, carryCap, walkSpeed, workerSpeed, workerCap, fmt, archPhase, ARCH_PHASES, lithoTier, LITHO_TIERS, botSpeed, botCap,
+  STATIONS, ZONES, ITEMS, KEYS, machines, DC_SLOTS, dcIncome, labRP, consumer, unlocked, take, drop, sell, payUnlock, carryCap, walkSpeed, workerSpeed, workerCap, fmt, archPhase, ARCH_PHASES, lithoTier, LITHO_TIERS, botSpeed, botCap,
   type Up, type Track,
   type Game, type Key, type Item,
 } from './game.ts';
@@ -38,6 +38,8 @@ const SPOTS: Record<Key, Spot> = {
   robots: { pos: V(5.5, 19.5), size: [4.6, 2], inPad: V(3.6, 22.2), outPad: V(7.4, 22.2) },
   lab: { pos: V(17, 19.5), size: [7, 2.4], inPad: V(17, 22.6) },
 };
+const EXTRA_LITHO_AT = [V(16.8, -7.7), V(21.2, -7.7), V(16.8, -4.9), V(21.2, -4.9)]; // empty bay north-east of the fab
+const EXTRA_SCALE = 0.7;
 const DOCK = { pos: V(-1, -8.1), pad: V(-1, -6) }; // against the north wall, so it never blocks the camera
 const UNLOCK_AT = [V(0, 0), V(7.5, -2), V(18.5, 4.6), V(12, 11.6), V(-7, 6.8), V(-6, 15.6), V(-4, 26.6), V(14, 26.6), V(5.5, 15.6), V(17, 15.6)]; // pad for zone i
 const ZONE_FLOOR: [number, number, number, number, number][] = [ // x0, z0, x1, z1, colour per zone
@@ -159,6 +161,8 @@ export function createWorld(container: HTMLElement, game: Game, hooks: WorldHook
   drawScreen(0);
 
   // ---- Stations ----
+  const extraLitho: { group: THREE.Group; anim(t: number, dt: number, busy: boolean): void }[] = [];
+  let shownTier = lithoTier(game);
   interface StationView { group: THREE.Group; body: THREE.Group; title: HTMLElement; outPile?: Pile; inPiles: Partial<Record<Item, Pile>>; anim(t: number, dt: number, busy: boolean): void; pads: THREE.Group }
   const views = {} as Record<Key, StationView>;
   const padMesh = (color: number, pos: THREE.Vector3, parent: THREE.Object3D) => {
@@ -544,6 +548,7 @@ export function createWorld(container: HTMLElement, game: Game, hooks: WorldHook
     p.x = THREE.MathUtils.clamp(p.x, BOUNDS.x0 + R, BOUNDS.x1 - R);
     p.z = THREE.MathUtils.clamp(p.z, BOUNDS.z0 + R, BOUNDS.z1 - R);
     const boxes: [THREE.Vector3, number, number][] = KEYS.filter(k => unlocked(game, k)).map(k => [SPOTS[k].pos, SPOTS[k].size[0] / 2 + R, SPOTS[k].size[1] / 2 + R]);
+    for (const e of extraLitho) boxes.push([e.group.position, SPOTS.litho.size[0] * EXTRA_SCALE / 2 + R, SPOTS.litho.size[1] * EXTRA_SCALE / 2 + R]);
     for (const [c, hx, hz] of boxes) {
       const dx = p.x - c.x, dz = p.z - c.z;
       if (Math.abs(dx) < hx && Math.abs(dz) < hz) {
@@ -570,7 +575,7 @@ export function createWorld(container: HTMLElement, game: Game, hooks: WorldHook
       const v = views[k], s = game.st[k], def = STATIONS[k];
       if (!unlocked(game, k)) continue;
       const stock = k === 'arch' ? `Phase ${archPhase(game) + 1}: ${ARCH_PHASES[archPhase(game)].name}` : k === 'dc' ? `${game.dc} GPUs rented out · $${fmt(dcIncome(game))}/s` : k === 'lab' ? `${game.lab} GPUs training · ${fmt(labRP(game))} research/s` : Object.keys(def.needs).map(it => `${ITEMS[it as Item].name} ${s.inbox[it as Item] ?? 0}`).join(' · ');
-      v.title.innerHTML = `<b>${k === 'litho' ? LITHO_TIERS[lithoTier(game)].name : def.name}</b> <i>Lv ${game.up[k] + 1}</i>${stock ? `<span>${stock}</span>` : ''}`;
+      v.title.innerHTML = `<b>${k === 'litho' ? LITHO_TIERS[lithoTier(game)].name + (machines(game, k) > 1 ? ` ×${machines(game, k)}` : '') : def.name}</b> <i>Lv ${game.up[k] + 1}</i>${stock ? `<span>${stock}</span>` : ''}`;
       if (v.outPile) v.outPile.set(Array<Item>(s.out).fill(def.makes!));
       for (const [it, p] of Object.entries(v.inPiles)) p!.set(Array<Item>(s.inbox[it as Item] ?? 0).fill(it as Item));
     }
@@ -702,6 +707,7 @@ export function createWorld(container: HTMLElement, game: Game, hooks: WorldHook
     for (const k of KEYS) if (unlocked(game, k)) {
       const s = game.st[k];
       views[k].anim(t, dt, s.t > 0 || k === 'dc' && game.dc > 0 || k === 'lab' && game.lab > 0);
+      if (k === 'litho') extraLitho.forEach((e, i) => e.anim(t + i, dt, s.t > 0));
     }
     labelT -= dt;
     if (labelT <= 0) { labelT = 0.2; syncLabels(); drawScreen(t); }
@@ -732,6 +738,7 @@ export function createWorld(container: HTMLElement, game: Game, hooks: WorldHook
   camera.position.set(playerPos.x, 13, playerPos.z + 9);
   camLook.copy(playerPos);
   syncZones();
+  syncLitho();
   syncLabels();
   frame();
 
@@ -746,13 +753,21 @@ export function createWorld(container: HTMLElement, game: Game, hooks: WorldHook
     for (const [x, z] of [[-11.3, -8.3], [-11.3, 4.4], [1.6, -8.3], [22.3, -2.4], [5.6, 13.3]]) { const c = g.scene.clone(); c.position.set(x, 0, z); scene.add(c); }
   }).catch(() => {});
 
-  let shownTier = lithoTier(game);
   function syncLitho() {
-    if (shownTier === lithoTier(game)) return;
-    shownTier = lithoTier(game);
-    const v = views.litho;
-    v.body.clear();
-    v.anim = buildMachine('litho', v.body);
+    if (shownTier !== lithoTier(game)) {
+      shownTier = lithoTier(game);
+      const v = views.litho;
+      v.body.clear();
+      v.anim = buildMachine('litho', v.body);
+      for (const e of extraLitho.splice(0)) scene.remove(e.group); // rebuilt below in the new generation
+    }
+    while (extraLitho.length < machines(game, 'litho') - 1) { // extra scanners in the empty bay north-east of the fab
+      const group = new THREE.Group();
+      group.position.copy(EXTRA_LITHO_AT[extraLitho.length]);
+      group.scale.setScalar(EXTRA_SCALE);
+      scene.add(group);
+      extraLitho.push({ group, anim: buildMachine('litho', group) });
+    }
   }
 
   // ---- Upgrade pictures: render the real model in an empty corner of the scene and keep the image ----
@@ -763,6 +778,7 @@ export function createWorld(container: HTMLElement, game: Game, hooks: WorldHook
   // research tracks: one 3D subject each (an item, or a station's machine)
   const RES_SUBJECT: Record<Track, Item | Key> = { gpu: 'card', hbm: 'chip', sw: 'arch', cpu: 'cpu', robot: 'humanoid', fab: 'pwafer', model: 'lab' };
   function subject(u: Up | `res:${Track}`): { obj: THREE.Object3D; done(): void } | null {
+    if (u === 'lithoN') return subject('litho');
     if (u.startsWith('res:')) {
       const what = RES_SUBJECT[u.slice(4) as Track];
       if (what in STATIONS) return subject(what as Key);

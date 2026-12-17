@@ -51,11 +51,12 @@ export const ZONES = [
 export const DC_INCOME = 6; // $/s rent for each GPU card rented out as cloud compute
 export const DC_SLOTS = 64; // cards that light every rack; the data centre holds any number (denser racks, same floor)
 
-export type Up = Key | 'carry' | 'speed' | 'workers' | 'wspeed' | 'wcarry' | 'bots' | 'botsw';
+export type Up = Key | 'lithoN' | 'carry' | 'speed' | 'workers' | 'wspeed' | 'wcarry' | 'bots' | 'botsw';
 export const UPGRADES: Record<Up, { name: string; base: number; max: number }> = {
   arch: { name: 'Architecture lab', base: 60, max: 10 },
   wafers: { name: 'Wafer supply', base: 150, max: 10 },
   litho: { name: 'Lithography scanner', base: 300, max: 11 },
+  lithoN: { name: 'Extra lithography scanner', base: 3000, max: 4 },
   dicer: { name: 'Dicing & packaging', base: 1200, max: 10 },
   assembly: { name: 'Card assembly', base: 4000, max: 10 },
   dc: { name: 'Data centre cooling', base: 15000, max: 10 },
@@ -126,8 +127,10 @@ export function giveMillion(g: Game): boolean {
 
 export const unlocked = (g: Game, k: Key) => STATIONS[k].zone <= g.zone;
 export const cycleTime = (g: Game, k: Key) => STATIONS[k].time * 0.85 ** g.up[k] * 0.92 ** g.res.fab;
-export const outCap = (g: Game, k: Key) => 12 + g.up[k] * 4;
-export const inCap = (g: Game, k: Key) => 8 + g.up[k] * 2;
+/** Machines working side by side at a station: each extra scanner exposes another wafer every cycle. */
+export const machines = (g: Game, k: Key) => k === 'litho' ? 1 + g.up.lithoN : 1;
+export const outCap = (g: Game, k: Key) => (12 + g.up[k] * 4) * machines(g, k);
+export const inCap = (g: Game, k: Key) => (8 + g.up[k] * 2) * machines(g, k);
 export const carryCap = (g: Game) => 4 + g.up.carry * 2;
 export const walkSpeed = (g: Game) => 3.2 * (1 + g.up.speed * 0.08);
 export const workerSpeed = (g: Game) => 2.2 * (1 + g.up.wspeed * 0.1);
@@ -153,7 +156,7 @@ export const price = (g: Game, it: Item) => Math.round(ITEMS[it].price * g.marke
 export const botSpeed = (g: Game) => 3.4 * (1 + g.up.botsw * 0.1);
 export const botCap = (g: Game) => 6 + g.up.botsw;
 /** Upgrades for stations in locked zones are hidden; hiring is capped by how many stations there are to staff. */
-export const upAvailable = (g: Game, u: Up) => u in STATIONS ? unlocked(g, u as Key) : u === 'workers' ? g.up.workers < Math.min(UPGRADES.workers.max, g.zone + 2)
+export const upAvailable = (g: Game, u: Up) => u in STATIONS ? unlocked(g, u as Key) : u === 'lithoN' ? unlocked(g, 'litho') : u === 'workers' ? g.up.workers < Math.min(UPGRADES.workers.max, g.zone + 2)
   : u === 'bots' ? g.zone >= 1 && g.up.bots < Math.min(UPGRADES.bots.max, g.zone * 2) : u === 'botsw' ? g.up.bots > 0 : u === 'wcarry' ? g.up.workers > 0 : true;
 
 /** The unlocked station that uses this item (the next step in the chain), if any. */
@@ -168,8 +171,11 @@ export function tick(g: Game, dt: number, rand: () => number = Math.random) {
     s.t += dt;
     if (s.t >= cycleTime(g, k)) {
       s.t = 0;
-      for (const [it, n] of Object.entries(def.needs)) s.inbox[it as Item]! -= n!;
-      s.out += def.n;
+      // every machine with a full set of inputs and room for its output finishes one batch
+      const batches = Math.min(machines(g, k), Math.floor((outCap(g, k) - s.out) / def.n),
+        ...Object.entries(def.needs).map(([it, n]) => Math.floor((s.inbox[it as Item] ?? 0) / n!)));
+      for (const [it, n] of Object.entries(def.needs)) s.inbox[it as Item]! -= n! * batches;
+      s.out += def.n * batches;
     }
   }
   const income = dcIncome(g) * dt;

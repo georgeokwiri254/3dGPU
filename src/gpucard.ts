@@ -24,7 +24,7 @@ const tex = (c: HTMLCanvasElement) => { const t = new THREE.CanvasTexture(c); t.
 const canvas = (w: number, h: number) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')!] as const; };
 
 // ---- textures --------------------------------------------------------------------------------
-const pcbTex = lazy(() => {
+export const pcbTex = lazy(() => {
   const [c, g] = canvas(1024, 410), r = rng(7);
   g.fillStyle = '#0e1113'; g.fillRect(0, 0, 1024, 410);
   g.lineCap = 'round';

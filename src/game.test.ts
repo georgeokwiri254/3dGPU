@@ -128,3 +128,11 @@ pcg.st.mcufab.inbox.pwafer = 1; tick(pcg, 3.1); assert.equal(pcg.st.mcufab.out, 
 pcg.st.mobo.inbox.mcu = 2; tick(pcg, 3.1); assert.equal(pcg.st.mobo.out, 1);
 pcg.st.pcline.inbox = { mobo: 1, cpu: 1 }; tick(pcg, 5.1); assert.equal(pcg.st.pcline.out, 0);
 pcg.st.pcline.inbox.card = 1; tick(pcg, 5.1); assert.equal(pcg.st.pcline.out, 1);
+
+// extra lithography scanners expose one more wafer each per cycle
+import { machines } from './game.ts';
+const lg = newGame(); lg.zone = 1; lg.cash = 1e6;
+assert.ok(buyUpgrade(lg, 'lithoN')); assert.ok(buyUpgrade(lg, 'lithoN')); assert.equal(machines(lg, 'litho'), 3);
+lg.st.litho.inbox = { mask: 5, wafer: 5 }; tick(lg, 3.01);
+assert.equal(lg.st.litho.out, 3); assert.deepEqual(lg.st.litho.inbox, { mask: 2, wafer: 2 });
+lg.st.litho.inbox = { mask: 1, wafer: 4 }; tick(lg, 3.01); assert.equal(lg.st.litho.out, 4); // limited by masks
