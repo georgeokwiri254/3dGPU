@@ -144,8 +144,9 @@ export interface Biz {
   models: Model[]; training: { size: ModelSize; open: boolean; left: number; total: number } | null;
   sub: Record<string, number>; frac: Partial<Record<Key, number>>;
   execMonth: number; execLog: string[]; proposals: Decision[];
+  company: string; founder: string; // the player's company and their own name, shown in the market, HQ and leaderboards
 }
-export const newBiz = (): Biz => ({ price: {}, brand: 50, mkt: 0, rivalP: {}, execs: {}, pool: [], poolT: 0, models: [], training: null, sub: {}, frac: {}, execMonth: 0, execLog: [], proposals: [] });
+export const newBiz = (): Biz => ({ price: {}, brand: 50, mkt: 0, rivalP: {}, execs: {}, pool: [], poolT: 0, models: [], training: null, sub: {}, frac: {}, execMonth: 0, execLog: [], proposals: [], company: 'Silicon Empire', founder: 'Founder' });
 
 // ---------------------------------------------------------------- executive effects
 const ex = (g: Game, r: Role) => g.biz.execs[r];
@@ -214,7 +215,7 @@ export const rivalPrice = (g: Game, s: Seg, r: Rival) => r.price * (g.biz.rivalP
 export interface Share { co: string; product: string; me?: boolean; share: number; p: number; q: number; brand: number }
 export function shares(g: Game, s: Seg): Share[] {
   const rv = RIVALS[s] ?? [], p = priceLevel(g, s);
-  const out: (Share & { a: number })[] = [{ co: 'You', product: '', me: true, p, q: quality(g, s), brand: g.biz.brand, share: 0, a: 0 }];
+  const out: (Share & { a: number })[] = [{ co: g.biz.company, product: '', me: true, p, q: quality(g, s), brand: g.biz.brand, share: 0, a: 0 }];
   out[0].a = appeal(out[0].q, g.biz.brand, g.biz.mkt * (1 + cmoPower(g)), p);
   for (const r of rv) { const rp = rivalPrice(g, s, r); out.push({ co: r.co, product: r.product, p: rp, q: r.q, brand: r.brand, share: 0, a: appeal(r.q, r.brand, r.mkt * 4, rp) }); }
   const tot = out.reduce((a, x) => a + x.a, 0) || 1;

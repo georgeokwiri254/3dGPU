@@ -308,6 +308,10 @@ $('slots').addEventListener('click', e => {
   }
 });
 $('menuBtn').addEventListener('click', renderSlots);
+// company and founder names: filled when the menu opens, saved as you type (blank keeps the old name)
+$('menuBtn').addEventListener('click', () => { ($('companyName') as HTMLInputElement).value = game.biz.company; ($('founderName') as HTMLInputElement).value = game.biz.founder; });
+for (const [id, f] of [['companyName', 'company'], ['founderName', 'founder']] as const)
+  $(id).addEventListener('input', e => { const v = (e.target as HTMLInputElement).value.trim(); if (v) { game.biz[f] = v.slice(0, 28); save(); } });
 
 // ---- simulation clock ----
 let hudT = 0;
