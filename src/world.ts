@@ -949,7 +949,7 @@ export function createWorld(container: HTMLElement, game: Game, hooks: WorldHook
   const thumbCache = new Map<string, string>();
   const bestItem = (): Item => (['card', 'chip', 'pwafer', 'mask'] as Item[]).find(it => consumer(game, it) || KEYS.some(k => unlocked(game, k) && STATIONS[k].makes === it))!;
   // research tracks: one 3D subject each (an item, or a station's machine)
-  const RES_SUBJECT: Record<Track, Item | Key> = { gpu: 'card', hbm: 'chip', sw: 'arch', cpu: 'cpu', robot: 'humanoid', fab: 'pwafer', model: 'lab' };
+  const RES_SUBJECT: Record<Track, Item | Key> = { gpu: 'card', hbm: 'chip', sw: 'arch', cpu: 'cpu', robot: 'humanoid', fab: 'pwafer', model: 'lab', quantum: 'dc', future: 'dc' };
   // a picture for each section system: the process machine it improves (or the section's own machine)
   const SUB_PIC: Record<string, string> = {
     'arch.eda': 'synthesis', 'arch.emu': 'emulator', 'arch.ip': 'rtl', 'wafers.puller': 'czochralski', 'wafers.epi': 'epi', 'wafers.contract': 'siemens',
@@ -969,6 +969,14 @@ export function createWorld(container: HTMLElement, game: Game, hooks: WorldHook
     }
     if (u === 'lithoN') return subject('litho');
     if (u.startsWith('res:')) {
+      if (u === 'res:quantum') { // a dilution refrigerator "chandelier": gold plates getting colder towards the qubit chip
+        const g = new THREE.Group(), gold = std(0xd4a24a, 0.25, 1);
+        [0.5, 0.42, 0.34, 0.27, 0.2].forEach((r, i) => { add(new THREE.CylinderGeometry(r, r, 0.04, 40), gold, 0, 1.4 - i * 0.3, 0, g); });
+        for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; add(new THREE.CylinderGeometry(0.012, 0.012, 1.2, 8), gold, Math.cos(a) * 0.17, 0.85, Math.sin(a) * 0.17, g); }
+        add(new THREE.BoxGeometry(0.12, 0.02, 0.12), neon(CYAN, 2), 0, 0.12, 0, g);
+        scene.add(g);
+        return { obj: g, done: () => scene.remove(g) };
+      }
       const what = RES_SUBJECT[u.slice(4) as Track];
       if (what in STATIONS) return subject(what as Key);
       const o = makeItem(what as Item);

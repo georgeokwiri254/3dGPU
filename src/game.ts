@@ -141,14 +141,14 @@ export const walkSpeed = (g: Game) => 3.2 * (1 + g.up.speed * 0.08);
 export const workerSpeed = (g: Game) => 2.2 * (1 + g.up.wspeed * 0.1);
 export const workerCap = (g: Game) => 3 + Math.floor(g.up.wspeed / 2) + g.up.wcarry * 2;
 /** Rent before power: GPUs × rental price × research, network and storage, throttled if the power supply is too small. */
-export const dcGross = (g: Game) => g.dc * DC_INCOME * (1 + g.up.dc * 0.15) * saleMult(g, 'compute') * resMult(g, 'gpu') * resMult(g, 'hbm') * resMult(g, 'model') * resMult(g, 'sw')
+export const dcGross = (g: Game) => g.dc * DC_INCOME * (1 + g.up.dc * 0.15) * saleMult(g, 'compute') * resMult(g, 'gpu') * resMult(g, 'hbm') * resMult(g, 'model') * resMult(g, 'sw') * resMult(g, 'quantum') * resMult(g, 'future')
   * (1 + 0.06 * subLvl(g, 'dc', 'net') + 0.03 * subLvl(g, 'dc', 'store')) * dcPower(g).throttle;
 /** Data centre profit a second: rent minus the electricity bill. */
 export const dcIncome = (g: Game) => dcGross(g) - dcPower(g).cost;
 /** Research points a second from GPUs training models in the lab. */
 export const labRP = (g: Game) => g.lab * (1 + g.up.lab * 0.2) * (1 + g.res.model * 0.5) * (1 + 0.1 * subLvl(g, 'lab', 'team'));
 export const DC_RP = 0.1; // research points a second per rented-out data centre GPU (customers' workloads teach you what to build next)
-export const rpRate = (g: Game) => (labRP(g) + g.dc * DC_RP) * execRP(g) * modelRP(g);
+export const rpRate = (g: Game) => (labRP(g) + g.dc * DC_RP) * execRP(g) * modelRP(g) * resMult(g, 'quantum');
 export const upCost = (g: Game, u: Up) => Math.round(UPGRADES[u].base * (UPGRADES[u].grow ?? 1.7) ** g.up[u]);
 /** Lithography machine generations; the scanner upgrade level moves through them. Finer nodes make every chip worth more. */
 export const LITHO_TIERS = [
@@ -160,7 +160,7 @@ export const LITHO_TIERS = [
 export const lithoTier = (g: Game) => LITHO_TIERS.findLastIndex(t => g.up.litho >= t.from);
 export const NODE_BONUS = 0.25; // +25% on wafers, chips and cards per lithography tier
 const nodeMult = (g: Game, it: Item) => it === 'pwafer' || it === 'chip' || it === 'card' || it === 'cpu' || it === 'soc' ? 1 + lithoTier(g) * NODE_BONUS : 1;
-const resPrice = (g: Game, it: Item) => it === 'card' ? resMult(g, 'gpu') * resMult(g, 'sw') : it === 'cpu' || it === 'pc' ? resMult(g, 'cpu') : it === 'humanoid' ? resMult(g, 'robot') : 1;
+const resPrice = (g: Game, it: Item) => it === 'card' ? resMult(g, 'gpu') * resMult(g, 'sw') * resMult(g, 'future') : it === 'cpu' || it === 'pc' ? resMult(g, 'cpu') : it === 'humanoid' ? resMult(g, 'robot') : 1;
 /** Base price × node × research × what the market pays you against real rivals (your price, quality, brand). */
 export const basePrice = (g: Game, it: Item) => ITEMS[it].price * nodeMult(g, it) * resPrice(g, it);
 export const price = (g: Game, it: Item) => Math.round(basePrice(g, it) * saleMult(g, it));
@@ -403,9 +403,10 @@ export const ROADMAP: { stage: string; steps: { name: string; s: RoadStatus; se?
  * Research: data centre GPUs (slowly) and the Frontier AI lab's GPUs (fast) earn research points (RP); spend RP and cash to move a track to its next tier.
  * Tier 0 of each track is what you start with. Specs are the real chips each tier stands for (est. = announced, not shipped).
  */
-export type Track = 'gpu' | 'hbm' | 'sw' | 'cpu' | 'robot' | 'fab' | 'model';
-export const TRACKS: Track[] = ['gpu', 'hbm', 'sw', 'cpu', 'robot', 'fab', 'model'];
-export const RESEARCH: Record<Track, { name: string; effect: string; bonus: number; tiers: { name: string; spec: string }[] }> = {
+export type Track = 'gpu' | 'hbm' | 'sw' | 'cpu' | 'robot' | 'fab' | 'model' | 'quantum' | 'future';
+export const TRACKS: Track[] = ['gpu', 'hbm', 'sw', 'cpu', 'robot', 'fab', 'model', 'quantum', 'future'];
+export interface Tier { name: string; spec: string; year?: number }
+export const RESEARCH: Record<Track, { name: string; effect: string; bonus: number; tiers: Tier[] }> = {
   gpu: { name: 'Data-centre GPU generation', effect: 'card price and GPU rent', bonus: 0.35, tiers: [
     { name: 'Volta (V100, 2017)', spec: '12 nm · 32 GB HBM2 · 0.9 TB/s · 125 TFLOPS FP16 tensor · 300 W' },
     { name: 'Ampere (A100, 2020)', spec: '7 nm · 80 GB HBM2e · 2.0 TB/s · 312 TFLOPS FP16 · 400 W' },
@@ -414,6 +415,9 @@ export const RESEARCH: Record<Track, { name: string; effect: string; bonus: numb
     { name: 'Blackwell (B200, 2024)', spec: '2 dies joined at 10 TB/s · 208 B transistors · 192 GB HBM3e · 8 TB/s · 9 PFLOPS FP4 · 1,000 W' },
     { name: 'Blackwell Ultra (B300, 2025)', spec: '288 GB HBM3e · 8 TB/s · 15 PFLOPS FP4 · ~1,400 W · NVL72 racks' },
     { name: 'Rubin (2026, est.)', spec: '3 nm · 288 GB HBM4 · ~22 TB/s · ~50 PFLOPS FP4 inference · Vera CPU partner' },
+    { name: 'FUTURE: Rubin Ultra (2027)', spec: '4 dies · 1 TB HBM4e · NVL576 Kyber racks at 600 kW (announced)', year: 2027.5 },
+    { name: 'FUTURE: Feynman (2028)', spec: 'next architecture after Rubin; custom HBM and co-packaged optics (announced name)', year: 2028.5 },
+    { name: 'FUTURE: 1.4 nm angstrom-era GPU (2030, est.)', spec: 'High-NA EUV, backside power, 3D-stacked SRAM on logic', year: 2030 },
   ] },
   hbm: { name: 'HBM memory', effect: 'GPU rent (bandwidth feeds the tensor cores)', bonus: 0.15, tiers: [
     { name: 'HBM2', spec: '8-high stack · 256 GB/s per stack' },
@@ -460,13 +464,48 @@ export const RESEARCH: Record<Track, { name: string; effect: string; bonus: numb
     { name: 'Reasoning model', spec: 'reinforcement learning teaches it to think before answering' },
     { name: 'Agents & world models', spec: 'plan multi-step work and drive your humanoids' },
   ] },
+  // as in CPU vs GPU: the real quantum roadmap, then speculative FUTURE generations every two years
+  quantum: { name: 'Quantum computing', effect: 'research speed and cloud rent (quantum cloud, GPU-run error correction)', bonus: 0.08, tiers: [
+    { name: 'Quantum algorithms (Shor & Grover)', spec: 'theory: factoring and search far faster than any classical computer', year: 2017 },
+    { name: 'Quantum cloud service', spec: 'superconducting transmon qubits rented over the internet (IBM Q, 2016)', year: 2017 },
+    { name: 'Quantum advantage: 53-qubit chip', spec: 'a task in 200 s that a supercomputer needs years for (Google Sycamore, 2019)', year: 2019 },
+    { name: '100+ qubit chips & cryo-CMOS control', spec: 'IBM Eagle 127 qubits; control electronics inside the fridge (2021)', year: 2021 },
+    { name: 'Post-quantum cryptography in your chips', spec: 'NIST ML-KEM / ML-DSA standards that quantum computers cannot break (2024)', year: 2024 },
+    { name: 'Error correction below threshold', spec: 'bigger codes make fewer errors at last (Google Willow, 105 qubits, Dec 2024)', year: 2024.9 },
+    { name: 'Quantum-GPU link (NVQLink)', spec: 'GPUs decode quantum errors in real time next to the QPU (2025)', year: 2025.8 },
+    { name: 'FUTURE: 200 logical qubits', spec: 'first fault-tolerant module (IBM Starling target, 2029)', year: 2029 },
+    { name: 'FUTURE: 2,000 logical qubits', spec: 'useful chemistry and materials simulation (IBM Blue Jay target, 2033)', year: 2033 },
+    { name: 'FUTURE: Quantum-AI hybrid supercomputers', spec: 'QPUs as accelerators beside GPU racks in one AI factory', year: 2035 },
+    { name: 'FUTURE: Cryptographically relevant quantum computer', spec: '"Q-Day": RSA-2048 can be broken; post-quantum chips sell at a premium', year: 2037 },
+    { name: 'FUTURE: Quantum internet', spec: 'entangled links between quantum computers across cities', year: 2040 },
+    ...['Modular QPU interconnects', 'Better qubit materials', 'Faster error decoders', 'Denser cryo-CMOS control', 'Photonic qubit links',
+      'Higher-rate error-correcting codes', 'Larger dilution refrigerators', 'AI-designed quantum circuits', 'Room-temperature control electronics', 'Quantum memory banks',
+      'Million-qubit machines', 'Quantum-native AI models', 'Planet-scale quantum network', 'Topological qubits at scale', 'Quantum-accelerated materials discovery']
+      .map((theme, i) => ({ name: `FUTURE: quantum generation ${i + 1}`, spec: `${theme} (est.): about twice the logical qubits of the last generation`, year: 2042 + 2 * i })),
+  ] },
+  future: { name: 'Future computing tech', effect: 'graphics card price and GPU rent', bonus: 0.12, tiers: [
+    { name: 'Today: electrical copper links', spec: 'pluggable optical transceivers between racks', year: 2017 },
+    { name: 'Co-packaged optics', spec: 'lasers inside the switch package: 3.5× less power per link (2025-26)', year: 2026 },
+    { name: 'FUTURE: Glass substrates', spec: 'flatter, stiffer packages for bigger chiplet GPUs (Intel, ~2028)', year: 2028 },
+    { name: 'FUTURE: 3D-stacked logic and memory', spec: 'compute dies bonded straight onto DRAM: memory wall falls', year: 2029 },
+    { name: 'FUTURE: Optical I/O on every GPU', spec: 'light instead of copper chip-to-chip: whole data centre acts as one GPU', year: 2030 },
+    { name: 'FUTURE: Neuromorphic accelerators', spec: 'spiking, brain-like chips run always-on AI at milliwatts', year: 2031 },
+    { name: 'FUTURE: Photonic computing', spec: 'matrix maths done with light: AI inference at a fraction of the energy', year: 2033 },
+    { name: 'FUTURE: Orbital data centres', spec: 'solar-powered GPU racks in space, cooled by radiation (est.)', year: 2035 },
+    { name: 'FUTURE: Fusion-powered AI factories', spec: 'gigawatt sites with near-free power (est.)', year: 2040 },
+    { name: 'FUTURE: Brain-computer interfaces', spec: 'models you think to, not type to (est.)', year: 2042 },
+    { name: 'FUTURE: Molecular and DNA computing', spec: 'chemistry stores and processes data at atomic density (est.)', year: 2045 },
+    { name: 'FUTURE: Room-temperature superconductors', spec: 'zero-loss wires and chips: power bills collapse (speculative)', year: 2050 },
+    { name: 'FUTURE: Artificial superintelligence infrastructure', spec: 'self-designing chips and self-improving models (speculative)', year: 2055 },
+  ] },
 };
 export function resMult(g: Game, t: Track) { return 1 + g.res[t] * RESEARCH[t].bonus; }
 /** Cost of a track's next tier: research points and cash, both tripling each tier. */
-export const resCost = (g: Game, t: Track) => ({ rp: Math.round(200 * 3 ** g.res[t]), cash: Math.round(50000 * 3 ** g.res[t] * execResCost(g)) });
+const growth = (n: number) => 3 ** Math.min(n, 8) * 1.6 ** Math.max(0, n - 8); // long future tracks grow more slowly after tier 8
+export const resCost = (g: Game, t: Track) => ({ rp: Math.round(200 * growth(g.res[t])), cash: Math.round(50000 * growth(g.res[t]) * execResCost(g)) });
 /** The year a research tier becomes possible (real launch years for GPUs; the others every 18 months). */
 const GPU_YEARS = [2017, 2020.4, 2022.7, 2024, 2024.9, 2025.6, 2026.7];
-export const resYear = (t: Track, tier: number) => t === 'gpu' ? GPU_YEARS[tier] ?? 2027 : START + tier * 1.5;
+export const resYear = (t: Track, tier: number) => RESEARCH[t].tiers[tier]?.year ?? (t === 'gpu' ? GPU_YEARS[tier] ?? 2027 : START + tier * 1.5);
 const START = 2017;
 export function buyResearch(g: Game, t: Track): boolean {
   const c = resCost(g, t);

@@ -3,11 +3,11 @@ import { PROCESSES, STATION_INFO } from './process.ts';
 import { marketHtml, talentHtml, stationExtras, financeHtml } from './bizui.ts';
 import { listDivision, takePrivate, type Div } from './finance.ts';
 import { apply as applyDecision } from './execs.ts';
-import { borrow, repay, raise, goPublic, secondary, buyback, buyStock, sellStock, dateText, quarterOf, quarterName, SPEEDS } from './finance.ts';
+import { borrow, repay, raise, goPublic, secondary, buyback, buyStock, sellStock, dateText, quarterOf, quarterName, SPEEDS, year } from './finance.ts';
 import { saleMult, candidates, hire, fire, maxTraits, buySub, train, ROLE_NAME, MODEL_SIZES, type Seg, type Role, type ModelSize } from './biz.ts';
 import {
   newGame, loadGame, tick, objective, buyUpgrade, upCost, upAvailable, price, carryCap, dcIncome, fmt,
-  giveMillion, cycleTime, archPhase, ARCH_PHASES, ROADMAP, RESEARCH, TRACKS, resCost, buyResearch, labRP, rpRate, DC_RP, type Track, lithoTier, LITHO_TIERS, NODE_BONUS, ZONES, ITEMS, UPGRADES, UP_KEYS, STATIONS, SELLABLE, type Game, type Up, type Key, type Item,
+  giveMillion, cycleTime, archPhase, ARCH_PHASES, ROADMAP, RESEARCH, TRACKS, resCost, resYear, buyResearch, labRP, rpRate, DC_RP, type Track, lithoTier, LITHO_TIERS, NODE_BONUS, ZONES, ITEMS, UPGRADES, UP_KEYS, STATIONS, SELLABLE, type Game, type Up, type Key, type Item,
 } from './game.ts';
 
 const SAVE_KEY = 'gpu-tycoon-carry-v1';
@@ -76,17 +76,18 @@ const VIEW_SPECS: Record<string, string> = {
   chip: '<b style="color:#00e5ff">Cyan</b> = reads: HBM stack → memory controller at the die edge → L2 cache → an SM\'s tensor cores. <b style="color:#ff2bd6">Magenta</b> = results written back. Packets from the card edge come from the host CPU over PCIe.',
   cpu: 'CPU, lid removed: 2 core dies (8 cores, L1/L2 each, shared L3) + 1 I/O die. <b style="color:#00e5ff">Cyan</b> = DDR5 memory → memory controller → fabric → core. <b style="color:#ff2bd6">Magenta</b> = writes back. Same fab steps as the GPU; chiplets keep each die small for better yield.',
 };
-const RES_ICON: Record<Track, string> = { gpu: '🖥️', hbm: '🧱', sw: '💻', cpu: '🔲', robot: '🤖', fab: '⚛️', model: '🧠' };
+const RES_ICON: Record<Track, string> = { gpu: '🖥️', hbm: '🧱', sw: '💻', cpu: '🔲', robot: '🤖', fab: '🧪', model: '🧠', quantum: '⚛️', future: '🚀' };
 function renderResearch() {
   $('rpInfo').innerHTML = `<b>🔬 ${fmt(game.rp)} research points</b> (a second currency, earned by GPUs) · +${(rpRate(game)).toFixed(1)}/s<br>`
     + `${game.dc} data centre GPUs earn ${DC_RP} each per second` + (game.zone >= STATIONS.lab.zone ? ` · ${game.lab} lab GPUs earn ${fmt(labRP(game))}/s` : ` · the ${ZONES[STATIONS.lab.zone].name} earns 10× more per GPU`);
   const html = TRACKS.map((t: Track) => {
     const R = RESEARCH[t], i = game.res[t], cur = R.tiers[i], next = R.tiers[i + 1], c = resCost(game, t);
     const btn = !next ? '<button class="buy max" disabled>Max</button>'
-      : `<button class="buy" data-res="${t}" ${game.rp < c.rp || game.cash < c.cash ? 'disabled' : ''}>🔬 ${fmt(c.rp)} pts<br>+ $${fmt(c.cash)}</button>`;
+      : `<button class="buy" data-res="${t}" ${game.rp < c.rp || game.cash < c.cash || year(game) < resYear(t, i + 1) ? 'disabled' : ''}>🔬 ${fmt(c.rp)} pts<br>+ $${fmt(c.cash)}</button>`;
     return `<div class="up-row">${(img => img ? `<img src="${img}" alt="">` : `<span class="img res-ico">${RES_ICON[t]}</span>`)(world.thumb(`res:${t}`))}<div class="up-info"><b>${R.name}: ${cur.name}</b><small>${cur.spec}</small>
-      ${next ? `<em class="tier next">Next: ${next.name} · ${next.spec}</em>` : ''}<em class="tier">Boosts ${R.effect}</em>
-      <span class="lvl">Tier ${i + 1}/${R.tiers.length}<span class="pips">${R.tiers.slice(1).map((_, k) => `<i class="${k < i ? 'on' : ''}"></i>`).join('')}</span></span></div>${btn}</div>`;
+      ${next ? `<em class="tier next">Next: ${next.name} · ${next.spec}${year(game) < resYear(t, i + 1) ? ` <b class="down">(from ${Math.floor(resYear(t, i + 1))})</b>` : ''}</em>` : ''}<em class="tier">Boosts ${R.effect}</em>
+      <span class="lvl">Tier ${i + 1}/${R.tiers.length}${R.tiers.length <= 12 ? `<span class="pips">${R.tiers.slice(1).map((_, k) => `<i class="${k < i ? 'on' : ''}"></i>`).join('')}</span>` : ''}</span>
+      <details class="roadmap"><summary>Full roadmap</summary>${R.tiers.map((x, k) => `<small class="${k <= i ? 'done' : ''}">${k <= i ? '✓' : Math.floor(resYear(t, k))} · <b>${x.name}</b> — ${x.spec}</small>`).join('')}</details></div>${btn}</div>`;
   }).join('');
   const list = $('resList');
   if (list.dataset.html !== html) { list.innerHTML = html; list.dataset.html = html; }

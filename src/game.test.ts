@@ -190,6 +190,12 @@ const vc = newGame(); vc.cash = 5e5; const c0v = vc.cash; assert.equal(raise(vc)
 assert.ok(ROUNDS.length === 5);
 const ip = newGame(); ip.cash = 2e9; assert.ok(companyValue(ip) >= 1e9); assert.equal(goPublic(ip), ''); assert.ok(ip.fin.ipo && ip.fin.stake < 1);
 assert.equal(buyStock(ip, 'NVDA', 1e6), ''); assert.ok(ip.fin.stocks.NVDA.sh > 0); assert.equal(sellStock(ip, 'NVDA'), ''); assert.equal(ip.fin.stocks.NVDA.sh, 0);
+// quantum and future tech: real milestones open in their years, FUTURE tiers much later
+import { resYear, RESEARCH } from './game.ts';
+const qn = newGame(); qn.rp = 1e15; qn.cash = 1e15;
+assert.ok(buyResearch(qn, 'quantum')); assert.ok(!buyResearch(qn, 'quantum'), 'quantum advantage waits for 2019');
+qn.fin.day = 365 * 2.1; assert.ok(buyResearch(qn, 'quantum'));
+assert.ok(resYear('quantum', RESEARCH.quantum.tiers.length - 1) > 2060 && resYear('future', 2) === 2028);
 console.log('finance checks passed');
 
 // executive powers: a CEO allowed to act invests in stocks; a CTO allowed to act reinvests in upgrades

@@ -203,3 +203,8 @@ details.proc ol b { color: #fff; }
 .fs th { color: #7f8c95; font-weight: 600; }
 .fs tr.tot td { border-top: 1px solid #ffffff2a; font-weight: 700; color: #fff; }
 .fs .down { color: #ff6b8b; }
+.roadmap { margin-top: 4px; }
+.roadmap summary { cursor: pointer; font-size: 12px; color: var(--cyan); }
+.roadmap small { display: block; font-size: 11px; color: #9aa7b0; padding: 2px 0; }
+.roadmap small.done { color: #b6ff00; }
+.roadmap small b { font-size: 11px; display: inline; color: #e8eef3; }
