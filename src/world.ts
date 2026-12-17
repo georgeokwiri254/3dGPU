@@ -48,7 +48,7 @@ const ZONE_FLOOR: [number, number, number, number, number][] = [ // x0, z0, x1, 
 ];
 const BOUNDS = { x0: -12, x1: 23, z0: -9, z1: 36 };
 
-export interface WorldHooks { onSell(cash: number): void; onUnlock(zone: number): void; onChange(): void }
+export interface WorldHooks { onSell(cash: number): void; onUnlock(zone: number): void; onChange(): void; onStation?(k: Key): void }
 
 export function createWorld(container: HTMLElement, game: Game, hooks: WorldHooks) {
   const mobile = matchMedia('(pointer: coarse)').matches;
@@ -503,8 +503,9 @@ export function createWorld(container: HTMLElement, game: Game, hooks: WorldHook
   document.body.append(joyEl);
   const knob = joyEl.firstElementChild as HTMLElement;
   const JOY_R = 55;
+  let downAt = 0;
   renderer.domElement.addEventListener('pointerdown', e => {
-    joy.id = e.pointerId; joy.ox = e.clientX; joy.oy = e.clientY;
+    joy.id = e.pointerId; joy.ox = e.clientX; joy.oy = e.clientY; downAt = performance.now();
     renderer.domElement.setPointerCapture(e.pointerId);
     joyEl.style.left = `${e.clientX}px`; joyEl.style.top = `${e.clientY}px`;
     joyEl.classList.add('on');
@@ -517,8 +518,19 @@ export function createWorld(container: HTMLElement, game: Game, hooks: WorldHook
     joy.x = dx / JOY_R; joy.y = dy / JOY_R;
     knob.style.transform = `translate(${dx}px, ${dy}px)`;
   });
+  // a quick tap (not a drag) on a machine opens its explanation
+  const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+  const tapStation = (e: PointerEvent) => {
+    if (Math.hypot(e.clientX - joy.ox, e.clientY - joy.oy) > 10 || performance.now() - downAt > 400 || !hooks.onStation) return;
+    const r = renderer.domElement.getBoundingClientRect();
+    ndc.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1);
+    ray.setFromCamera(ndc, camera);
+    const k = KEYS.filter(k => unlocked(game, k)).map(k => ({ k, d: ray.intersectObject(views[k].body, true)[0]?.distance ?? Infinity })).sort((a, b) => a.d - b.d)[0];
+    if (k && k.d < Infinity) hooks.onStation(k.k);
+  };
   const joyEnd = (e: PointerEvent) => {
     if (e.pointerId !== joy.id) return;
+    if (e.type === 'pointerup') tapStation(e);
     joy.id = -1; joy.x = joy.y = 0; knob.style.transform = ''; joyEl.classList.remove('on');
   };
   renderer.domElement.addEventListener('pointerup', joyEnd);

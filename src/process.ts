@@ -116,3 +116,34 @@ export const PROCESSES: { name: string; intro: string; steps: [string, string][]
     ['Applications', 'Chatbots, robots (simulation and robot AI), science, graphics: the reason customers buy the chips.'],
   ] },
 ];
+
+import type { Key } from './game.ts';
+/** What each station in the factory does, in real-world terms; proc = matching PROCESSES section. */
+export const STATION_INFO: Record<Key, { does: string; real: string; proc: number }> = {
+  arch: { proc: 1, does: 'Engineers design the GPU and turn the finished design into photomasks.',
+    real: 'Architects choose the cores, caches and memory; RTL engineers write the logic; verification runs billions of tests; physical design places ~80 billion transistors. At tape-out a mask shop writes 70-100 quartz photomasks, one per layer.' },
+  wafers: { proc: 0, does: 'Supplies blank 300 mm silicon wafers.',
+    real: 'Sand is purified to 99.999999999% silicon, grown into a single-crystal ingot, sliced into 0.78 mm wafers and polished mirror-flat. They arrive sealed in FOUP carriers.' },
+  litho: { proc: 2, does: 'Prints the chip pattern from the photomask onto the wafer: the heart of the fab.',
+    real: 'The scanner shines DUV (193 nm) or EUV (13.5 nm) light through the mask onto light-sensitive resist. Each layer then goes through deposition, etch, implant, cleaning and CMP. The loop repeats ~70-100 times over about three months.' },
+  dicer: { proc: 3, does: 'Tests the wafer, cuts it into dies and packages each die into a GPU chip.',
+    real: 'Probe cards test every die; the wafer is thinned and diced; good dies are flip-chipped onto a substrate (with HBM on a CoWoS interposer for data-centre GPUs), underfilled, lidded, burned in and binned by speed.' },
+  assembly: { proc: 5, does: 'Builds graphics cards from GPU chips.',
+    real: 'An SMT line prints solder paste, places the GPU, memory and power stages, reflows them and X-rays every joint. The VBIOS is flashed, the cooler fitted and every card stress-tested.' },
+  dc: { proc: 4, does: 'Installs graphics cards as servers and rents their compute to customers.',
+    real: 'GPUs go into server trays with CPUs and network cards, then into liquid-cooled racks joined by NVLink and InfiniBand. Cloud customers rent them by the GPU-hour to train and run AI models.' },
+  cpufab: { proc: 6, does: 'Turns patterned wafers into chiplet CPUs.',
+    real: 'Core dies (newest node) and an I/O die (older, cheaper node) are made, probed and flip-chipped onto one substrate. A soldered heat-spreader lid goes on, and every chip is speed-binned into desktop, laptop or server models.' },
+  mcufab: { proc: 8, does: 'Makes microcontrollers: tiny, cheap computers, hundreds per wafer.',
+    real: 'A small Arm Cortex-M or RISC-V core with flash, RAM and peripherals, built on a mature 28-180 nm process. Dies are trimmed, wire-bonded into QFN/QFP packages and tested from -40 °C to 125 °C for cars and appliances.' },
+  socfab: { proc: 7, does: 'Makes phone chips (systems-on-chip).',
+    real: 'CPU cores, GPU, AI engine (NPU), camera processor and modem on one leading-edge die. Fan-out packaging keeps it thin, and LPDDR memory is stacked right on top (package-on-package).' },
+  mobo: { proc: 9, does: 'Builds motherboards from microcontrollers and other parts.',
+    real: 'An 8-12 layer PCB is imaged, laminated, drilled and plated. SMT machines place the chipset, VRM power stages, BIOS flash and embedded-controller microcontrollers; then sockets and slots are fitted, the UEFI flashed and the board tested.' },
+  pcline: { proc: 10, does: 'Assembles gaming PCs from a motherboard, a CPU and a graphics card.',
+    real: 'CPU, cooler, RAM and SSD go on the board, the board into the case, then power supply, cables and the graphics card. The PC boots, gets BIOS settings, OS and drivers, and is stress-tested for hours before shipping.' },
+  robots: { proc: 11, does: 'Builds humanoid robots: a GPU chip is the AI brain, a CPU runs control.',
+    real: 'Motors, gearboxes, sensors (cameras, force and touch) and batteries go into the body. An edge computer runs a vision-language-action model trained in simulation, then tuned on real demonstrations.' },
+  lab: { proc: 11, does: 'GPUs here train AI models and earn research points (10× the data centre).',
+    real: 'Frontier labs run clusters of tens of thousands of GPUs to pre-train models on trillions of tokens, then fine-tune them with reinforcement learning. The CUDA software stack (cuDNN, NCCL, TensorRT) makes it possible.' },
+};

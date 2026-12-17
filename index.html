@@ -26,7 +26,7 @@
   <div class="zonebar"><span id="zoneName"></span><span class="track"><i id="zoneFill"></i></span><span id="zoneCost"></span></div>
   <div id="carry" class="carry"></div>
   <div id="toasts" aria-live="polite"></div>
-  <p class="hint" id="hint">Drag anywhere (or use WASD) to walk. Stand on a pad to pick up, drop or sell.</p>
+  <p class="hint" id="hint">Drag anywhere (or use WASD) to walk. Stand on a pad to pick up, drop or sell. Tap a machine to learn what it does.</p>
 
   <nav class="bottom">
     <button data-open="upgrades"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>Upgrades</button>
@@ -67,6 +67,12 @@
       <header><h2>Market</h2><button class="x" data-close aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
       <p class="muted">Prices move all the time. Sell when the multiplier is high, or carry items on to the next station: each step is worth more.</p>
       <div class="list" id="marketList"></div>
+    </div>
+  </section>
+  <section class="modal" id="stInfo" hidden>
+    <div class="sheet"><i class="grab"></i>
+      <header><h2 id="stTitle"></h2><button class="x" data-close aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
+      <div class="list" id="stBody"></div>
     </div>
   </section>
   <section class="modal" id="howto" hidden>

@@ -1,8 +1,8 @@
 import { createWorld } from './world.ts';
-import { PROCESSES } from './process.ts';
+import { PROCESSES, STATION_INFO } from './process.ts';
 import {
   newGame, loadGame, tick, objective, buyUpgrade, upCost, upAvailable, price, carryCap, dcIncome, fmt,
-  giveMillion, archPhase, ARCH_PHASES, ROADMAP, RESEARCH, TRACKS, resCost, buyResearch, labRP, rpRate, DC_RP, type Track, lithoTier, LITHO_TIERS, NODE_BONUS, ZONES, ITEMS, UPGRADES, UP_KEYS, STATIONS, SELLABLE, type Game, type Up,
+  giveMillion, cycleTime, archPhase, ARCH_PHASES, ROADMAP, RESEARCH, TRACKS, resCost, buyResearch, labRP, rpRate, DC_RP, type Track, lithoTier, LITHO_TIERS, NODE_BONUS, ZONES, ITEMS, UPGRADES, UP_KEYS, STATIONS, SELLABLE, type Game, type Up, type Key, type Item,
 } from './game.ts';
 
 const SAVE_KEY = 'gpu-tycoon-carry-v1';
@@ -22,6 +22,7 @@ function toast(msg: string) {
 const world = createWorld($('stage'), game, {
   onSell() { renderHud(); },
   onChange() { renderHud(); },
+  onStation(k) { showStation(k); },
   onUnlock(z) { toast(`${ZONES[z].name} unlocked!`); world.sync(); save(); renderHud(); },
 });
 
@@ -87,6 +88,26 @@ $('resList').addEventListener('click', e => {
   const t = (e.target as HTMLElement).closest<HTMLElement>('[data-res]')?.dataset.res as Track | undefined;
   if (t && buyResearch(game, t)) { toast(`Researched ${RESEARCH[t].tiers[game.res[t]].name}`); save(); renderHud(); }
 });
+
+function showStation(k: Key) {
+  const def = STATIONS[k], info = STATION_INFO[k];
+  const ins = Object.entries(def.needs).map(([it, n]) => `${n} ${ITEMS[it as Item].name}`).join(' + ') || 'nothing';
+  const out = def.makes ? `${def.n} ${ITEMS[def.makes].name} (sells for $${fmt(price(game, def.makes))} each)` : k === 'dc' ? `$${fmt(dcIncome(game))}/s rent` : `${fmt(labRP(game))} research points/s`;
+  $('stTitle').textContent = k === 'litho' ? LITHO_TIERS[lithoTier(game)].name : def.name;
+  $('stBody').innerHTML = `<p><b>${info.does}</b></p>
+    <div class="mk-row"><b>Takes in</b><span>${ins}</span><span></span></div>
+    <div class="mk-row"><b>Makes</b><span>${out}</span><span></span></div>
+    ${def.makes ? `<div class="mk-row"><b>Speed</b><span>every ${cycleTime(game, k).toFixed(1)} s · Lv ${game.up[k] + 1}</span><span></span></div>` : ''}
+    <h3>In the real world</h3><p class="muted" style="font-size:14px">${info.real}</p>
+    <button class="row" id="stMore">Read every step: ${PROCESSES[info.proc].name}</button>`;
+  $('stMore').onclick = () => {
+    $('stInfo').hidden = true;
+    open('howto');
+    const d = $('procList').children[info.proc] as HTMLDetailsElement;
+    d.open = true; d.scrollIntoView({ block: 'start' });
+  };
+  open('stInfo');
+}
 
 // ---- full-screen GPU viewer (its 3D code loads on first open) ----
 let viewer: Awaited<ReturnType<typeof import('./viewer.ts')['createViewer']>> | undefined;
