@@ -67,10 +67,11 @@ export function talentHtml(g: Game): string {
   }).join('');
 }
 
-function subsHtml(g: Game, k: Key): string {
+function subsHtml(g: Game, k: Key, pic?: (id: string) => string): string {
   return `<h3>Upgrade the systems in this section</h3>` + SUBS[k].map(s => {
     const lvl = g.biz.sub[`${k}.${s.id}`] ?? 0, c = subCost(g, k, s.id);
-    return `<div class="up-row sub"><div class="up-info"><b>${s.name}</b><small>${s.real}</small><em class="tier">${SUB_EFFECT[s.kind]}</em>
+    const img = pic?.(`${k}.${s.id}`);
+    return `<div class="up-row sub">${img ? `<img src="${img}" alt="">` : ''}<div class="up-info"><b>${s.name}</b><small>${s.real}</small><em class="tier">${SUB_EFFECT[s.kind]}</em>
       <span class="lvl">Lv ${lvl}/${SUB_MAX}<span class="pips">${Array.from({ length: SUB_MAX }, (_, i) => `<i class="${i < lvl ? 'on' : ''}"></i>`).join('')}</span></span></div>
       ${lvl >= SUB_MAX ? '<button class="buy max" disabled>Max</button>' : `<button class="buy" data-sub="${k}.${s.id}" ${g.cash < c ? 'disabled' : ''}>${money(c)}</button>`}</div>`;
   }).join('');
@@ -107,10 +108,10 @@ function labHtml(g: Game): string {
 }
 
 /** Extra sections for a station pop-up: running cost, the section's own systems, and data-centre / lab controls. */
-export function stationExtras(g: Game, k: Key): string {
+export function stationExtras(g: Game, k: Key, pic?: (id: string) => string): string {
   const rc = runCost(g, k);
   return (rc ? `<div class="mk-row"><b>Running cost</b><span>${money(rc)} a batch (power, chemicals, gases)</span><span></span></div>` : '')
-    + (k === 'dc' ? dcHtml(g) : '') + (k === 'lab' ? labHtml(g) : '') + subsHtml(g, k);
+    + (k === 'dc' ? dcHtml(g) : '') + (k === 'lab' ? labHtml(g) : '') + subsHtml(g, k, pic);
 }
 
 // ---------------------------------------------------------------- finance screen

@@ -31,7 +31,7 @@ const SPOTS: Record<Key, Spot> = {
   litho: { pos: V(11, -5.5), size: [4.6, 2.4], inPad: V(9.2, -2.8), outPad: V(12.8, -2.8) },
   dicer: { pos: V(19, 0), size: [3.2, 2], inPad: V(17.4, 2.5), outPad: V(20.6, 2.5) },
   assembly: { pos: V(12, 8), size: [5, 1.6], inPad: V(9.8, 10.4), outPad: V(14.2, 10.4) },
-  dc: { pos: V(-7, 10), size: [7, 2.4], inPad: V(-7, 7.2) },
+  dc: { pos: V(-7, 10), size: [4.2, 1.5], inPad: V(-7, 8) }, // racks drawn at 60% (see DC_SCALE)
   cpufab: { pos: V(-6, 19.5), size: [4.5, 2], inPad: V(-7.8, 22.2), outPad: V(-4.2, 22.2) },
   mcufab: { pos: V(-8, 30.5), size: [3.6, 2], inPad: V(-9.5, 33.2), outPad: V(-6.5, 33.2) },
   socfab: { pos: V(0, 30.5), size: [3.6, 2], inPad: V(-1.5, 33.2), outPad: V(1.5, 33.2) },
@@ -58,7 +58,7 @@ const CELLS: [Key, number, number, number][] = [
   ['arch', 1, -6, -4], ['wafers', 0, 8, -6.95], ['litho', 2, 9, -2.6], ['dicer', 3, 19.6, 1.0], ['assembly', 5, 12, 9],
   ['cpufab', 6, -6, 19.5], ['mcufab', 8, -7.5, 30.5], ['socfab', 7, 0.5, 30.5], ['mobo', 9, 10, 30.5], ['pcline', 10, 19, 30.5], ['robots', 12, 6, 19.5],
 ];
-const CELL_STEP = 1.2, CELL_ROW = 0.95; // machine spacing along a row; rows sit this far either side of the centre
+const CELL_STEP = 1.45, CELL_ROW = 1.15; // machine spacing along a row; rows sit this far either side of the centre
 /** Step j of a cell, relative to its centre. */
 const cellAt = (n: number, j: number) => {
   const per = Math.ceil(n / 2), x0 = -(per - 1) * CELL_STEP / 2;
@@ -75,9 +75,11 @@ const CELL_OF = Object.fromEntries(CELLS.map(c => [c[0], c])) as Partial<Record<
 // sections without a cell (data centre, frontier lab) keep a line of exhibits along a free edge:
 // [PROCESSES index, station, first x, first z, step along a row (dx, dz), next row offset (dx, dz), steps per row]
 const PROC_LINES: [number, Key, number, number, number, number, number, number, number][] = [
-  [4, 'dc', -9.9, 12.5, 1.2, 0, 0, 0, 7], [11, 'dc', -11.4, 5.3, 0, 1.02, 0, 0, 7], [13, 'lab', 16.4, 24.0, 1.2, 0, 0, 0, 6],
+  [4, 'dc', -10.4, 12.6, 1.4, 0, 0, 0, 7], [11, 'dc', -11.4, 3.6, 0, 1.35, 0, 0, 7], [13, 'lab', 15.4, 24.0, 1.4, 0, 0, 0, 6],
 ];
-const STEP_SIZE = 0.86; // footprint of each process machine (metres); the conveyor shows between them
+const STEP_SIZE = 1.1;
+// steps that show the product itself rather than a machine: drawn small, on a workbench
+const PRODUCT_STEP = /^(gpuDie|dramWafer|hbmStack|cowos|gpuPkg|sxm|pcbBare|coolerExploded|boxed|cpuDie|chiplets|cpuPkg|ihs|cpuVariants|socDie|wafer|fanout|pop|phoneBoard|mcuDie|wafer200|waferTiny|innerLayer|boardFinish|pc\d|wells|fins|gate|sd|contacts|beol|pads|robotMotors|robotSensors|robotBattery|robotBrain)$/; // footprint of each process machine (metres); the conveyor shows between them
 
 export interface WorldHooks { onSell(cash: number): void; onUnlock(zone: number): void; onChange(): void; onStation?(k: Key): void }
 
@@ -367,7 +369,8 @@ export function createWorld(container: HTMLElement, game: Game, hooks: WorldHook
     scene.add(pads);
     const body = new THREE.Group(); // rebuilt when the machine changes generation
     group.add(body);
-    const anim = CELL_OF[k] ? () => {} : buildMachine(k, body); // cell stations are their process machines (built below)
+    const anim = CELL_OF[k] ? () => {} : buildMachine(k, body);
+    if (k === 'dc') body.scale.setScalar(0.6); // the data centre at the same scale as the process machines // cell stations are their process machines (built below)
     const title = label('', 'st-tag', group, 0, k === 'litho' ? 3.7 : 2.6, 0);
     const v: StationView = { group, body, title, inPiles: {}, anim, pads };
     if (spot.outPad && def.makes) {
@@ -464,12 +467,21 @@ export function createWorld(container: HTMLElement, game: Game, hooks: WorldHook
     if (i < 0) return;
     const h = procQueue.splice(i, 1)[0], make = MODELS[h.key];
     if (!make) return;
-    const obj = bake(make());
-    const box = new THREE.Box3().setFromObject(obj), size = box.getSize(new THREE.Vector3());
-    const k = Math.min(STEP_SIZE / Math.max(size.x, size.z, 1e-6), 1.35 / Math.max(size.y, 1e-6));
-    obj.scale.setScalar(k);
-    const c = box.getCenter(new THREE.Vector3());
-    obj.position.set(h.at.x - c.x * k, 0.02 - box.min.y * k, h.at.z - c.z * k);
+    const part = bake(make()), obj = new THREE.Group(), small = PRODUCT_STEP.test(h.key);
+    const box = new THREE.Box3().setFromObject(part), size = box.getSize(new THREE.Vector3());
+    // machines fill their bay; a product (a die, a board, a PC) is shown at its own small size on a workbench
+    const k = small ? Math.min(STEP_SIZE * 0.5 / Math.max(size.x, size.z, 1e-6), 0.42 / Math.max(size.y, 1e-6))
+      : Math.min(STEP_SIZE / Math.max(size.x, size.z, 1e-6), 1.7 / Math.max(size.y, 1e-6));
+    const c = box.getCenter(new THREE.Vector3()), top = small ? 0.62 : 0.02;
+    part.scale.setScalar(k);
+    part.position.set(-c.x * k, top - box.min.y * k, -c.z * k);
+    obj.add(part);
+    if (small) { // steel workbench with a tool rail
+      add(new THREE.BoxGeometry(STEP_SIZE * 0.9, 0.05, STEP_SIZE * 0.62), M.steel, 0, 0.6, 0, obj);
+      for (const x of [-1, 1]) for (const z of [-1, 1]) add(new THREE.BoxGeometry(0.04, 0.58, 0.04), M.black, x * STEP_SIZE * 0.42, 0.29, z * STEP_SIZE * 0.27, obj);
+      add(new THREE.BoxGeometry(STEP_SIZE * 0.9, 0.3, 0.03), M.black, 0, 0.78, -STEP_SIZE * 0.3, obj);
+    }
+    obj.position.set(h.at.x, 0, h.at.z);
     scene.add(obj);
     if (h.li < 0) { // part of the station itself: tapping it opens the station, and it hides with the station
       const v = views[h.k], local = obj.position.clone().sub(v.group.position);
@@ -931,7 +943,23 @@ export function createWorld(container: HTMLElement, game: Game, hooks: WorldHook
   const bestItem = (): Item => (['card', 'chip', 'pwafer', 'mask'] as Item[]).find(it => consumer(game, it) || KEYS.some(k => unlocked(game, k) && STATIONS[k].makes === it))!;
   // research tracks: one 3D subject each (an item, or a station's machine)
   const RES_SUBJECT: Record<Track, Item | Key> = { gpu: 'card', hbm: 'chip', sw: 'arch', cpu: 'cpu', robot: 'humanoid', fab: 'pwafer', model: 'lab' };
-  function subject(u: Up | `res:${Track}`): { obj: THREE.Object3D; done(): void } | null {
+  // a picture for each section system: the process machine it improves (or the section's own machine)
+  const SUB_PIC: Record<string, string> = {
+    'arch.eda': 'synthesis', 'arch.emu': 'emulator', 'arch.ip': 'rtl', 'wafers.puller': 'czochralski', 'wafers.epi': 'epi', 'wafers.contract': 'siemens',
+    'litho.source': 'litho', 'litho.overlay': 'metrology', 'litho.chem': 'sti', 'dicer.laser': 'dicing', 'dicer.kgd': 'probe', 'dicer.substrate': 'flipchip',
+    'assembly.smt': 'smt', 'assembly.aoi': 'pcbBare', 'assembly.bom': 'coolerExploded', 'dc.cool': 'sxm', 'dc.net': 'rack', 'dc.store': 'hbmStack',
+    'cpufab.bond': 'chiplets', 'cpufab.bin': 'cpuVariants', 'cpufab.iod': 'cpuPkg', 'mcufab.line200': 'wafer200', 'mcufab.flash': 'tempChamber', 'mcufab.depr': 'wirebond',
+    'socfab.info': 'fanout', 'socfab.bin': 'socDie', 'socfab.lic': 'phoneBoard', 'mobo.reflow': 'reflow', 'mobo.ict': 'ictTester', 'mobo.pcb': 'lamination',
+    'pcline.cells': 'pc4', 'pcline.burn': 'pc7', 'pcline.bulk': 'pc1', 'robots.act': 'robotMotors', 'robots.cal': 'robotTest', 'robots.chain': 'robotBattery',
+    'lab.cluster': 'cluster', 'lab.data': 'dataPipeline', 'lab.serve': 'deploy', 'lab.team': 'evals',
+  };
+  function subject(u: Up | `res:${Track}` | `sub:${string}`): { obj: THREE.Object3D; done(): void } | null {
+    if (u.startsWith('sub:')) {
+      const id = u.slice(4), m = MODELS[SUB_PIC[id]];
+      if (!m) return subject(id.split('.')[0] as Key);
+      const o = m(); scene.add(o);
+      return { obj: o, done: () => scene.remove(o) };
+    }
     if (u === 'lithoN') return subject('litho');
     if (u.startsWith('res:')) {
       const what = RES_SUBJECT[u.slice(4) as Track];
@@ -965,7 +993,7 @@ export function createWorld(container: HTMLElement, game: Game, hooks: WorldHook
     p.mixer.update(0.45);
     return { obj: p.root, done: () => scene.remove(p.root) };
   }
-  function thumb(u: Up | `res:${Track}`): string {
+  function thumb(u: Up | `res:${Track}` | `sub:${string}`): string {
     const key = u === 'litho' ? `litho${lithoTier(game)}` : u;
     const hit = thumbCache.get(key);
     if (hit) return hit;

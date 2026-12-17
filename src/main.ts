@@ -50,7 +50,7 @@ function renderHud() {
   if (!$('talent').hidden) setHtml('talentList', talentHtml(game));
   if (!$('finance').hidden) setHtml('financeList', financeHtml(game));
   $('date').textContent = `📅 ${dateText(game)} · ${SPEEDS[game.fin.speed]}×`;
-  if (!$('stInfo').hidden && stKey) setHtml('stExtra', stationExtras(game, stKey));
+  if (!$('stInfo').hidden && stKey) setHtml('stExtra', stationExtras(game, stKey, subPic));
   if (!$('plan').hidden) renderPlan();
   if (!$('research').hidden) renderResearch();
 }
@@ -110,7 +110,7 @@ function showStation(k: Key) {
     <h3>In the real world</h3><p class="muted" style="font-size:14px">${info.real}</p>
     ${k === 'litho' ? `<button class="row" id="stLithoN" ${game.up.lithoN >= UPGRADES.lithoN.max || game.cash < upCost(game, 'lithoN') ? 'disabled' : ''}>${game.up.lithoN >= UPGRADES.lithoN.max ? 'All 5 scanners built' : `➕ Buy another scanner ($${fmt(upCost(game, 'lithoN'))}) · now ${game.up.lithoN + 1}`}</button>` : ''}
     <button class="row" id="stMore">Read every step: ${PROCESSES[info.proc].name}</button><div id="stExtra"></div>`;
-  setHtml('stExtra', stationExtras(game, k));
+  setHtml('stExtra', stationExtras(game, k, subPic));
   const lb = document.getElementById('stLithoN');
   if (lb) lb.onclick = () => { if (buyUpgrade(game, 'lithoN')) { toast('New lithography scanner installed'); world.sync(); save(); renderHud(); showStation('litho'); } };
   $('stMore').onclick = () => {
@@ -172,6 +172,7 @@ $('upList').addEventListener('click', e => {
   const u = (e.target as HTMLElement).closest<HTMLElement>('[data-buy]')?.dataset.buy as Up | undefined;
   if (u && buyUpgrade(game, u)) { world.sync(); save(); renderHud(); }
 });
+const subPic = (id: string) => world.thumb(`sub:${id}`);
 function renderMarket() { setHtml('marketList', marketHtml(game)); }
 // one click handler for every business button (market, talent, station pop-up)
 document.addEventListener('click', e => {
