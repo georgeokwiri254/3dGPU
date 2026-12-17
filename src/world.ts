@@ -10,7 +10,7 @@ import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { clothingMaterial, ceoLook, staffLook, attachGlasses } from './avatar.ts';
 import { Pile, makeItem, bake } from './items.ts';
-import { PROCESSES } from './process.ts';
+import { PROCESSES, STATION_INFO } from './process.ts';
 import { MODELS } from './tools3d.ts';
 import {
   STATIONS, ZONES, ITEMS, KEYS, machines, DC_SLOTS, dcIncome, labRP, consumer, consumers, bestJob, neediest, unlocked, take, drop, sell, payUnlock, carryCap, walkSpeed, workerSpeed, workerCap, fmt, archPhase, ARCH_PHASES, lithoTier, LITHO_TIERS, botSpeed, botCap,
@@ -356,6 +356,22 @@ export function createWorld(container: HTMLElement, game: Game, hooks: WorldHook
     };
   }
 
+  /** Painted floor marking in front of a section: its name and what it does, like a factory floor stencil. */
+  function floorSign(k: Key, parent: THREE.Object3D) {
+    const W = 1024, H = 230, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+    const c = cv.getContext('2d')!, fit = (t: string, px: number, weight: number) => { let f = px; do c.font = `${weight} ${f--}px system-ui, sans-serif`; while (c.measureText(t).width > W - 40 && f > 12); };
+    c.fillStyle = 'rgba(255,255,255,0.75)'; c.textAlign = 'center'; c.textBaseline = 'middle';
+    const name = STATIONS[k].name.toUpperCase(), does = STATION_INFO[k].does;
+    fit(name, 96, 800); c.fillText(name, W / 2, 66);
+    c.fillStyle = 'rgba(255,255,255,0.55)'; fit(does, 62, 600); c.fillText(does, W / 2, 168);
+    c.strokeStyle = 'rgba(255,200,87,0.55)'; c.lineWidth = 6; c.strokeRect(6, 6, W - 12, H - 12); // safety-yellow border
+    const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
+    const sp = SPOTS[k], w = Math.min(Math.max(sp.size[0] + 0.6, 3.4), 6.2), h = w * H / W;
+    const at = k === 'wafers' ? V(sp.size[0] / 2 + 0.4 + w / 2, 0) : V(0, sp.size[1] / 2 + (k === 'dc' ? 0.55 : 0.95) + h / 2 - 0.3);
+    const m = add(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false }), at.x, 0.014, at.z, parent);
+    m.rotation.x = -Math.PI / 2; m.castShadow = m.receiveShadow = false;
+  }
+
   for (const k of KEYS) {
     const def = STATIONS[k], spot = SPOTS[k];
     const group = new THREE.Group();
@@ -387,6 +403,7 @@ export function createWorld(container: HTMLElement, game: Game, hooks: WorldHook
       });
     }
     views[k] = v;
+    floorSign(k, group);
   }
   // shipping dock: roller door, a truck backed up to it, and the cash pad
   const dock = new THREE.Group();
