@@ -13,7 +13,7 @@ import { Pile, makeItem, bake } from './items.ts';
 import { PROCESSES } from './process.ts';
 import { MODELS } from './tools3d.ts';
 import {
-  STATIONS, ZONES, ITEMS, KEYS, machines, DC_SLOTS, dcIncome, labRP, consumer, consumers, unlocked, take, drop, sell, payUnlock, carryCap, walkSpeed, workerSpeed, workerCap, fmt, archPhase, ARCH_PHASES, lithoTier, LITHO_TIERS, botSpeed, botCap,
+  STATIONS, ZONES, ITEMS, KEYS, machines, DC_SLOTS, dcIncome, labRP, consumer, consumers, bestJob, neediest, unlocked, take, drop, sell, payUnlock, carryCap, walkSpeed, workerSpeed, workerCap, fmt, archPhase, ARCH_PHASES, lithoTier, LITHO_TIERS, botSpeed, botCap,
   type Up, type Track,
   type Game, type Key, type Item,
 } from './game.ts';
@@ -51,15 +51,19 @@ const ZONE_FLOOR: [number, number, number, number, number][] = [ // x0, z0, x1, 
   [0, 14, 11, 25, 0x14160c], [11, 14, 23, 25, 0x120c1a],    // 8 robotics, 9 frontier lab
 ];
 const BOUNDS = { x0: -12, x1: 23, z0: -9, z1: 36 };
-// Each section's real process steps stand as 3D models inside that section's own area, along a free edge
-// (clear of pads and carrier routes). [PROCESSES index, station it belongs to, first x, first z, step dx, step dz]
-const PROC_LINES: [number, Key, number, number, number, number][] = [
-  [1, 'arch', -11.2, 1.9, 0.95, 0], [0, 'wafers', 2.6, 0.4, 0.85, 0], [2, 'litho', 2.6, -1.1, 0.85, 0],
-  [3, 'dicer', 22.2, -2.6, 0, 0.9], [4, 'dc', -11.2, 12.0, 0.95, 0], [11, 'dc', -11.2, 13.4, 0.95, 0],
-  [5, 'assembly', 7.0, 12.3, 0.95, 0], [6, 'cpufab', -11.4, 24.0, 0.95, 0], [12, 'robots', 0.8, 24.0, 0.95, 0],
-  [13, 'lab', 16.6, 24.0, 0.95, 0], [8, 'mcufab', -11.4, 35.3, 0.95, 0], [7, 'socfab', -4.0, 35.3, 0.95, 0],
-  [9, 'mobo', 5.8, 35.3, 0.95, 0], [10, 'pcline', 13.8, 35.3, 1.0, 0],
+// Each section's real process steps stand as 3D models inside that section's own area, in order, with arrows
+// showing the flow. [PROCESSES index, station, first x, first z, step along a row (dx, dz), next row offset (dx, dz), steps per row]
+const PROC_LINES: [number, Key, number, number, number, number, number, number, number][] = [
+  [1, 'arch', -11.1, 1.9, 1.25, 0, 0, 0, 8],
+  [2, 'litho', 2.7, -1.2, 1.25, 0, 0, 1.55, 5], [0, 'wafers', 2.7, 2.0, 1.25, 0, 0, 1.55, 4],
+  [3, 'dicer', 22.25, -2.6, 0, 1.12, 0, 0, 9],
+  [4, 'dc', -9.9, 12.5, 1.2, 0, 0, 0, 7], [11, 'dc', -11.4, 5.3, 0, 1.02, 0, 0, 7],
+  [5, 'assembly', 7.0, 12.4, 1.15, 0, 0, 0, 6],
+  [6, 'cpufab', -11.3, 24.0, 1.2, 0, 0, 0, 7], [12, 'robots', 0.8, 24.0, 1.2, 0, 0, 0, 7], [13, 'lab', 16.4, 24.0, 1.2, 0, 0, 0, 6],
+  [8, 'mcufab', -11.3, 35.3, 1.12, 0, 0, 0, 7], [7, 'socfab', -3.4, 35.3, 1.12, 0, 0, 0, 6],
+  [9, 'mobo', 5.6, 35.3, 1.05, 0, 0, 0, 8], [10, 'pcline', 13.9, 35.3, 1.05, 0, 0, 0, 9],
 ];
+const STEP_SIZE = 0.98; // footprint of each process model (metres)
 
 export interface WorldHooks { onSell(cash: number): void; onUnlock(zone: number): void; onChange(): void; onStation?(k: Key): void }
 
@@ -395,7 +399,13 @@ export function createWorld(container: HTMLElement, game: Game, hooks: WorldHook
 
   // ---- every real process step, in 3D, inside its own section ----
   const hallSpots: THREE.Vector3[] = [];
-  const procQueue = PROC_LINES.flatMap(([sec, k, x, z, dx, dz]) => PROCESSES[sec].steps.map(([title, , key], j) => ({ k, key, title, n: j + 1, at: V(x + dx * j, z + dz * j) })));
+  // step j sits on row floor(j / per); odd rows run back the other way so the flow snakes
+  const stepAt = (l: typeof PROC_LINES[number], j: number) => {
+    const [, , x, z, dx, dz, rx, rz, per] = l, row = Math.floor(j / per), c = row % 2 ? per - 1 - (j % per) : j % per;
+    return V(x + dx * c + rx * row, z + dz * c + rz * row);
+  };
+  const procQueue = PROC_LINES.flatMap(l => PROCESSES[l[0]].steps.map(([title, , key], j) => ({ k: l[1], key, title, n: j + 1, at: stepAt(l, j), next: j + 1 < PROCESSES[l[0]].steps.length ? stepAt(l, j + 1) : null, head: j === 0 ? PROCESSES[l[0]].name : '' })));
+  const ARROW = new THREE.ShapeGeometry(new THREE.Shape([new THREE.Vector2(0, 0.16), new THREE.Vector2(0.13, -0.1), new THREE.Vector2(0, -0.03), new THREE.Vector2(-0.13, -0.1)]));
   /** Builds the next step model whose section is open (a few per frame, so loading never freezes the game). */
   function buildProcModel() {
     const i = procQueue.findIndex(h => unlocked(game, h.k));
@@ -404,17 +414,23 @@ export function createWorld(container: HTMLElement, game: Game, hooks: WorldHook
     if (!make) return;
     const obj = bake(make());
     const box = new THREE.Box3().setFromObject(obj), size = box.getSize(new THREE.Vector3());
-    const k = Math.min(0.72 / Math.max(size.x, size.z, 1e-6), 1.0 / Math.max(size.y, 1e-6));
+    const k = Math.min(STEP_SIZE / Math.max(size.x, size.z, 1e-6), 1.35 / Math.max(size.y, 1e-6));
     obj.scale.setScalar(k);
     const c = box.getCenter(new THREE.Vector3());
     obj.position.set(h.at.x - c.x * k, 0.02 - box.min.y * k, h.at.z - c.z * k);
     scene.add(obj);
-    add(new THREE.CircleGeometry(0.46, 32), M.belt, h.at.x, 0.012, h.at.z).rotation.x = -Math.PI / 2; // plinth
-    label(`${h.n}. ${h.title}`, 'step-tag', scene, h.at.x, 0.05, h.at.z + 0.5);
+    add(new THREE.CircleGeometry(0.6, 36), M.belt, h.at.x, 0.012, h.at.z).rotation.x = -Math.PI / 2; // plinth
+    label(`<b>${h.n}</b> ${h.title}`, 'step-tag', scene, h.at.x, 0.05, h.at.z + 0.66);
+    if (h.head) label(`▶ ${h.head}`, 'flow-tag', scene, h.at.x, 1.7, h.at.z);
+    if (h.next) { // glowing arrow on the floor pointing to the next step
+      const a = add(ARROW, neon(CYAN, 2), (h.at.x + h.next.x) / 2, 0.03, (h.at.z + h.next.z) / 2);
+      a.rotation.set(-Math.PI / 2, 0, Math.atan2(-(h.next.x - h.at.x), -(h.next.z - h.at.z)));
+      a.castShadow = false;
+    }
     hallSpots.push(h.at);
   }
 
-  // ---- industrial robot arms: each station gets arms as it is upgraded (one at level 3, two at level 8) ----
+  // ---- industrial robot arms: one works at every process, a second joins at level 5 ----
   const ARM_MAT = { body: std(0xf08a1a, 0.4, 0.35), joint: std(0x2a2f36, 0.7, 0.3), grip: std(0xaab2bb, 0.9, 0.25) };
   interface Arm { base: THREE.Group; shoulder: THREE.Group; elbow: THREE.Group; phase: number }
   const arms: Arm[] = [];
@@ -434,7 +450,7 @@ export function createWorld(container: HTMLElement, game: Game, hooks: WorldHook
     return { base, shoulder, elbow, phase };
   }
   function syncArms() {
-    const want = KEYS.map(k => STATIONS[k].makes && unlocked(game, k) ? Math.min(2, Math.floor(((game.up[k] ?? 0) + 2) / 5)) : 0);
+    const want = KEYS.map(k => STATIONS[k].makes && unlocked(game, k) ? (game.up[k] >= 4 ? 2 : 1) : 0);
     const sig = want.join();
     if (sig === armSig) return;
     armSig = sig;
@@ -503,7 +519,7 @@ export function createWorld(container: HTMLElement, game: Game, hooks: WorldHook
   const engineers: Person[] = [];
   const ENGINEER_SPOTS = [V(-9, -3.3), V(-5, -3.3), V(-8.2, -3.3), V(-5.8, -3.3)];
   function syncEngineers() {
-    const want = Math.min(4, 1 + Math.floor(game.up.arch / 3));
+    const want = 1;
     while (model && engineers.length < want) {
       const p = makePerson(staffLook(engineers.length + 3, CYAN));
       if (!p) break;
@@ -516,7 +532,7 @@ export function createWorld(container: HTMLElement, game: Game, hooks: WorldHook
   }
 
   // hired workers: each one runs a route from a station's output to where its items go next
-  interface Worker extends Person { bot?: boolean; route: Key | null; dest: Key | null; trip: number; state: 'toPick' | 'picking' | 'toDrop' | 'dropping' | 'toDock' | 'selling'; target: THREE.Vector3; wait: number; timer: number }
+  interface Worker extends Person { bot?: boolean; tag?: HTMLElement; route: Key | null; dest: Key | null; trip: number; state: 'toPick' | 'picking' | 'toDrop' | 'dropping' | 'toDock' | 'selling'; target: THREE.Vector3; wait: number; timer: number }
   const workers: Worker[] = [];
   const routes = () => (['arch', 'wafers', 'litho', 'dicer', 'assembly', 'cpufab', 'mcufab', 'socfab', 'mobo', 'pcline', 'robots'] as Key[]).filter(k => unlocked(game, k));
   // IoT factory robot: a low autonomous mobile robot with a lift deck, lidar puck and status light strip
@@ -548,6 +564,7 @@ export function createWorld(container: HTMLElement, game: Game, hooks: WorldHook
     const tag = document.createElement('div');
     tag.className = 'carry-tag';
     tag.textContent = bot ? 'Robot' : 'Worker';
+    w.tag = tag;
     const o = new CSS2DObject(tag); o.position.set(0, bot ? 0.9 : 2.1, 0); w.root.add(o);
   }
   function syncWorkers() {
@@ -619,7 +636,7 @@ export function createWorld(container: HTMLElement, game: Game, hooks: WorldHook
     p.x = THREE.MathUtils.clamp(p.x, BOUNDS.x0 + R, BOUNDS.x1 - R);
     p.z = THREE.MathUtils.clamp(p.z, BOUNDS.z0 + R, BOUNDS.z1 - R);
     const boxes: [THREE.Vector3, number, number][] = KEYS.filter(k => unlocked(game, k)).map(k => [SPOTS[k].pos, SPOTS[k].size[0] / 2 + R, SPOTS[k].size[1] / 2 + R]);
-    for (const h of hallSpots) boxes.push([h, 0.36 + R, 0.36 + R]);
+    for (const h of hallSpots) boxes.push([h, STEP_SIZE / 2 + R, STEP_SIZE / 2 + R]);
     for (const a of arms) boxes.push([a.base.position, 0.26 + R, 0.26 + R]);
     for (const e of extraLitho) boxes.push([e.group.position, SPOTS.litho.size[0] * EXTRA_SCALE / 2 + R, SPOTS.litho.size[1] * EXTRA_SCALE / 2 + R]);
     for (const [c, hx, hz] of boxes) {
@@ -702,6 +719,14 @@ export function createWorld(container: HTMLElement, game: Game, hooks: WorldHook
   const clock = new THREE.Clock();
   let t = 0, actT = 0, labelT = 0;
   const camPos = new THREE.Vector3(), camLook = new THREE.Vector3(), tmp = new THREE.Vector3();
+  /** A robot picks the job that clears the worst bottleneck (fewest other robots already on it). */
+  function replan(w: Worker) {
+    const busy: Partial<Record<Key, number>> = {};
+    for (const o of workers) if (o !== w && o.bot && o.route) busy[o.route] = (busy[o.route] ?? 0) + 1;
+    const job = bestJob(game, busy);
+    if (job && job !== w.route) { w.route = job; w.state = 'toPick'; }
+    if (w.tag && w.route) w.tag.textContent = `Robot → ${STATIONS[w.route].name}`;
+  }
   function stepWorker(w: Worker, dt: number) {
     if (!w.route) { setWalking(w, false); return; }
     const spot = SPOTS[w.route], cap = w.bot ? botCap(game) : workerCap(game);
@@ -728,9 +753,10 @@ export function createWorld(container: HTMLElement, game: Game, hooks: WorldHook
       const got = take(game, w.route, w.carry, cap);
       while (got && take(game, w.route, w.carry, cap)); // grab everything ready at once
       w.wait = got ? 0 : w.wait + 0.18;
+      if (w.bot && !w.carry.length && w.wait > 0.9) { w.wait = 0; replan(w); return; }
       if (w.carry.length >= cap || (w.carry.length && w.wait > 1.5)) {
         const all = consumers(game, item);
-        w.dest = all.length ? all[w.trip++ % all.length] : null; // take turns between the stations that use it
+        w.dest = w.bot ? neediest(game, item) : all.length ? all[w.trip++ % all.length] : null; // robots go to the biggest shortage; people take turns
         w.state = w.dest ? 'toDrop' : 'toDock';
       }
     } else if (w.state === 'dropping') {
@@ -739,7 +765,7 @@ export function createWorld(container: HTMLElement, game: Game, hooks: WorldHook
         else if (w.carry.some(it => ITEMS[it].price > 0) && (w.wait += 0.18) > 3) { w.wait = 0; w.state = 'toDock'; } // next station full: sell instead
       } else {
         while (drop(game, dest, w.carry)); // drop everything the station has room for at once
-        if (!w.carry.length) w.state = 'toPick';
+        if (!w.carry.length) { w.state = 'toPick'; if (w.bot) replan(w); }
       }
     } else if (w.state === 'selling') {
       let cash = sell(game, w.carry);

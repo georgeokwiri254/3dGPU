@@ -1,4 +1,5 @@
 // Pure game rules: no DOM, no Three.js, so they run in Node tests.
+import { type Biz, newBiz, saleMult, mktPct, subLvl, execSpeed, execRP, execResCost, dcPower, apiIncome, modelRP, bizTick } from './biz.ts';
 // Carry-and-drop tycoon: stations make items, you (and hired workers) carry them to the next station or the dock.
 
 export type Item = 'mask' | 'wafer' | 'pwafer' | 'chip' | 'card' | 'cpu' | 'humanoid' | 'mcu' | 'soc' | 'mobo' | 'pc';
@@ -81,26 +82,25 @@ export interface Station { inbox: Partial<Record<Item, number>>; out: number; t:
 export interface Game {
   cash: number; zone: number; unlockPaid: number;
   st: Record<Key, Station>; carry: Item[];
-  up: Record<Up, number>; market: Record<Item, number>;
+  up: Record<Up, number>;
   dc: number; earned: number;
+  biz: Biz; // market, executives, AI models, section sub-systems
   lab: number; rp: number; res: Record<Track, number>; // GPUs training in the lab, research points, research tier per track
-  rent: number; // cloud compute rental price multiplier, drifts like the market
   gift1m?: boolean; // one-time $1M top-up has been paid
 }
 
 export function newGame(): Game {
   return {
-    cash: 0, zone: 0, unlockPaid: 0, carry: [], dc: 0, earned: 0, rent: 1, lab: 0, rp: 0,
+    cash: 0, zone: 0, unlockPaid: 0, carry: [], dc: 0, earned: 0, lab: 0, rp: 0, biz: newBiz(),
     res: Object.fromEntries(TRACKS.map(t => [t, 0])) as Record<Track, number>,
     st: Object.fromEntries(KEYS.map(k => [k, { inbox: {}, out: 0, t: 0 }])) as Record<Key, Station>,
     up: Object.fromEntries(UP_KEYS.map(k => [k, 0])) as Record<Up, number>,
-    market: { mask: 1, wafer: 1, pwafer: 1, chip: 1, card: 1, cpu: 1, humanoid: 1, mcu: 1, soc: 1, mobo: 1, pc: 1 },
   };
 }
 /** Fill in anything a save from an older version lacks. */
 export const loadGame = (saved: Partial<Game>): Game => {
   const g = newGame();
-  return { ...g, ...saved, st: { ...g.st, ...saved.st }, res: { ...g.res, ...saved.res }, up: { ...g.up, ...saved.up }, market: { ...g.market, ...saved.market } };
+  return { ...g, ...saved, st: { ...g.st, ...saved.st }, res: { ...g.res, ...saved.res }, up: { ...g.up, ...saved.up }, biz: { ...g.biz, ...saved.biz } };
 };
 
 /** Real GPU design phases. The Architecture lab upgrade level moves the project through them (2 levels a phase). */
@@ -126,7 +126,9 @@ export function giveMillion(g: Game): boolean {
 }
 
 export const unlocked = (g: Game, k: Key) => STATIONS[k].zone <= g.zone;
-export const cycleTime = (g: Game, k: Key) => STATIONS[k].time * 0.85 ** g.up[k] * 0.92 ** g.res.fab;
+export const cycleTime = (g: Game, k: Key) => STATIONS[k].time * 0.85 ** g.up[k] * 0.92 ** g.res.fab * 0.94 ** subLvl(g, k, 'speed') * execSpeed(g);
+/** Electricity, chemicals and gases for one batch (5% of what it sells for); the section's cost sub-system lowers it. */
+export const runCost = (g: Game, k: Key) => STATIONS[k].makes ? 0.05 * ITEMS[STATIONS[k].makes!].price * STATIONS[k].n * 0.88 ** subLvl(g, k, 'cost') : 0;
 /** Machines working side by side at a station: each extra scanner exposes another wafer every cycle. */
 export const machines = (g: Game, k: Key) => k === 'litho' ? 1 + g.up.lithoN : 1;
 export const outCap = (g: Game, k: Key) => (12 + g.up[k] * 4) * machines(g, k);
@@ -135,11 +137,15 @@ export const carryCap = (g: Game) => 4 + g.up.carry * 2;
 export const walkSpeed = (g: Game) => 3.2 * (1 + g.up.speed * 0.08);
 export const workerSpeed = (g: Game) => 2.2 * (1 + g.up.wspeed * 0.1);
 export const workerCap = (g: Game) => 3 + Math.floor(g.up.wspeed / 2) + g.up.wcarry * 2;
-export const dcIncome = (g: Game) => g.dc * DC_INCOME * (1 + g.up.dc * 0.15) * g.rent * resMult(g, 'gpu') * resMult(g, 'hbm') * resMult(g, 'model') * resMult(g, 'sw');
+/** Rent before power: GPUs × rental price × research, network and storage, throttled if the power supply is too small. */
+export const dcGross = (g: Game) => g.dc * DC_INCOME * (1 + g.up.dc * 0.15) * saleMult(g, 'compute') * resMult(g, 'gpu') * resMult(g, 'hbm') * resMult(g, 'model') * resMult(g, 'sw')
+  * (1 + 0.06 * subLvl(g, 'dc', 'net') + 0.03 * subLvl(g, 'dc', 'store')) * dcPower(g).throttle;
+/** Data centre profit a second: rent minus the electricity bill. */
+export const dcIncome = (g: Game) => dcGross(g) - dcPower(g).cost;
 /** Research points a second from GPUs training models in the lab. */
-export const labRP = (g: Game) => g.lab * (1 + g.up.lab * 0.2) * (1 + g.res.model * 0.5);
+export const labRP = (g: Game) => g.lab * (1 + g.up.lab * 0.2) * (1 + g.res.model * 0.5) * (1 + 0.1 * subLvl(g, 'lab', 'team'));
 export const DC_RP = 0.1; // research points a second per rented-out data centre GPU (customers' workloads teach you what to build next)
-export const rpRate = (g: Game) => labRP(g) + g.dc * DC_RP;
+export const rpRate = (g: Game) => (labRP(g) + g.dc * DC_RP) * execRP(g) * modelRP(g);
 export const upCost = (g: Game, u: Up) => Math.round(UPGRADES[u].base * (UPGRADES[u].grow ?? 1.7) ** g.up[u]);
 /** Lithography machine generations; the scanner upgrade level moves through them. Finer nodes make every chip worth more. */
 export const LITHO_TIERS = [
@@ -152,7 +158,9 @@ export const lithoTier = (g: Game) => LITHO_TIERS.findLastIndex(t => g.up.litho 
 export const NODE_BONUS = 0.25; // +25% on wafers, chips and cards per lithography tier
 const nodeMult = (g: Game, it: Item) => it === 'pwafer' || it === 'chip' || it === 'card' || it === 'cpu' || it === 'soc' ? 1 + lithoTier(g) * NODE_BONUS : 1;
 const resPrice = (g: Game, it: Item) => it === 'card' ? resMult(g, 'gpu') * resMult(g, 'sw') : it === 'cpu' || it === 'pc' ? resMult(g, 'cpu') : it === 'humanoid' ? resMult(g, 'robot') : 1;
-export const price = (g: Game, it: Item) => Math.round(ITEMS[it].price * g.market[it] * nodeMult(g, it) * resPrice(g, it));
+/** Base price × node × research × what the market pays you against real rivals (your price, quality, brand). */
+export const basePrice = (g: Game, it: Item) => ITEMS[it].price * nodeMult(g, it) * resPrice(g, it);
+export const price = (g: Game, it: Item) => Math.round(basePrice(g, it) * saleMult(g, it));
 export const botSpeed = (g: Game) => 3.4 * (1 + g.up.botsw * 0.1);
 export const botCap = (g: Game) => 6 + g.up.botsw * 2;
 /** Upgrades for stations in locked zones are hidden; hiring is capped by how many stations there are to staff. */
@@ -163,6 +171,22 @@ export const upAvailable = (g: Game, u: Up) => u in STATIONS ? unlocked(g, u as 
 export const consumer = (g: Game, it: Item): Key | null => KEYS.find(k => unlocked(g, k) && STATIONS[k].needs[it]) ?? null;
 /** Every unlocked station that uses this item: carriers take turns between them (cards go to the data centre, the AI lab and the PC line). */
 export const consumers = (g: Game, it: Item): Key[] => KEYS.filter(k => unlocked(g, k) && STATIONS[k].needs[it]);
+/** How short a station is of an item: 1 = empty inbox, 0 = full. The data centre and lab always want more cards. */
+export const shortage = (g: Game, k: Key, it: Item) => !STATIONS[k].makes ? 0.6 : 1 - Math.min(1, (g.st[k].inbox[it] ?? 0) / inCap(g, k));
+/** The station that needs to be emptied most (its output is piling up and the next step is short). busy = robots already going there. */
+export function bestJob(g: Game, busy: Partial<Record<Key, number>> = {}): Key | null {
+  let best: Key | null = null, top = 0;
+  for (const k of KEYS) {
+    const it = STATIONS[k].makes, out = g.st[k].out;
+    if (!it || !unlocked(g, k) || out < 1) continue;
+    const cs = consumers(g, it), need = cs.length ? Math.max(...cs.map(c => shortage(g, c, it))) : 0.3;
+    const score = (out / outCap(g, k) + 0.2) * (0.3 + need) / (1 + (busy[k] ?? 0));
+    if (score > top) { top = score; best = k; }
+  }
+  return best;
+}
+/** The consumer that is shortest of this item. */
+export const neediest = (g: Game, it: Item): Key | null => consumers(g, it).sort((a, b) => shortage(g, b, it) - shortage(g, a, it))[0] ?? null;
 
 export function tick(g: Game, dt: number, rand: () => number = Math.random) {
   for (const k of KEYS) {
@@ -177,18 +201,16 @@ export function tick(g: Game, dt: number, rand: () => number = Math.random) {
       const batches = Math.min(machines(g, k), Math.floor((outCap(g, k) - s.out) / def.n),
         ...Object.entries(def.needs).map(([it, n]) => Math.floor((s.inbox[it as Item] ?? 0) / n!)));
       for (const [it, n] of Object.entries(def.needs)) s.inbox[it as Item]! -= n! * batches;
-      s.out += def.n * batches;
+      const extra = (g.biz.frac[k] ?? 0) + def.n * batches * 0.05 * subLvl(g, k, 'yield'); // better yield: some batches give an extra item
+      s.out += def.n * batches + Math.floor(extra);
+      g.biz.frac[k] = extra % 1;
+      g.cash -= Math.min(g.cash, runCost(g, k) * batches);
     }
   }
-  const income = dcIncome(g) * dt;
+  const income = (dcIncome(g) + apiIncome(g)) * dt;
   g.cash += income; g.earned += income;
   g.rp += rpRate(g) * dt;
-  // market prices drift, pulled back towards normal
-  for (const it of SELLABLE) {
-    const m = g.market[it] + (rand() - 0.5) * 0.08 * Math.sqrt(dt) + (1 - g.market[it]) * 0.02 * dt;
-    g.market[it] = Math.min(1.5, Math.max(0.6, m));
-  }
-  g.rent = Math.min(1.5, Math.max(0.6, g.rent + (rand() - 0.5) * 0.08 * Math.sqrt(dt) + (1 - g.rent) * 0.02 * dt));
+  bizTick(g, dt, rand, Math.max(0, income)); // marketing budget, executive pay, rival prices, model training
 }
 
 /** Move one item from a station's output to a carrier. Returns the item or null. */
@@ -214,7 +236,7 @@ export function drop(g: Game, k: Key, carry: Item[]): Item | null {
 export function sell(g: Game, carry: Item[]): number {
   const i = carry.findLastIndex(it => SELLABLE.includes(it));
   if (i < 0) return 0;
-  const [it] = carry.splice(i, 1), cash = price(g, it);
+  const [it] = carry.splice(i, 1), cash = price(g, it) * (1 - mktPct(g)); // the marketing budget is a share of sales
   g.cash += cash; g.earned += cash;
   return cash;
 }
@@ -428,7 +450,7 @@ export const RESEARCH: Record<Track, { name: string; effect: string; bonus: numb
 };
 export function resMult(g: Game, t: Track) { return 1 + g.res[t] * RESEARCH[t].bonus; }
 /** Cost of a track's next tier: research points and cash, both tripling each tier. */
-export const resCost = (g: Game, t: Track) => ({ rp: Math.round(200 * 3 ** g.res[t]), cash: Math.round(50000 * 3 ** g.res[t]) });
+export const resCost = (g: Game, t: Track) => ({ rp: Math.round(200 * 3 ** g.res[t]), cash: Math.round(50000 * 3 ** g.res[t] * execResCost(g)) });
 export function buyResearch(g: Game, t: Track): boolean {
   const c = resCost(g, t);
   if (g.res[t] >= RESEARCH[t].tiers.length - 1 || g.rp < c.rp || g.cash < c.cash) return false;

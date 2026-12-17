@@ -1,5 +1,7 @@
 import { createWorld } from './world.ts';
 import { PROCESSES, STATION_INFO } from './process.ts';
+import { marketHtml, talentHtml, stationExtras } from './bizui.ts';
+import { saleMult, candidates, hire, fire, maxTraits, buySub, train, ROLE_NAME, MODEL_SIZES, type Seg, type Role, type ModelSize } from './biz.ts';
 import {
   newGame, loadGame, tick, objective, buyUpgrade, upCost, upAvailable, price, carryCap, dcIncome, fmt,
   giveMillion, cycleTime, archPhase, ARCH_PHASES, ROADMAP, RESEARCH, TRACKS, resCost, buyResearch, labRP, rpRate, DC_RP, type Track, lithoTier, LITHO_TIERS, NODE_BONUS, ZONES, ITEMS, UPGRADES, UP_KEYS, STATIONS, SELLABLE, type Game, type Up, type Key, type Item,
@@ -39,17 +41,21 @@ function renderHud() {
   // the two most valuable items you can currently make
   const shown = SELLABLE.filter(it => Object.values(STATIONS).some(s => s.makes === it && s.zone <= game.zone)).slice(-2);
   $('marketPill').innerHTML = shown.map(it => {
-    const m = game.market[it], dir = m >= (lastMult[it] ?? m) ? '▲' : '▼';
+    const m = saleMult(game, it), dir = m >= (lastMult[it] ?? m) ? '▲' : '▼';
     return `<span>${ITEMS[it].name} <b>$${fmt(price(game, it))}</b> <b class="${m >= 1 ? 'up' : 'down'}">×${m.toFixed(2)} ${dir}</b></span>`;
   }).join('');
   const canBuy = UP_KEYS.some(u => upAvailable(game, u) && game.up[u] < UPGRADES[u].max && game.cash >= upCost(game, u));
   document.querySelector('[data-open="upgrades"]')!.classList.toggle('can', canBuy);
   if (!$('upgrades').hidden) renderUpgrades();
   if (!$('market').hidden) renderMarket();
+  if (!$('talent').hidden) setHtml('talentList', talentHtml(game));
+  if (!$('stInfo').hidden && stKey) setHtml('stExtra', stationExtras(game, stKey));
   if (!$('plan').hidden) renderPlan();
   if (!$('research').hidden) renderResearch();
 }
 
+/** Replace a list's HTML only when it changed, so buttons keep working while the HUD refreshes. */
+function setHtml(id: string, html: string) { const el = $(id); if (el.dataset.html !== html) { el.innerHTML = html; el.dataset.html = html; } }
 function renderPlan() {
   const now = archPhase(game);
   const html = ARCH_PHASES.map((p, i) => {
@@ -89,7 +95,9 @@ $('resList').addEventListener('click', e => {
   if (t && buyResearch(game, t)) { toast(`Researched ${RESEARCH[t].tiers[game.res[t]].name}`); save(); renderHud(); }
 });
 
+let stKey: Key | null = null;
 function showStation(k: Key) {
+  stKey = k;
   const def = STATIONS[k], info = STATION_INFO[k];
   const ins = Object.entries(def.needs).map(([it, n]) => `${n} ${ITEMS[it as Item].name}`).join(' + ') || 'nothing';
   const out = def.makes ? `${def.n} ${ITEMS[def.makes].name} (sells for $${fmt(price(game, def.makes))} each)` : k === 'dc' ? `$${fmt(dcIncome(game))}/s rent` : `${fmt(labRP(game))} research points/s`;
@@ -100,7 +108,8 @@ function showStation(k: Key) {
     ${def.makes ? `<div class="mk-row"><b>Speed</b><span>every ${cycleTime(game, k).toFixed(1)} s · Lv ${game.up[k] + 1}</span><span></span></div>` : ''}
     <h3>In the real world</h3><p class="muted" style="font-size:14px">${info.real}</p>
     ${k === 'litho' ? `<button class="row" id="stLithoN" ${game.up.lithoN >= UPGRADES.lithoN.max || game.cash < upCost(game, 'lithoN') ? 'disabled' : ''}>${game.up.lithoN >= UPGRADES.lithoN.max ? 'All 5 scanners built' : `➕ Buy another scanner ($${fmt(upCost(game, 'lithoN'))}) · now ${game.up.lithoN + 1}`}</button>` : ''}
-    <button class="row" id="stMore">Read every step: ${PROCESSES[info.proc].name}</button>`;
+    <button class="row" id="stMore">Read every step: ${PROCESSES[info.proc].name}</button><div id="stExtra"></div>`;
+  setHtml('stExtra', stationExtras(game, k));
   const lb = document.getElementById('stLithoN');
   if (lb) lb.onclick = () => { if (buyUpgrade(game, 'lithoN')) { toast('New lithography scanner installed'); world.sync(); save(); renderHud(); showStation('litho'); } };
   $('stMore').onclick = () => {
@@ -162,12 +171,23 @@ $('upList').addEventListener('click', e => {
   const u = (e.target as HTMLElement).closest<HTMLElement>('[data-buy]')?.dataset.buy as Up | undefined;
   if (u && buyUpgrade(game, u)) { world.sync(); save(); renderHud(); }
 });
-function renderMarket() {
-  $('marketList').innerHTML = SELLABLE.map(it => {
-    const m = game.market[it];
-    return `<div class="mk-row"><b>${ITEMS[it].name}</b><span>$${price(game, it)}</span><span class="${m >= 1 ? 'up' : 'down'}">×${m.toFixed(2)}</span></div>`;
-  }).join('') + `<div class="mk-row"><b>Compute rental (${game.dc} GPUs rented out)</b><span>$${fmt(dcIncome(game))}/s</span><span class="${game.rent >= 1 ? 'up' : 'down'}">×${game.rent.toFixed(2)}</span></div>`;
-}
+function renderMarket() { setHtml('marketList', marketHtml(game)); }
+// one click handler for every business button (market, talent, station pop-up)
+document.addEventListener('click', e => {
+  const b = (e.target as HTMLElement).closest<HTMLElement>('[data-price],[data-mkt],[data-hire],[data-fire],[data-max],[data-sub],[data-train]');
+  if (!b) return;
+  const d = b.dataset;
+  let msg = '';
+  if (d.price) { const [seg, dir] = d.price.split(':'); const cur = game.biz.price[seg as Seg] ?? 1; game.biz.price[seg as Seg] = Math.round(Math.min(2, Math.max(0.5, cur + (dir === '+' ? 0.05 : -0.05))) * 100) / 100; }
+  else if (d.mkt) game.biz.mkt = +d.mkt;
+  else if (d.hire) { const [r, i] = d.hire.split(':'); const c = candidates(game, r as Role)[+i]; msg = c ? hire(game, c) || `${c.name} is your new ${ROLE_NAME[r as Role]}` : ''; }
+  else if (d.fire) { fire(game, d.fire as Role); msg = 'Seat is vacant again'; }
+  else if (d.max) msg = maxTraits(game, d.max as Role) || 'Coaching done: every skill is now 100';
+  else if (d.sub) { const [k, id] = d.sub.split('.'); if (buySub(game, k as Key, id)) world.sync(); }
+  else if (d.train) { const [s, o] = d.train.split(':'); msg = train(game, s as ModelSize, o === 'open') || `Training started: ${MODEL_SIZES[s as ModelSize].name}`; }
+  if (msg) toast(msg);
+  save(); renderHud();
+});
 
 // ---- modals ----
 const open = (id: string) => { $(id).hidden = false; renderHud(); };
@@ -175,8 +195,9 @@ document.querySelectorAll<HTMLElement>('[data-open]').forEach(b => b.addEventLis
 $('menuBtn').addEventListener('click', () => {
   $('menuPrices').innerHTML = '<h3>Product prices today</h3>' + SELLABLE.map(it => {
     const made = Object.values(STATIONS).some(s => s.makes === it && s.zone <= game.zone);
-    return `<div class="mk-row"><b>${ITEMS[it].name}${made ? '' : ' <small class="muted">(locked)</small>'}</b><span>$${fmt(price(game, it))}</span><span class="${game.market[it] >= 1 ? 'up' : 'down'}">×${game.market[it].toFixed(2)}</span></div>`;
-  }).join('') + `<div class="mk-row"><b>Compute rental, per GPU</b><span>$${fmt(game.dc ? dcIncome(game) / game.dc : 0)}/s</span><span class="${game.rent >= 1 ? 'up' : 'down'}">×${game.rent.toFixed(2)}</span></div>`;
+    const m = saleMult(game, it);
+    return `<div class="mk-row"><b>${ITEMS[it].name}${made ? '' : ' <small class="muted">(locked)</small>'}</b><span>$${fmt(price(game, it))}</span><span class="${m >= 1 ? 'up' : 'down'}">×${m.toFixed(2)}</span></div>`;
+  }).join('') + `<div class="mk-row"><b>Compute rental, per GPU</b><span>$${fmt(game.dc ? dcIncome(game) / game.dc : 0)}/s</span><span></span></div>`;
   open('menu');
 });
 $('procList').innerHTML = PROCESSES.map(p => `<details class="proc"><summary>${p.name}</summary><p class="muted">${p.intro}</p><ol>${p.steps.map(([t, d]) => `<li><b>${t}.</b> ${d}</li>`).join('')}</ol></details>`).join('');
@@ -208,7 +229,7 @@ setInterval(() => {
   if ((hudT += 0.1) >= 0.5) {
     hudT = 0;
     renderHud();
-    for (const it of SELLABLE) lastMult[it] = game.market[it];
+    for (const it of SELLABLE) lastMult[it] = saleMult(game, it);
   }
 }, 100);
 const autosave = setInterval(save, 5000);

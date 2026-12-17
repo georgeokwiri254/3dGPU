@@ -1,0 +1,286 @@
+// Business rules (pure, no DOM): real competitors and market share, executives, AI model releases,
+// data centre power, and the upgradable sub-systems inside every section. Mirrors the CPU vs GPU game.
+import type { Game, Item, Key } from './game.ts';
+import { lithoTier, STATIONS, UPGRADES } from './game.ts';
+
+// ---------------------------------------------------------------- market: real companies
+export type Seg = Item | 'compute' | 'ai';
+export interface Rival { co: string; product: string; brand: number; price: number; q: number; mkt: number }
+const R = (co: string, product: string, brand: number, price: number, q: number, mkt: number): Rival => ({ co, product, brand, price, q, mkt });
+/** Real rivals in each market. price = their price vs the base price, q = product quality (1 = market average), mkt = marketing push 0-1. */
+export const RIVALS: Partial<Record<Seg, Rival[]>> = {
+  mask: [R('Photronics', 'Merchant photomasks', 60, 1, 1, 0.3), R('Toppan', 'Photomasks', 65, 1.05, 1.05, 0.3), R('DNP', 'Photomasks', 62, 1, 1, 0.3)],
+  pwafer: [R('TSMC', 'N3 / N2 wafers', 98, 1.25, 1.25, 0.4), R('Samsung Foundry', 'SF3 GAA wafers', 70, 0.9, 0.95, 0.5), R('Intel Foundry', '18A wafers', 60, 0.85, 0.9, 0.5)],
+  chip: [R('NVIDIA', 'Blackwell B200 GPU', 96, 1.35, 1.25, 0.8), R('AMD', 'Instinct MI355X', 72, 1, 1.05, 0.6), R('Intel', 'Gaudi 3', 55, 0.8, 0.8, 0.5)],
+  card: [R('NVIDIA', 'GeForce RTX 5090', 95, 1.4, 1.25, 0.8), R('AMD', 'Radeon RX 9070 XT', 72, 0.95, 1, 0.6), R('Intel', 'Arc B580', 50, 0.75, 0.8, 0.5)],
+  cpu: [R('AMD', 'Ryzen 9 9950X3D', 84, 1.05, 1.15, 0.7), R('Intel', 'Core Ultra 9 285K', 80, 1, 1, 0.8), R('Qualcomm', 'Snapdragon X Elite', 62, 0.95, 0.9, 0.6), R('Apple', 'M4 Max (in Macs)', 93, 1.3, 1.2, 0.9)],
+  soc: [R('Apple', 'A18 Pro', 95, 1.4, 1.2, 0.9), R('Qualcomm', 'Snapdragon 8 Elite', 86, 1.1, 1.1, 0.8), R('MediaTek', 'Dimensity 9400', 66, 0.85, 1, 0.5), R('Samsung', 'Exynos 2500', 60, 0.9, 0.9, 0.6)],
+  mcu: [R('STMicroelectronics', 'STM32', 86, 0.95, 1.05, 0.5), R('Texas Instruments', 'MSP430 / C2000', 76, 1, 1, 0.4), R('Microchip', 'PIC / AVR', 72, 0.9, 0.95, 0.4), R('NXP', 'i.MX RT', 72, 1.05, 1.05, 0.4)],
+  mobo: [R('ASUS', 'ROG Maximus', 88, 1.2, 1.1, 0.8), R('MSI', 'MEG Godlike', 78, 1.05, 1.05, 0.7), R('Gigabyte', 'AORUS Master', 75, 1, 1, 0.6), R('ASRock', 'Taichi', 62, 0.85, 0.95, 0.4)],
+  pc: [R('Dell', 'Alienware Aurora', 80, 1.15, 1, 0.8), R('HP', 'OMEN 45L', 70, 1, 0.95, 0.7), R('Lenovo', 'Legion Tower 7i', 74, 0.95, 1, 0.7), R('ASUS', 'ROG Strix G16', 78, 1.1, 1.05, 0.7)],
+  humanoid: [R('Tesla', 'Optimus Gen 3', 86, 1, 1, 0.9), R('Figure', 'Figure 03', 70, 1.2, 1.05, 0.6), R('Boston Dynamics', 'Atlas (electric)', 80, 1.5, 1.15, 0.5), R('Unitree', 'G1', 60, 0.5, 0.8, 0.4), R('Agility', 'Digit', 62, 1.1, 0.95, 0.4)],
+  compute: [R('AWS', 'EC2 P6 (B200)', 95, 1.2, 1, 0.8), R('Microsoft Azure', 'ND GB200 v6', 90, 1.15, 1, 0.8), R('Google Cloud', 'A4 VMs + TPUs', 86, 1.1, 1.05, 0.7), R('CoreWeave', 'GB200 NVL72 cloud', 70, 0.9, 1.05, 0.5), R('Oracle', 'OCI Supercluster', 66, 0.85, 1, 0.5)],
+  ai: [R('OpenAI', 'GPT-5', 97, 1.2, 1.05, 0.9), R('Google', 'Gemini 2.5 Pro', 92, 1, 1.03, 0.8), R('Anthropic', 'Claude Opus', 90, 1.2, 1.05, 0.6), R('xAI', 'Grok 4', 75, 1, 1, 0.7), R('DeepSeek', 'DeepSeek-R1 (open)', 70, 0.3, 0.95, 0.3), R('Meta', 'Llama 4 (open)', 80, 0.3, 0.92, 0.5)],
+};
+export const SEG_NAME: Record<'compute' | 'ai', string> = { compute: 'Cloud GPU rental', ai: 'AI model API' };
+/** Logo files in public/assets/logos (real logos are trademarks of their owners, shown to name the rival). Others get a text badge. */
+export const LOGO: Record<string, string> = {
+  NVIDIA: 'NVDA', AMD: 'AMD', Intel: 'INTC', 'Intel Foundry': 'INTC', Apple: 'AAPL', Qualcomm: 'QCOM', MediaTek: 'MTK', Samsung: 'SSNLF', 'Samsung Foundry': 'SSNLF',
+  'Texas Instruments': 'TXN', Dell: 'DELL', TSMC: 'TSM', AWS: 'AMZN', 'Microsoft Azure': 'MSFT', 'Google Cloud': 'GOOGL', Google: 'GOOGL', CoreWeave: 'CRWV', Oracle: 'ORCL', Meta: 'META',
+};
+export const MKT_LEVELS = [
+  { name: 'Off', pct: 0 }, { name: 'Online ads', pct: 0.03 }, { name: 'Campaigns', pct: 0.06 }, { name: 'Global launches', pct: 0.1 }, { name: 'Superstar keynotes', pct: 0.15 },
+];
+
+// ---------------------------------------------------------------- executives
+export type Role = 'ceo' | 'cto' | 'cmo';
+export const ROLES: Role[] = ['ceo', 'cto', 'cmo'];
+export const ROLE_NAME: Record<Role, string> = { ceo: 'Chief Executive (CEO)', cto: 'Chief Technology Officer (CTO)', cmo: 'Chief Marketing Officer (CMO)' };
+export const ROLE_EFFECT: Record<Role, string> = {
+  ceo: 'Operations speed up every line (up to 20% faster); strategy makes the CTO and CMO stronger',
+  cto: 'Research points up to 2× and research costs up to 25% lower; better AI models',
+  cmo: 'Raises your brand and makes marketing work harder',
+};
+const KEY: Record<Role, keyof Skills> = { ceo: 'strat', cto: 'tech', cmo: 'mkt' };
+export interface Skills { strat: number; tech: number; mkt: number; ops: number }
+export interface Exec { name: string; role: Role; sk: Skills; real?: boolean; bio?: string }
+// real executives: name, role, strategy, technology, marketing, operations, bio
+const REAL: [string, Role, number, number, number, number, string][] = [
+  ['Jensen Huang', 'ceo', 97, 90, 86, 82, 'Co-founded NVIDIA in 1993 and turned the GPU into the engine of AI.'],
+  ['Lisa Su', 'ceo', 95, 92, 74, 90, 'Took AMD from near-bankruptcy in 2014 to Zen CPUs and Instinct AI GPUs.'],
+  ['Morris Chang', 'ceo', 94, 86, 62, 92, 'Founded TSMC in 1987 and invented the pure-play foundry model.'],
+  ['Jim Keller', 'cto', 72, 98, 40, 55, 'Chip architect behind DEC Alpha, AMD K8 and Zen, Apple A4/A5 and Tesla FSD.'],
+  ['Bill Dally', 'cto', 70, 96, 45, 60, 'NVIDIA chief scientist; pioneer of stream processing and GPU interconnects.'],
+  ['Mark Papermaster', 'cto', 74, 90, 48, 66, 'IBM Power, Apple iPhone hardware, then AMD CTO.'],
+  ['Phil Schiller', 'cmo', 70, 55, 92, 62, 'Ran Apple worldwide marketing for decades from 1997.'],
+  ['Jerry Sanders', 'cmo', 80, 50, 94, 70, 'Fairchild sales chief who founded AMD in 1969; a legendary salesman.'],
+  ['Regis McKenna', 'cmo', 82, 45, 96, 60, 'Marketing pioneer behind the Intel microprocessor and Apple II launches.'],
+];
+const FIRST = ['Ava', 'Noah', 'Priya', 'Kenji', 'Sofia', 'Omar', 'Lena', 'Mateo', 'Amara', 'Wei', 'Elena', 'Kwame', 'Hana', 'Lucas', 'Zara', 'Ivan', 'Grace', 'Ravi'];
+const LAST = ['Chen', 'Okafor', 'Patel', 'Novak', 'Silva', 'Kim', 'Haddad', 'Muller', 'Tanaka', 'Mensah', 'Rossi', 'Ali', 'Johansson', 'Nakamura', 'Ortiz', 'Ward', 'Wanjiru', 'Singh'];
+const pick = <T,>(a: T[], rand: () => number) => a[Math.floor(rand() * a.length)];
+
+// ---------------------------------------------------------------- AI models
+export type ModelSize = 's' | 'm' | 'l' | 'x';
+export const MODEL_SIZES: Record<ModelSize, { name: string; cost: number; time: number; gpus: number; q: number; api: number; suffix: string }> = {
+  s: { name: 'Small model (8B parameters)', cost: 2e6, time: 60, gpus: 4, q: 62, api: 300, suffix: ' Mini' },
+  m: { name: 'Mid model (70B)', cost: 2e7, time: 120, gpus: 32, q: 74, api: 2500, suffix: '' },
+  l: { name: 'Large model (400B)', cost: 1.2e8, time: 200, gpus: 128, q: 84, api: 15000, suffix: ' Pro' },
+  x: { name: 'Frontier reasoning model (2T mixture of experts)', cost: 6e8, time: 320, gpus: 512, q: 92, api: 80000, suffix: ' Ultra' },
+};
+const MODEL_NAMES = ['Nova', 'Atlas', 'Orion', 'Helix', 'Aurora', 'Zenith', 'Quasar', 'Titan', 'Lumen', 'Vega', 'Polaris', 'Cortex', 'Nimbus', 'Sable', 'Kestrel', 'Meridian'];
+export interface Model { name: string; size: ModelSize; open: boolean; q: number }
+
+// ---------------------------------------------------------------- sub-systems inside each section
+export type SubKind = 'speed' | 'yield' | 'cost' | 'power' | 'cool' | 'net' | 'store' | 'elec' | 'cluster' | 'data' | 'serve' | 'team';
+export interface Sub { id: string; name: string; kind: SubKind; real: string }
+const S = (id: string, kind: SubKind, name: string, real: string): Sub => ({ id, kind, name, real });
+export const SUBS: Record<Key, Sub[]> = {
+  arch: [S('eda', 'speed', 'EDA compute farm', 'More Synopsys / Cadence licences and servers: simulations and timing runs finish sooner.'),
+    S('emu', 'yield', 'Emulation & verification', 'Palladium / ZeBu emulators catch bugs before tape-out: fewer re-spins, more good mask sets.'),
+    S('ip', 'cost', 'Reusable IP library', 'Re-use proven PCIe, HBM PHY and SerDes blocks instead of designing them again.')],
+  wafers: [S('puller', 'speed', 'Crystal pullers', 'More Czochralski furnaces growing 300 mm ingots.'),
+    S('epi', 'yield', 'Polishing & epitaxy', 'Flatter, cleaner wafers mean fewer defects later.'),
+    S('contract', 'cost', 'Long-term silicon contract', 'Multi-year deals with SUMCO / Shin-Etsu fix a lower price.')],
+  litho: [S('source', 'speed', 'EUV light source power', 'Raising tin-plasma power from 250 W towards 600 W exposes more wafers an hour.'),
+    S('overlay', 'yield', 'Overlay & metrology (CD-SEM, OPC)', 'Measuring every layer keeps patterns aligned to ~1 nm: more working dies.'),
+    S('chem', 'cost', 'Resist, gases & water recycling', 'Recycled ultrapure water and cheaper chemistry cut the cost per wafer.')],
+  dicer: [S('laser', 'speed', 'Stealth laser dicing', 'Lasers cut inside the silicon: faster and no chipping.'),
+    S('kgd', 'yield', 'Wafer probe: known-good die', 'Only tested dies go into expensive CoWoS packages.'),
+    S('substrate', 'cost', 'Substrate & interposer supply', 'More suppliers for ABF substrates and interposers.')],
+  assembly: [S('smt', 'speed', 'SMT pick-and-place', 'Faster placement heads populate boards quicker.'),
+    S('aoi', 'yield', 'AOI & X-ray inspection', 'Cameras and X-ray find bad solder joints before boxing.'),
+    S('bom', 'cost', 'Component sourcing (VRM, GDDR7)', 'Volume deals on memory, power stages and coolers.')],
+  dc: [S('power', 'power', 'Power & substations', 'Transformers, switchgear and UPS: each level adds megawatts so GPUs never throttle.'),
+    S('cool', 'cool', 'Cooling: air → liquid → immersion', 'Direct-to-chip liquid cooling lowers PUE from 1.6 towards 1.1: less power wasted.'),
+    S('net', 'net', 'Networking: InfiniBand & NVLink', 'Faster links between GPUs: big training jobs run well, customers pay more.'),
+    S('store', 'store', 'Storage & host CPUs', 'Fast NVMe storage and CPUs keep GPUs fed with data.'),
+    S('ppa', 'elec', 'Power contract (solar, wind, nuclear)', 'Long-term power purchase agreements lower the price per kWh.')],
+  cpufab: [S('bond', 'speed', 'Chiplet bonding', 'Faster die-to-substrate bonding for core and I/O chiplets.'),
+    S('bin', 'yield', 'Binning (cores, clocks)', 'Dies with a weak core become 6-core parts instead of scrap.'),
+    S('iod', 'cost', 'I/O die on an older node', 'The I/O die does not need the newest node: much cheaper.')],
+  mcufab: [S('line200', 'speed', '200 mm mature-node line', 'High-volume older nodes (40-180 nm) run fast and cheap.'),
+    S('flash', 'yield', 'Embedded flash test', 'Testing the on-chip flash catches weak bits.'),
+    S('depr', 'cost', 'Fully paid-off tools', 'Depreciated machines make each chip cost cents.')],
+  socfab: [S('info', 'speed', 'InFO fan-out packaging', 'Thin fan-out packages let phone chips stack memory on top.'),
+    S('bin', 'yield', 'Power & thermal binning', 'Sort chips by how efficient they run at each clock.'),
+    S('lic', 'cost', 'Modem & IP licences', 'Better licence deals for Arm cores and 5G modems.')],
+  mobo: [S('reflow', 'speed', 'Reflow ovens', 'Longer, faster conveyor ovens solder more boards an hour.'),
+    S('ict', 'yield', 'In-circuit test', 'Bed-of-nails testers catch shorts and missing parts.'),
+    S('pcb', 'cost', 'PCB laminate contract', 'Volume deals on 8-12 layer boards.')],
+  pcline: [S('cells', 'speed', 'Assembly cells', 'More benches with torque drivers and cable jigs.'),
+    S('burn', 'yield', 'Burn-in & stress test', 'Hours of stress testing catch early failures before shipping.'),
+    S('bulk', 'cost', 'Bulk component buying', 'Cheaper cases, PSUs, RAM and SSDs in volume.')],
+  robots: [S('act', 'speed', 'Actuator line', 'Make motors and harmonic gearboxes in-house, faster.'),
+    S('cal', 'yield', 'Calibration & testing', 'Every joint is calibrated; robots that fail walk tests are fixed, not scrapped.'),
+    S('chain', 'cost', 'Battery & motor supply chain', 'Volume deals on cells, magnets and sensors.')],
+  lab: [S('cluster', 'cluster', 'Cluster interconnect (NVLink, InfiniBand)', 'Thousands of GPUs train as one: models finish sooner.'),
+    S('data', 'data', 'Data pipeline & curation', 'Cleaner, de-duplicated data and synthetic data make smarter models.'),
+    S('serve', 'serve', 'Inference serving (vLLM, TensorRT)', 'Cheaper, faster answers: more API revenue per model.'),
+    S('team', 'team', 'Research team', 'More researchers: more research points from every lab GPU.')],
+};
+export const SUB_MAX = 10;
+export const subLvl = (g: Game, k: Key, kind: SubKind) => SUBS[k].filter(s => s.kind === kind).reduce((a, s) => a + (g.biz.sub[`${k}.${s.id}`] ?? 0), 0);
+export const subCost = (g: Game, k: Key, id: string) => Math.round(UPGRADES[k].base * 0.8 * 1.65 ** (g.biz.sub[`${k}.${id}`] ?? 0));
+export const SUB_EFFECT: Record<SubKind, string> = {
+  speed: '6% faster per level', yield: '+5% extra output per level', cost: '12% lower running cost per level', power: '+80% megawatts per level',
+  cool: 'PUE −0.05 per level', net: '+6% rental price per level', store: '+3% rental price per level', elec: '−10% price per kWh per level',
+  cluster: '12% faster training per level', data: '+0.6 model quality per level', serve: '+10% API revenue per level', team: '+10% lab research points per level',
+};
+
+// ---------------------------------------------------------------- state
+export interface Biz {
+  price: Partial<Record<Seg, number>>; brand: number; mkt: number;
+  rivalP: Record<string, number>;
+  execs: Partial<Record<Role, Exec>>; pool: Exec[]; poolT: number;
+  models: Model[]; training: { size: ModelSize; open: boolean; left: number; total: number } | null;
+  sub: Record<string, number>; frac: Partial<Record<Key, number>>;
+}
+export const newBiz = (): Biz => ({ price: {}, brand: 50, mkt: 0, rivalP: {}, execs: {}, pool: [], poolT: 0, models: [], training: null, sub: {}, frac: {} });
+
+// ---------------------------------------------------------------- executive effects
+const ex = (g: Game, r: Role) => g.biz.execs[r];
+const lead = (g: Game) => { const c = ex(g, 'ceo'); return c ? 1 + (c.sk.strat - 50) / 250 : 1; };
+export const execSpeed = (g: Game) => { const c = ex(g, 'ceo'); return c ? 1 - c.sk.ops / 500 : 1; };
+export const execRP = (g: Game) => { const c = ex(g, 'cto'); return c ? 1 + c.sk.tech / 100 * lead(g) : 1; };
+export const execResCost = (g: Game) => { const c = ex(g, 'cto'); return c ? 1 - c.sk.tech / 400 : 1; };
+const cmoPower = (g: Game) => { const c = ex(g, 'cmo'); return c ? c.sk.mkt / 100 * lead(g) : 0; };
+export const execFee = (e: Exec) => Math.round(20000 * 2 ** ((e.sk[KEY[e.role]] - 50) / 8) * (e.real ? 1.5 : 1));
+export const execSalary = (e: Exec) => execFee(e) / 2000; // $ a second
+export const maxTraitsCost = (e: Exec) => execFee({ ...e, sk: { strat: 100, tech: 100, mkt: 100, ops: 100 } }) - execFee(e) / 2;
+
+function genExec(role: Role, rand: () => number): Exec {
+  const sk = { strat: 40 + Math.round(rand() * 40), tech: 40 + Math.round(rand() * 40), mkt: 40 + Math.round(rand() * 40), ops: 40 + Math.round(rand() * 40) };
+  sk[KEY[role]] = Math.min(95, sk[KEY[role]] + 15);
+  return { name: `${pick(FIRST, rand)} ${pick(LAST, rand)}`, role, sk };
+}
+/** Candidates for a seat: real executives first, then the current pool. */
+export function candidates(g: Game, role: Role): Exec[] {
+  const taken = Object.values(g.biz.execs).map(e => e?.name);
+  const real = REAL.filter(r => r[1] === role).map(([name, , strat, tech, mkt, ops, bio]) => ({ name, role, real: true, bio, sk: { strat, tech, mkt, ops } }));
+  return [...real, ...g.biz.pool.filter(e => e.role === role)].filter(e => !taken.includes(e.name));
+}
+export function refreshPool(g: Game, rand: () => number = Math.random) {
+  g.biz.pool = ROLES.flatMap(r => [0, 1, 2].map(() => genExec(r, rand)));
+  g.biz.poolT = 180;
+}
+export function hire(g: Game, e: Exec): string {
+  if (g.biz.execs[e.role]) return 'That seat is taken: let the current one go first.';
+  const fee = execFee(e);
+  if (g.cash < fee) return `The signing fee is $${Math.round(fee).toLocaleString('en-US')}.`;
+  g.cash -= fee; g.biz.execs[e.role] = structuredClone(e);
+  g.biz.pool = g.biz.pool.filter(x => x.name !== e.name);
+  return '';
+}
+export const fire = (g: Game, r: Role) => { delete g.biz.execs[r]; };
+export function maxTraits(g: Game, r: Role): string {
+  const e = g.biz.execs[r]; if (!e) return 'Nobody in that seat.';
+  const c = maxTraitsCost(e); if (g.cash < c) return `Executive coaching costs $${Math.round(c).toLocaleString('en-US')}.`;
+  g.cash -= c; e.sk = { strat: 100, tech: 100, mkt: 100, ops: 100 };
+  return '';
+}
+
+// ---------------------------------------------------------------- market maths
+const openBoost = (g: Game) => Math.min(0.15, g.biz.models.filter(m => m.open).reduce((a, m) => a + m.q / 100 * 0.04, 0));
+const bestClosed = (g: Game) => g.biz.models.filter(m => !m.open).reduce((a, m) => Math.max(a, m.q), 0);
+/** Your product quality in a market (1 = market average). Research, lithography and open models raise it. */
+export function quality(g: Game, s: Seg): number {
+  const L = lithoTier(g), r = g.res;
+  switch (s) {
+    case 'chip': case 'card': return 0.7 + 0.06 * (r.gpu + r.hbm) + 0.04 * L + 0.02 * r.sw + openBoost(g);
+    case 'cpu': return 0.7 + 0.08 * r.cpu + 0.05 * L;
+    case 'mobo': case 'pc': return 0.75 + 0.05 * r.cpu + 0.03 * r.gpu;
+    case 'soc': case 'pwafer': return 0.75 + 0.08 * L;
+    case 'mcu': return 0.9 + 0.02 * L;
+    case 'humanoid': return 0.7 + 0.08 * r.robot + 0.02 * r.model;
+    case 'compute': return 0.7 + 0.05 * (r.gpu + r.hbm + r.sw) + 0.02 * subLvl(g, 'dc', 'net');
+    case 'ai': return bestClosed(g) / 90;
+    default: return 0.8 + 0.02 * g.up.arch;
+  }
+}
+export const brandTarget = (g: Game) => Math.min(100, 35 + g.biz.mkt * 10 * (1 + cmoPower(g) / 2) + cmoPower(g) * 15 + Math.min(10, g.biz.models.filter(m => m.open).length * 2));
+const appeal = (q: number, brand: number, mkt: number, p: number) => q * q * (0.5 + brand / 100) * (1 + 0.2 * mkt) * Math.min(3, 1 / (p * p)) * (p > 4 ? Math.exp(-(p - 4)) : 1);
+export const priceLevel = (g: Game, s: Seg) => g.biz.price[s] ?? 1;
+export const rivalPrice = (g: Game, s: Seg, r: Rival) => r.price * (g.biz.rivalP[`${s}:${r.co}`] ?? 1);
+export interface Share { co: string; product: string; me?: boolean; share: number; p: number; q: number; brand: number }
+export function shares(g: Game, s: Seg): Share[] {
+  const rv = RIVALS[s] ?? [], p = priceLevel(g, s);
+  const out: (Share & { a: number })[] = [{ co: 'You', product: '', me: true, p, q: quality(g, s), brand: g.biz.brand, share: 0, a: 0 }];
+  out[0].a = appeal(out[0].q, g.biz.brand, g.biz.mkt * (1 + cmoPower(g)), p);
+  for (const r of rv) { const rp = rivalPrice(g, s, r); out.push({ co: r.co, product: r.product, p: rp, q: r.q, brand: r.brand, share: 0, a: appeal(r.q, r.brand, r.mkt * 4, rp) }); }
+  const tot = out.reduce((a, x) => a + x.a, 0) || 1;
+  for (const x of out) x.share = x.a / tot;
+  return out;
+}
+/** What each sale earns vs the base price: your price level × how many buyers you win (more than a fair share pays off). */
+export function saleMult(g: Game, s: Seg): number {
+  const sh = shares(g, s), n = sh.length;
+  if (n < 2) return priceLevel(g, s);
+  const d = Math.min(2, Math.max(0.3, (sh[0].share * n) ** 0.4 * 1.3));
+  return priceLevel(g, s) * d;
+}
+export const mktPct = (g: Game) => MKT_LEVELS[g.biz.mkt].pct;
+
+// ---------------------------------------------------------------- data centre power
+export const GPU_WATTS = [300, 400, 700, 700, 1000, 1400, 1800]; // V100, A100, H100, H200, B200, B300, Rubin (board power)
+export function dcPower(g: Game) {
+  const w = GPU_WATTS[Math.min(g.res.gpu, GPU_WATTS.length - 1)];
+  const itMW = g.dc * w * 1.25 / 1e6;                     // + host CPUs, network and storage
+  const pue = Math.max(1.08, 1.6 - 0.052 * subLvl(g, 'dc', 'cool'));
+  const mw = itMW * pue, cap = 20 * 1.8 ** subLvl(g, 'dc', 'power');
+  const kwh = 0.09 * 0.9 ** subLvl(g, 'dc', 'elec');
+  // game time is compressed; power stays ~5-10% of rent, as in real GPU clouds
+  return { w, itMW, pue, mw, cap, kwh, throttle: mw > cap ? cap / mw : 1, cost: mw * 3000 * kwh };
+}
+
+// ---------------------------------------------------------------- AI model training
+export const trainTime = (g: Game, s: ModelSize) => MODEL_SIZES[s].time / (1 + g.lab / MODEL_SIZES[s].gpus / 2) / (1 + 0.12 * subLvl(g, 'lab', 'cluster'));
+export function train(g: Game, s: ModelSize, open: boolean): string {
+  const m = MODEL_SIZES[s];
+  if (g.biz.training) return 'Already training a model.';
+  if (g.lab < m.gpus) return `Needs ${m.gpus} GPUs in the lab (you have ${g.lab}).`;
+  if (g.cash < m.cost) return `Training costs $${m.cost.toLocaleString('en-US')} (compute, data, researchers).`;
+  g.cash -= m.cost;
+  const t = trainTime(g, s);
+  g.biz.training = { size: s, open, left: t, total: t };
+  return '';
+}
+export function apiIncome(g: Game) {
+  const closed = g.biz.models.filter(m => !m.open).sort((a, b) => b.q - a.q);
+  if (!closed.length) return 0;
+  const sum = closed.reduce((a, m, i) => a + MODEL_SIZES[m.size].api * (m.q / 80) ** 3 * 0.6 ** i, 0);
+  return sum * (1 + 0.1 * subLvl(g, 'lab', 'serve')) * saleMult(g, 'ai');
+}
+export const modelRP = (g: Game) => 1 + Math.min(0.3, g.biz.models.filter(m => m.open).length * 0.05);
+
+// ---------------------------------------------------------------- per-second business tick
+export function bizTick(g: Game, dt: number, rand: () => number, revenue: number) {
+  const b = g.biz;
+  g.cash -= revenue * mktPct(g);
+  for (const r of ROLES) { const e = b.execs[r]; if (e) g.cash -= execSalary(e) * dt; }
+  b.brand += (brandTarget(g) - b.brand) * Math.min(1, 0.01 * dt);
+  if ((b.poolT -= dt) <= 0) refreshPool(g, rand);
+  // rivals answer your market share with their prices
+  for (const s of Object.keys(RIVALS) as Seg[]) {
+    const rv = RIVALS[s]!, mine = shares(g, s)[0].share, fair = 1 / (rv.length + 1);
+    for (const r of rv) {
+      const k = `${s}:${r.co}`, cur = b.rivalP[k] ?? 1, target = Math.min(1.2, Math.max(0.7, 1 - 0.5 * (mine - fair)));
+      b.rivalP[k] = Math.min(1.25, Math.max(0.65, cur + (target - cur) * 0.01 * dt + (rand() - 0.5) * 0.02 * Math.sqrt(dt)));
+    }
+  }
+  const t = b.training;
+  if (t && (t.left -= dt) <= 0) {
+    const m = MODEL_SIZES[t.size], cto = b.execs.cto;
+    const q = Math.min(99, m.q + g.res.model * 1.5 + (cto ? cto.sk.tech / 25 : 0) + subLvl(g, 'lab', 'data') * 0.6 + (rand() - 0.5) * 6);
+    b.models.push({ name: `${pick(MODEL_NAMES, rand)}-${b.models.length + 1}${m.suffix}`, size: t.size, open: t.open, q: Math.round(q * 10) / 10 });
+    b.training = null;
+  }
+}
+
+/** Station sub-system purchase. */
+export function buySub(g: Game, k: Key, id: string): boolean {
+  const key = `${k}.${id}`, lvl = g.biz.sub[key] ?? 0, c = subCost(g, k, id);
+  if (lvl >= SUB_MAX || g.cash < c || !SUBS[k].some(s => s.id === id) || STATIONS[k].zone > g.zone) return false;
+  g.cash -= c; g.biz.sub[key] = lvl + 1;
+  return true;
+}

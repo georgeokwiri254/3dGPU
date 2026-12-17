@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { basePrice } from './game.ts';
+import { saleMult, shares, hire, candidates, maxTraits, train, buySub, dcPower, subCost } from './biz.ts';
 import { newGame, loadGame, tick, take, drop, sell, payUnlock, buyUpgrade, objective, consumer, consumers, ZONES, cycleTime, archPhase, giveMillion, lithoTier, price, type Item, type Game } from './game.ts';
 
 const g = newGame();
@@ -54,10 +56,9 @@ assert.equal(g.st.dicer.out, 4);
 g.zone = 4;
 const cards: Item[] = ['card', 'card'];
 drop(g, 'dc', cards); drop(g, 'dc', cards);
-g.rent = 1; // rent drifts with the market; pin it to check the base income
 const c0 = g.cash;
 tick(g, 1);
-assert.ok(g.cash - c0 >= 11.9);
+assert.ok(g.cash - c0 > 5);
 
 // upgrades cost money, speed things up and stop at max
 g.cash = 1e9;
@@ -67,9 +68,9 @@ assert.ok(cycleTime(g, 'arch') < t0);
 while (buyUpgrade(g, 'carry'));
 assert.equal(g.up.carry, 10);
 
-// market multipliers stay in range
+// rival prices stay in range
 for (let i = 0; i < 5000; i++) tick(g, 0.5);
-for (const m of Object.values(g.market)) assert.ok(m >= 0.6 && m <= 1.5);
+for (const m of Object.values(g.biz.rivalP)) assert.ok(m >= 0.65 && m <= 1.25);
 
 // old saves gain new fields
 assert.equal(loadGame({ cash: 5 }).st.dc.out, 0);
@@ -80,9 +81,9 @@ assert.ok(giveMillion(p)); assert.equal(p.cash, 1e6); p.cash = 10; assert.ok(!gi
 // robots unlock with chip manufacturing; lithography tiers raise chip prices
 const r = newGame(); r.cash = 1e9;
 assert.ok(!buyUpgrade(r, 'bots')); r.zone = 1; assert.ok(buyUpgrade(r, 'bots')); assert.ok(buyUpgrade(r, 'botsw'));
-assert.equal(lithoTier(r), 0); const chip0 = price(r, 'chip');
-r.up.litho = 6; assert.equal(lithoTier(r), 2); assert.equal(price(r, 'chip'), Math.round(chip0 * 1.5));
-r.up.litho = 11; assert.equal(lithoTier(r), 3); assert.equal(price(r, 'mask'), Math.round(25 * r.market.mask));
+assert.equal(lithoTier(r), 0); const chip0 = basePrice(r, 'chip');
+r.up.litho = 6; assert.equal(lithoTier(r), 2); assert.equal(basePrice(r, 'chip'), chip0 * 1.5); assert.ok(price(r, 'chip') > chip0);
+r.up.litho = 11; assert.equal(lithoTier(r), 3); assert.equal(price(r, 'mask'), Math.round(25 * saleMult(r, 'mask')));
 console.log('all game checks passed');
 
 // roadmap: every step has a known status, and HBM research is listed as missing
@@ -103,10 +104,10 @@ const dcg = newGame(); dcg.zone = 4;
 const dcCards: Item[] = Array(70).fill('card');
 while (drop(dcg, 'dc', dcCards));
 assert.equal(dcg.dc, 70);
-const base = dcIncome(dcg); dcg.rent = 1.5; assert.equal(dcIncome(dcg), base * 1.5);
+assert.ok(dcIncome(dcg) > 0);
 
 // new divisions: CPU fab turns patterned wafers into CPUs; humanoids need a GPU chip and a CPU; lab GPUs earn research
-import { labRP, buyResearch, resCost, price as priceOf } from './game.ts';
+import { labRP, buyResearch, resCost, rpRate, KEYS, price as priceOf } from './game.ts';
 const nd = newGame(); nd.zone = 9; nd.cash = 1e9;
 nd.st.cpufab.inbox.pwafer = 1; tick(nd, 3.6); assert.equal(nd.st.cpufab.out, 2);
 nd.st.robots.inbox.chip = 1; tick(nd, 7); assert.equal(nd.st.robots.out, 0); // no CPU yet
@@ -115,7 +116,7 @@ const lab: Item[] = ['card', 'card'];
 assert.ok(drop(nd, 'lab', lab) && drop(nd, 'lab', lab)); assert.equal(nd.lab, 2); assert.ok(labRP(nd) > 0);
 // research needs RP and cash, then raises the card price
 assert.ok(!buyResearch(nd, 'gpu'));
-nd.rp = resCost(nd, 'gpu').rp; nd.market.card = 1;
+nd.rp = resCost(nd, 'gpu').rp;
 const cardBefore = priceOf(nd, 'card');
 assert.ok(buyResearch(nd, 'gpu')); assert.equal(nd.res.gpu, 1); assert.ok(priceOf(nd, 'card') > cardBefore);
 // research needs research points; rented data centre GPUs earn them before the lab opens
@@ -143,3 +144,37 @@ const rb = newGame(); rb.zone = 8; rb.cash = 1e12;
 while (buyUpgrade(rb, 'bots'));
 assert.equal(rb.up.bots, 24);
 const bc0 = botCap(rb); assert.ok(buyUpgrade(rb, 'botsw')); assert.equal(botCap(rb), bc0 + 2);
+
+// market: shares add up to 1; a lower price wins more buyers; a better brand earns more per sale
+import { bestJob, neediest, dcGross } from './game.ts';
+const mk = newGame(); mk.zone = 9;
+assert.ok(Math.abs(shares(mk, 'card').reduce((a, x) => a + x.share, 0) - 1) < 1e-9);
+const s1 = shares(mk, 'card')[0].share; mk.biz.price.card = 0.7; assert.ok(shares(mk, 'card')[0].share > s1);
+mk.biz.price.card = 1; const m1 = saleMult(mk, 'card'); mk.biz.brand = 95; assert.ok(saleMult(mk, 'card') > m1);
+// executives: hire a real CTO, research earns more; max traits sets every skill to 100
+mk.cash = 1e10; const cto = candidates(mk, 'cto')[0];
+const rp0 = rpRateOf(mk); assert.equal(hire(mk, cto), ''); assert.ok(rpRateOf(mk) > rp0 || mk.lab + mk.dc === 0);
+assert.equal(maxTraits(mk, 'cto'), ''); assert.equal(mk.biz.execs.cto!.sk.tech, 100);
+// AI models: need lab GPUs, then train and release with a name
+assert.notEqual(train(mk, 's', true), ''); mk.lab = 4; assert.equal(train(mk, 's', true), '');
+for (let i = 0; i < 200 && mk.biz.training; i++) tick(mk, 1);
+assert.equal(mk.biz.models.length, 1); assert.ok(mk.biz.models[0].open && mk.biz.models[0].name.length > 2);
+// sub-systems: a speed level makes the section faster; the power level lifts the data centre's megawatt limit
+const t1 = cycleTime(mk, 'litho'); assert.ok(buySub(mk, 'litho', 'source')); assert.ok(cycleTime(mk, 'litho') < t1);
+assert.ok(subCost(mk, 'litho', 'source') > 0);
+mk.dc = 50000; const p1 = dcPower(mk); assert.ok(p1.throttle < 1 && p1.mw > 0);
+const g1 = dcGross(mk); assert.ok(buySub(mk, 'dc', 'power')); assert.ok(dcGross(mk) > g1);
+// smart robots: go where output piles up and the next step is short
+const sr = newGame(); sr.zone = 2; sr.st.arch.out = 1; sr.st.dicer.out = 30;
+assert.equal(bestJob(sr), 'dicer'); assert.equal(neediest(sr, 'pwafer'), 'dicer');
+console.log('business checks passed');
+function rpRateOf(x: Game) { x.lab = Math.max(x.lab, 1); return rpRate(x); }
+
+// every business screen renders for a late-game company (smoke test)
+import { marketHtml, talentHtml, stationExtras } from './bizui.ts';
+const ui = newGame(); ui.zone = 9; ui.dc = 2000; ui.lab = 600; ui.cash = 1e12;
+ui.biz.models.push({ name: 'Nova-1 Pro', size: 'l', open: false, q: 85 });
+assert.ok(marketHtml(ui).includes('NVIDIA') && talentHtml(ui).includes('Jensen Huang'));
+for (const k of KEYS) assert.ok(stationExtras(ui, k).includes('Upgrade the systems'));
+assert.ok(stationExtras(ui, 'dc').includes('PUE') && stationExtras(ui, 'lab').includes('Leaderboard'));
+console.log('screens render');
