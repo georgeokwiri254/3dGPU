@@ -1,0 +1,5 @@
+node_modules/
+dist/
+.playwright-mcp/
+# reference image from the web, not ours to publish
+unnamed.webp
