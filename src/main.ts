@@ -16,7 +16,8 @@ const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getEleme
 let game: Game;
 try { const s = localStorage.getItem(SAVE_KEY); game = s ? loadGame(JSON.parse(s)) : newGame(); } catch { game = newGame(); }
 if (giveMillion(game)) setTimeout(() => toast('$1,000,000 added to your cash'), 500);
-const save = () => localStorage.setItem(SAVE_KEY, JSON.stringify(game));
+let leaving = false; // set while resetting or loading a slot, so the page can't save the old game on its way out
+const save = () => { if (!leaving) localStorage.setItem(SAVE_KEY, JSON.stringify(game)); };
 
 function toast(msg: string) {
   const el = Object.assign(document.createElement('div'), { className: 'toast', textContent: msg });
@@ -244,13 +245,38 @@ document.querySelectorAll<HTMLElement>('.modal').forEach(m => m.addEventListener
   if (e.target === m || (e.target as HTMLElement).closest('[data-close]')) m.hidden = true;
 }));
 $('addCash').addEventListener('click', () => { game.cash += 10_000_000; save(); toast('$10,000,000 added to your cash'); });
+// restart with a fresh save; `leaving` stops the autosave, beforeunload and visibility handlers writing the old game back
+const restart = (next: string | null) => { leaving = true; if (next) localStorage.setItem(SAVE_KEY, next); else localStorage.removeItem(SAVE_KEY); location.reload(); };
+// reset needs a second tap (confirm() dialogs are blocked in some installed web apps)
+let resetArmed = 0;
 $('reset').addEventListener('click', () => {
-  if (!confirm('Start a new game? Your progress will be lost.')) return;
-  removeEventListener('beforeunload', save);
-  clearInterval(autosave);
-  localStorage.removeItem(SAVE_KEY);
-  location.reload();
+  if (Date.now() - resetArmed < 4000) { restart(null); return; }
+  resetArmed = Date.now();
+  $('reset').textContent = '⚠️ Tap again to erase your progress and start over';
+  setTimeout(() => { $('reset').textContent = '🔄 Reset game (start over)'; }, 4000);
 });
+// three save slots: save the current game into a slot, or load one (the current game is replaced)
+const SLOTS = 3, slotKey = (i: number) => `${SAVE_KEY}-slot${i}`;
+function renderSlots() {
+  $('slots').innerHTML = Array.from({ length: SLOTS }, (_, i) => {
+    let info = '<small class="muted">Empty</small>';
+    try { const s = JSON.parse(localStorage.getItem(slotKey(i)) ?? 'null'); if (s) info = `<small>${s.label}</small><small class="muted">saved ${new Date(s.at).toLocaleString()}</small>`; } catch { /* broken slot shows as empty */ }
+    const full = !!localStorage.getItem(slotKey(i));
+    return `<div class="dec"><span><b>Slot ${i + 1}</b>${info}</span><button class="buy sm" data-slot="save:${i}">Save here</button><button class="buy sm ghost" data-slot="load:${i}" ${full ? '' : 'disabled'}>Load</button></div>`;
+  }).join('');
+}
+$('slots').addEventListener('click', e => {
+  const b = (e.target as HTMLElement).closest<HTMLElement>('[data-slot]');
+  if (!b) return;
+  const [a, i] = b.dataset.slot!.split(':');
+  if (a === 'save') {
+    localStorage.setItem(slotKey(+i), JSON.stringify({ at: Date.now(), label: `${dateText(game)} · $${fmt(game.cash)} · ${ZONES[game.zone].name}`, game }));
+    toast(`Saved to slot ${+i + 1}`); renderSlots();
+  } else {
+    try { const s = JSON.parse(localStorage.getItem(slotKey(+i))!); save(); restart(JSON.stringify(s.game)); } catch { toast('That slot could not be read'); }
+  }
+});
+$('menuBtn').addEventListener('click', renderSlots);
 
 // ---- simulation clock ----
 let hudT = 0;
@@ -261,7 +287,7 @@ setInterval(() => {
     renderHud();
   }
 }, 100);
-const autosave = setInterval(save, 5000);
+setInterval(save, 5000);
 addEventListener('beforeunload', save);
 document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
 renderHud();
