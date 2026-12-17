@@ -107,15 +107,18 @@ export function createViewer(host: HTMLElement, onInfo: (name: string, text: str
 
   const camera = new THREE.PerspectiveCamera(35, 1, 0.003, 30);
   const controls = new OrbitControls(camera, renderer.domElement);
-  controls.enableDamping = true;
+  controls.enableDamping = true; controls.autoRotateSpeed = 1.2;
 
   let cur: Show | null = null, flow: ReturnType<typeof dataFlow> | null = null;
   const hot = new THREE.Group(); scene.add(hot);
-  const show = (view: View): string => {
-    const sh = BUILT[view] ??= SHOWROOM[view as keyof typeof SHOWROOM]();
+  let model: THREE.Object3D | null = null; // the process machine on show, replaced on every showModel
+  const show = (view: View): string => present(BUILT[view] ??= SHOWROOM[view as keyof typeof SHOWROOM](), view);
+  const present = (sh: Show, view: View | 'model'): string => {
+    if (model && model !== sh.obj) { model.removeFromParent(); model = null; }
     if (!sh.obj.parent) scene.add(sh.obj);
     if (cur && cur.obj !== sh.obj) cur.obj.visible = false;
     cur = sh; sh.obj.visible = true;
+    controls.autoRotate = view === 'model';
     card.cooler.visible = view === 'card';
     if (flow) { flow.obj.removeFromParent(); flow = null; }
     // size everything from the product's footprint
@@ -151,8 +154,19 @@ export function createViewer(host: HTMLElement, onInfo: (name: string, text: str
     renderer.render(scene, camera);
     tags.render(scene, camera);
   };
+  /** A process machine, scaled to 1 m, with the product flowing in on the left and out on the right. */
+  const showModel = (obj: THREE.Object3D, spots: { name: string; text: string }[]) => {
+    const b = new THREE.Box3().setFromObject(obj), size = b.getSize(new THREE.Vector3()), c = b.getCenter(new THREE.Vector3());
+    const k = 1 / Math.max(size.x, size.y, size.z, 1e-6), h = size.y * k;
+    const g = new THREE.Group(); obj.scale.multiplyScalar(k); obj.position.set(-c.x * k, -b.min.y * k, -c.z * k); g.add(obj);
+    const y = Math.min(0.5, h * 0.55), V = (x: number, yy: number, z: number) => new THREE.Vector3(x, yy, z);
+    present({ obj: g, cam: V(1.5, 1.1 + h * 0.3, 2.0), target: V(0, h * 0.45, 0), spec: '',
+      flows: [[V(-0.7, 0.05, 0.3), V(-0.4, y, 0.12), V(0, y, 0), V(0.4, y, 0.12), V(0.7, 0.05, 0.3)]],
+      spots: [S(-0.62, 0.1, 0.3, spots[0].name, spots[0].text), S(0, Math.max(h * 0.75, 0.3), 0, spots[1].name, spots[1].text), S(0.62, 0.1, 0.3, spots[2].name, spots[2].text)] }, 'model');
+    model = g;
+  };
   return {
-    show,
+    show, showModel,
     start() { if (!raf) raf = requestAnimationFrame(frame); },
     stop() { cancelAnimationFrame(raf); raf = 0; }, // no GPU work while closed
   };

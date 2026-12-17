@@ -1,5 +1,6 @@
 import { createWorld } from './world.ts';
 import { PROCESSES, STATION_INFO } from './process.ts';
+import { MODELS } from './tools3d.ts';
 import { marketHtml, talentHtml, stationExtras, financeHtml } from './bizui.ts';
 import { listDivision, takePrivate, type Div } from './finance.ts';
 import { apply as applyDecision } from './execs.ts';
@@ -28,6 +29,7 @@ const world = createWorld($('stage'), game, {
   onSell() { renderHud(); },
   onChange() { renderHud(); },
   onStation(k) { showStation(k); },
+  onProcess(sec, j) { void showProcess(sec, j); },
   onUnlock(z) { toast(`${ZONES[z].name} unlocked!`); world.sync(); save(); renderHud(); },
 });
 
@@ -125,12 +127,42 @@ function showStation(k: Key) {
 
 // ---- full-screen GPU viewer (its 3D code loads on first open) ----
 let viewer: Awaited<ReturnType<typeof import('./viewer.ts')['createViewer']>> | undefined;
+const loadViewer = async () => viewer ??= (await import('./viewer.ts')).createViewer($('gpuStage'), (name, text) => { $('gpuInfo').innerHTML = `<b>${name}</b><span>${text}</span>`; $('gpuInfo').hidden = false; });
+/** Product mode (the showroom) or process mode (one machine of a production line, opened by tapping it on the floor). */
+const viewerMode = (proc: boolean) => {
+  $('gpuView').hidden = false; $('gpuInfo').hidden = true;
+  document.querySelector<HTMLElement>('#gpuView .views:not(.steps)')!.hidden = proc; $('procSteps').hidden = !proc;
+  if (!proc) $('gpuTitle').textContent = 'Product showroom';
+};
+const clean = (t: string) => t.replace(/\s*\(.*?\)/g, '');
+/** Explain one process step: its machine in 3D, what goes in, what it does, what comes out, and the whole line as tappable steps. */
+async function showProcess(sec: number, j: number) {
+  const p = PROCESSES[sec], [title, text, key] = p.steps[j], make = MODELS[key];
+  if (!make) return;
+  viewerMode(true);
+  const v = await loadViewer(); v.start();
+  const prev = p.steps[j - 1], next = p.steps[j + 1];
+  v.showModel(make(), [
+    { name: `In: ${prev ? clean(prev[0]) : 'start of the line'}`, text: prev ? `Arrives from the step before: ${prev[1]}` : p.intro },
+    { name: title, text },
+    { name: `Out: ${next ? clean(next[0]) : 'next section'}`, text: next ? `Goes on to the next step: ${next[1]}` : 'The finished output leaves this section and is carried to the next one on the factory floor.' },
+  ]);
+  $('gpuTitle').textContent = clean(title);
+  $('gpuSpecs').innerHTML = `<b>${p.name.replace(/^\d+\.\s*/, '')} · step ${j + 1} of ${p.steps.length}</b><br>${text}`;
+  $('procSteps').innerHTML = p.steps.map(([t], i) => `<button data-proc="${sec}:${i}" class="${i === j ? 'on' : ''}">${i + 1}. ${clean(t)}</button>`).join('<span class="arrow">→</span>');
+  $('procSteps').querySelector('.on')?.scrollIntoView({ inline: 'center', block: 'nearest' });
+}
+$('procSteps').addEventListener('click', e => {
+  const b = (e.target as HTMLElement).closest<HTMLElement>('[data-proc]');
+  if (b) { const [s, i] = b.dataset.proc!.split(':'); void showProcess(+s, +i); }
+});
 $('gpuBtn').addEventListener('click', async () => {
-  $('gpuView').hidden = false;
+  viewerMode(false);
   VIEW_SPECS.card = `${RESEARCH.gpu.tiers[game.res.gpu].name}: ${RESEARCH.gpu.tiers[game.res.gpu].spec}`;
-  if (document.querySelector('#gpuView [data-view="card"]')!.classList.contains('on')) $('gpuSpecs').innerHTML = VIEW_SPECS.card;
-  viewer ??= (await import('./viewer.ts')).createViewer($('gpuStage'), (name, text) => { $('gpuInfo').innerHTML = `<b>${name}</b><span>${text}</span>`; $('gpuInfo').hidden = false; });
-  viewer.start();
+  const v = await loadViewer(); v.start();
+  const on = document.querySelector<HTMLElement>('#gpuView .views:not(.steps) .on')?.dataset.view ?? 'card'; // back from a machine to the product
+  const spec = v.show(on as import('./viewer.ts').View);
+  $('gpuSpecs').innerHTML = VIEW_SPECS[on] ?? spec;
 });
 $('gpuClose').addEventListener('click', () => { $('gpuView').hidden = true; viewer?.stop(); });
 document.querySelector('#gpuView .views')!.addEventListener('click', e => {

@@ -79,7 +79,7 @@ const STEP_SIZE = 1.1;
 // steps that show the product itself rather than a machine: drawn small, on a workbench
 const PRODUCT_STEP = /^(gpuDie|dramWafer|hbmStack|cowos|gpuPkg|sxm|pcbBare|coolerExploded|boxed|cpuDie|chiplets|cpuPkg|ihs|cpuVariants|socDie|wafer|fanout|pop|phoneBoard|mcuDie|wafer200|waferTiny|innerLayer|boardFinish|pc\d|wells|fins|gate|sd|contacts|beol|pads|robotMotors|robotSensors|robotBattery|robotBrain)$/; // footprint of each process machine (metres); the conveyor shows between them
 
-export interface WorldHooks { onSell(cash: number): void; onUnlock(zone: number): void; onChange(): void; onStation?(k: Key): void }
+export interface WorldHooks { onSell(cash: number): void; onUnlock(zone: number): void; onChange(): void; onStation?(k: Key): void; onProcess?(sec: number, step: number): void }
 
 export function createWorld(container: HTMLElement, game: Game, hooks: WorldHooks) {
   const mobile = matchMedia('(pointer: coarse)').matches;
@@ -428,15 +428,15 @@ export function createWorld(container: HTMLElement, game: Game, hooks: WorldHook
   unlockFill.rotation.x = -Math.PI / 2;
 
   // ---- every real process step, in 3D, inside its own section ----
-  const hallSpots: THREE.Vector3[] = [];
+  const hallSpots: THREE.Vector3[] = [], hallSteps: THREE.Object3D[] = [];
   // step j sits on row floor(j / per); odd rows run back the other way so the flow snakes
   const stepAt = (l: typeof PROC_LINES[number], j: number) => {
     const [, , x, z, dx, dz, rx, rz, per] = l, row = Math.floor(j / per), c = row % 2 ? per - 1 - (j % per) : j % per;
     return V(x + dx * c + rx * row, z + dz * c + rz * row);
   };
   const procQueue = [
-    ...CELLS.flatMap(([k, sec, x, z], ci) => PROCESSES[sec].steps.map(([title, , key], j) => ({ li: -1 - ci, k, key, title, n: j + 1, at: cellAt(PROCESSES[sec].steps.length, j).add(V(x, z)), head: j === 0 ? 'cell' : '' }))),
-    ...PROC_LINES.flatMap((l, li) => PROCESSES[l[0]].steps.map(([title, , key], j) => ({ li, k: l[1], key, title, n: j + 1, at: stepAt(l, j), head: j === 0 ? PROCESSES[l[0]].name : '' }))),
+    ...CELLS.flatMap(([k, sec, x, z], ci) => PROCESSES[sec].steps.map(([title, , key], j) => ({ sec, j, li: -1 - ci, k, key, title, n: j + 1, at: cellAt(PROCESSES[sec].steps.length, j).add(V(x, z)), head: j === 0 ? 'cell' : '' }))),
+    ...PROC_LINES.flatMap((l, li) => PROCESSES[l[0]].steps.map(([title, , key], j) => ({ sec: l[0], j, li, k: l[1], key, title, n: j + 1, at: stepAt(l, j), head: j === 0 ? PROCESSES[l[0]].name : '' }))),
   ];
   // a working production line: conveyor through every machine, a robot arm at each one, products riding the belt
   interface Line { path: THREE.Vector3[]; len: number; items: THREE.Object3D[] }
@@ -503,11 +503,12 @@ export function createWorld(container: HTMLElement, game: Game, hooks: WorldHook
       add(new THREE.BoxGeometry(0.005, 0.15, 0.21), neon(ACID, 0.9), W / 2 + 0.047, 0.85, D / 2 - 0.16, obj).castShadow = false;
     }
     obj.position.set(h.at.x, 0, h.at.z);
+    obj.userData.step = [h.sec, h.j]; // a tap on it explains this process step
     scene.add(obj);
     if (h.li < 0) { // part of the station itself: tapping it opens the station, and it hides with the station
       const v = views[h.k], local = obj.position.clone().sub(v.group.position);
       obj.position.copy(local); v.body.add(obj);
-    } else hallSpots.push(h.at);
+    } else { hallSpots.push(h.at); hallSteps.push(obj); }
     const back = h.li < 0 && h.at.z < SPOTS[h.k].pos.z, name = h.title.replace(/\s*\(.*?\)/g, '');
     label(name, 'step-tag', h.li < 0 ? views[h.k].body : scene, h.li < 0 ? h.at.x - SPOTS[h.k].pos.x : h.at.x, 0.05, (h.li < 0 ? h.at.z - SPOTS[h.k].pos.z : h.at.z) + (back ? -0.7 : 0.7));
     if (h.head) { if (h.li >= 0) label(`▶ ${h.head}`, 'flow-tag', scene, h.at.x, 1.6, h.at.z); buildLine(h.li); }
@@ -703,8 +704,13 @@ export function createWorld(container: HTMLElement, game: Game, hooks: WorldHook
     const r = renderer.domElement.getBoundingClientRect();
     ndc.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1);
     ray.setFromCamera(ndc, camera);
-    const k = KEYS.filter(k => unlocked(game, k)).map(k => ({ k, d: ray.intersectObject(views[k].body, true)[0]?.distance ?? Infinity })).sort((a, b) => a.d - b.d)[0];
-    if (k && k.d < Infinity) hooks.onStation(k.k);
+    const hits = KEYS.filter(k => unlocked(game, k)).map(k => ({ k, hit: ray.intersectObject(views[k].body, true)[0] }))
+      .concat(ray.intersectObjects(hallSteps, true).slice(0, 1).map(hit => ({ k: 'dc' as Key, hit })))
+      .filter(h => h.hit).sort((a, b) => a.hit!.distance - b.hit!.distance);
+    if (!hits[0]) return;
+    // a process machine explains its step; the rest of a station opens the station
+    for (let o: THREE.Object3D | null = hits[0].hit!.object; o; o = o.parent) if (o.userData.step && hooks.onProcess) { hooks.onProcess(...o.userData.step as [number, number]); return; }
+    hooks.onStation(hits[0].k);
   };
   const joyEnd = (e: PointerEvent) => {
     if (e.pointerId !== joy.id) return;
