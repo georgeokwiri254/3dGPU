@@ -51,17 +51,31 @@ const ZONE_FLOOR: [number, number, number, number, number][] = [ // x0, z0, x1, 
   [0, 14, 11, 25, 0x14160c], [11, 14, 23, 25, 0x120c1a],    // 8 robotics, 9 frontier lab
 ];
 const BOUNDS = { x0: -12, x1: 23, z0: -9, z1: 36 };
-// Each section's real process steps stand as 3D models inside that section's own area, in order, with arrows
-// showing the flow. [PROCESSES index, station, first x, first z, step along a row (dx, dz), next row offset (dx, dz), steps per row]
+// Every production station IS its real process: a U-shaped cell of machines in order (product enters at the
+// south-west, flows east along the front row, turns, comes back along the back row and leaves at the north-west).
+// [station, PROCESSES index, cell centre x, z]. Pads sit at the cell's entrance and exit.
+const CELLS: [Key, number, number, number][] = [
+  ['arch', 1, -6, -4], ['wafers', 0, 8, -6.95], ['litho', 2, 9, -2.6], ['dicer', 3, 19.6, 1.0], ['assembly', 5, 12, 9],
+  ['cpufab', 6, -6, 19.5], ['mcufab', 8, -7.5, 30.5], ['socfab', 7, 0.5, 30.5], ['mobo', 9, 10, 30.5], ['pcline', 10, 19, 30.5], ['robots', 12, 6, 19.5],
+];
+const CELL_STEP = 1.2, CELL_ROW = 0.95; // machine spacing along a row; rows sit this far either side of the centre
+/** Step j of a cell, relative to its centre. */
+const cellAt = (n: number, j: number) => {
+  const per = Math.ceil(n / 2), x0 = -(per - 1) * CELL_STEP / 2;
+  return j < per ? V(x0 + j * CELL_STEP, CELL_ROW) : V(x0 + (per - 1 - (j - per)) * CELL_STEP, -CELL_ROW);
+};
+for (const [k, sec, x, z] of CELLS) {
+  const n = PROCESSES[sec].steps.length, per = Math.ceil(n / 2), sp = SPOTS[k], west = x - (per - 1) * CELL_STEP / 2 - 1.55;
+  sp.pos = V(x, z);
+  sp.size = [(per - 1) * CELL_STEP + 1, CELL_ROW * 2 + 1];
+  if (sp.inPad) sp.inPad = V(west, z + CELL_ROW);
+  if (sp.outPad) sp.outPad = sp.inPad ? V(west, z - CELL_ROW) : V(west, z);
+}
+const CELL_OF = Object.fromEntries(CELLS.map(c => [c[0], c])) as Partial<Record<Key, typeof CELLS[number]>>;
+// sections without a cell (data centre, frontier lab) keep a line of exhibits along a free edge:
+// [PROCESSES index, station, first x, first z, step along a row (dx, dz), next row offset (dx, dz), steps per row]
 const PROC_LINES: [number, Key, number, number, number, number, number, number, number][] = [
-  [1, 'arch', -11.1, 1.9, 1.25, 0, 0, 0, 8],
-  [2, 'litho', 2.7, -1.2, 1.25, 0, 0, 1.55, 5], [0, 'wafers', 2.7, 2.0, 1.25, 0, 0, 1.55, 4],
-  [3, 'dicer', 22.25, -2.6, 0, 1.12, 0, 0, 9],
-  [4, 'dc', -9.9, 12.5, 1.2, 0, 0, 0, 7], [11, 'dc', -11.4, 5.3, 0, 1.02, 0, 0, 7],
-  [5, 'assembly', 7.0, 12.4, 1.15, 0, 0, 0, 6],
-  [6, 'cpufab', -11.3, 24.0, 1.2, 0, 0, 0, 7], [12, 'robots', 0.8, 24.0, 1.2, 0, 0, 0, 7], [13, 'lab', 16.4, 24.0, 1.2, 0, 0, 0, 6],
-  [8, 'mcufab', -11.3, 35.3, 1.12, 0, 0, 0, 7], [7, 'socfab', -3.4, 35.3, 1.12, 0, 0, 0, 6],
-  [9, 'mobo', 5.6, 35.3, 1.05, 0, 0, 0, 8], [10, 'pcline', 13.9, 35.3, 1.05, 0, 0, 0, 9],
+  [4, 'dc', -9.9, 12.5, 1.2, 0, 0, 0, 7], [11, 'dc', -11.4, 5.3, 0, 1.02, 0, 0, 7], [13, 'lab', 16.4, 24.0, 1.2, 0, 0, 0, 6],
 ];
 const STEP_SIZE = 0.86; // footprint of each process machine (metres); the conveyor shows between them
 
@@ -353,7 +367,7 @@ export function createWorld(container: HTMLElement, game: Game, hooks: WorldHook
     scene.add(pads);
     const body = new THREE.Group(); // rebuilt when the machine changes generation
     group.add(body);
-    const anim = buildMachine(k, body);
+    const anim = CELL_OF[k] ? () => {} : buildMachine(k, body); // cell stations are their process machines (built below)
     const title = label('', 'st-tag', group, 0, k === 'litho' ? 3.7 : 2.6, 0);
     const v: StationView = { group, body, title, inPiles: {}, anim, pads };
     if (spot.outPad && def.makes) {
@@ -404,13 +418,18 @@ export function createWorld(container: HTMLElement, game: Game, hooks: WorldHook
     const [, , x, z, dx, dz, rx, rz, per] = l, row = Math.floor(j / per), c = row % 2 ? per - 1 - (j % per) : j % per;
     return V(x + dx * c + rx * row, z + dz * c + rz * row);
   };
-  const procQueue = PROC_LINES.flatMap((l, li) => PROCESSES[l[0]].steps.map(([title, , key], j) => ({ li, k: l[1], key, title, n: j + 1, at: stepAt(l, j), head: j === 0 ? PROCESSES[l[0]].name : '' })));
+  const procQueue = [
+    ...CELLS.flatMap(([k, sec, x, z], ci) => PROCESSES[sec].steps.map(([title, , key], j) => ({ li: -1 - ci, k, key, title, n: j + 1, at: cellAt(PROCESSES[sec].steps.length, j).add(V(x, z)), head: j === 0 ? 'cell' : '' }))),
+    ...PROC_LINES.flatMap((l, li) => PROCESSES[l[0]].steps.map(([title, , key], j) => ({ li, k: l[1], key, title, n: j + 1, at: stepAt(l, j), head: j === 0 ? PROCESSES[l[0]].name : '' }))),
+  ];
   // a working production line: conveyor through every machine, a robot arm at each one, products riding the belt
   interface Line { path: THREE.Vector3[]; len: number; items: THREE.Object3D[] }
   const lines: Line[] = [];
   const BELT = std(0x1b1f24, 0.4, 0.6);
   function buildLine(li: number) {
-    const l = PROC_LINES[li], n = PROCESSES[l[0]].steps.length, path = Array.from({ length: n }, (_, j) => stepAt(l, j));
+    const cell = li < 0 ? CELLS[-1 - li] : null, l = cell ? null : PROC_LINES[li];
+    const sec = cell ? cell[1] : l![0], k = cell ? cell[0] : l![1], n = PROCESSES[sec].steps.length;
+    const path = Array.from({ length: n }, (_, j) => cell ? cellAt(n, j).add(V(cell[2], cell[3])) : stepAt(l!, j));
     let len = 0;
     for (let j = 0; j + 1 < n; j++) {
       const a = path[j], b = path[j + 1], d = a.distanceTo(b), yaw = Math.atan2(b.x - a.x, b.z - a.z);
@@ -418,10 +437,14 @@ export function createWorld(container: HTMLElement, game: Game, hooks: WorldHook
       const seg = add(new THREE.BoxGeometry(0.36, 0.07, d), BELT, (a.x + b.x) / 2, 0.035, (a.z + b.z) / 2); seg.rotation.y = yaw;
       for (const side of [-0.19, 0.19]) { const rail = add(new THREE.BoxGeometry(0.03, 0.03, d), neon(CYAN, 0.6), (a.x + b.x) / 2 + Math.cos(yaw) * side, 0.08, (a.z + b.z) / 2 - Math.sin(yaw) * side); rail.rotation.y = yaw; rail.castShadow = false; }
     }
-    // the arm stands behind each machine (north side, or east of a north-south line) and reaches over it
-    const along = path[1] ? path[1].clone().sub(path[0]).normalize() : V(1, 0), back = Math.abs(along.x) > 0.5 ? V(0, -0.62) : V(0.62, 0);
-    path.forEach((p, j) => { const a = makeArm(p.x + back.x, p.z + back.z, li * 0.7 + j * 1.3, Math.atan2(-back.x, -back.z)); a.base.scale.setScalar(0.5); procArms.push(a); });
-    const it = STATIONS[l[1]].makes ?? 'card', items: THREE.Object3D[] = [];
+    if (cell) { // robot arms stand in the cell's centre aisle, each serving the machines on both rows
+      const per = Math.ceil(n / 2);
+      for (let c = 0; c < per; c++) { const a = makeArm(cell[2] + cellAt(n, c).x, cell[3], k.length + c * 1.3); a.base.scale.setScalar(0.55); procArms.push(a); }
+    } else { // exhibit lines: the arm stands behind each machine
+      const along = path[1] ? path[1].clone().sub(path[0]).normalize() : V(1, 0), back = Math.abs(along.x) > 0.5 ? V(0, -0.62) : V(0.62, 0);
+      path.forEach((p, j) => { const a = makeArm(p.x + back.x, p.z + back.z, li * 0.7 + j * 1.3, Math.atan2(-back.x, -back.z)); a.base.scale.setScalar(0.5); procArms.push(a); });
+    }
+    const it = STATIONS[k].makes ?? 'card', items: THREE.Object3D[] = [];
     for (let i = 0; i < 4; i++) { const o = makeItem(it === 'humanoid' || it === 'pc' ? 'chip' : it); o.scale.multiplyScalar(0.7); scene.add(o); items.push(o); }
     lines.push({ path, len, items });
   }
@@ -448,9 +471,12 @@ export function createWorld(container: HTMLElement, game: Game, hooks: WorldHook
     const c = box.getCenter(new THREE.Vector3());
     obj.position.set(h.at.x - c.x * k, 0.02 - box.min.y * k, h.at.z - c.z * k);
     scene.add(obj);
-    label(`<b>${h.n}</b> ${h.title}`, 'step-tag', scene, h.at.x, 0.05, h.at.z + 0.6);
-    if (h.head) { label(`▶ ${h.head}`, 'flow-tag', scene, h.at.x, 1.6, h.at.z); buildLine(h.li); }
-    hallSpots.push(h.at);
+    if (h.li < 0) { // part of the station itself: tapping it opens the station, and it hides with the station
+      const v = views[h.k], local = obj.position.clone().sub(v.group.position);
+      obj.position.copy(local); v.body.add(obj);
+    } else hallSpots.push(h.at);
+    label(h.title, 'step-tag', h.li < 0 ? views[h.k].body : scene, h.li < 0 ? h.at.x - SPOTS[h.k].pos.x : h.at.x, 0.05, (h.li < 0 ? h.at.z - SPOTS[h.k].pos.z : h.at.z) + 0.55);
+    if (h.head) { if (h.li >= 0) label(`▶ ${h.head}`, 'flow-tag', scene, h.at.x, 1.6, h.at.z); buildLine(h.li); }
   }
 
   // ---- industrial robot arms: one works at every process, a second joins at level 5 ----
@@ -479,8 +505,8 @@ export function createWorld(container: HTMLElement, game: Game, hooks: WorldHook
     armSig = sig;
     for (const a of arms.splice(0)) scene.remove(a.base);
     KEYS.forEach((k, i) => {
-      const sp = SPOTS[k], half = sp.size[0] / 2 + 0.45;
-      for (let n = 0; n < want[i]; n++) arms.push(makeArm(sp.pos.x + (n ? half : -half), sp.pos.z - 0.2, i + n * 1.7));
+      const sp = SPOTS[k], east = sp.pos.x + sp.size[0] / 2 + 0.5; // at the far end of the cell, where the line turns
+      for (let n = 0; n < want[i]; n++) arms.push(makeArm(east, sp.pos.z + (n ? 0.65 : -0.65), i + n * 1.7, -Math.PI / 2));
     });
   }
   function animateArms(t: number) {
@@ -541,7 +567,7 @@ export function createWorld(container: HTMLElement, game: Game, hooks: WorldHook
 
   // engineers at the architecture desks (more as the lab is upgraded)
   const engineers: Person[] = [];
-  const ENGINEER_SPOTS = [V(-9, -3.3), V(-5, -3.3), V(-8.2, -3.3), V(-5.8, -3.3)];
+  const ENGINEER_SPOTS = [V(-8.6, -2.1)];
   function syncEngineers() {
     const want = 1;
     while (model && engineers.length < want) {
@@ -885,9 +911,6 @@ export function createWorld(container: HTMLElement, game: Game, hooks: WorldHook
   function syncLitho() {
     if (shownTier !== lithoTier(game)) {
       shownTier = lithoTier(game);
-      const v = views.litho;
-      v.body.clear();
-      v.anim = buildMachine('litho', v.body);
       for (const e of extraLitho.splice(0)) scene.remove(e.group); // rebuilt below in the new generation
     }
     while (extraLitho.length < machines(game, 'litho') - 1) { // extra scanners in the empty bay north-east of the fab
