@@ -438,3 +438,27 @@ office.drawWall(game, design, evalFor(game, design));
 
 // installable PWA + offline play; only in the built game, so the dev server never serves stale files
 if (import.meta.env.PROD && 'serviceWorker' in navigator) navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`);
+
+// ---- Update button: every build has a new hashed script name, so compare ours with the live page's ----
+const BUILD_RE = /assets\/index-[\w-]+\.js/;
+const myBuild = [...document.scripts].map(s => s.src.match(BUILD_RE)?.[0]).find(Boolean);
+const updateBtn = $<HTMLButtonElement>('update');
+$('version').textContent = myBuild ? `Version ${myBuild.slice(13, -3)}` : 'Development version';
+async function checkForUpdate(manual = false) {
+  if (!myBuild) { if (manual) toast('Updates are checked in the installed game, not the dev server'); return; }
+  try {
+    const html = await (await fetch(`${import.meta.env.BASE_URL}?check=${Date.now()}`, { cache: 'no-store' })).text();
+    const live = html.match(BUILD_RE)?.[0];
+    if (live && live !== myBuild) {
+      if (updateBtn.hidden) toast('A new version is available: tap ⟳ Update');
+      updateBtn.hidden = false;
+    } else if (manual) toast('You have the latest version');
+  } catch {
+    if (manual) toast('Offline: cannot check for updates right now');
+  }
+}
+updateBtn.addEventListener('click', () => { save(); updateBtn.textContent = 'Updating…'; location.reload(); }); // progress is saved first
+$('checkUpdate').addEventListener('click', () => checkForUpdate(true));
+checkForUpdate();
+setInterval(checkForUpdate, 10 * 60e3);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) checkForUpdate(); });

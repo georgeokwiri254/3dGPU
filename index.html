@@ -24,6 +24,7 @@
     <div class="stat rp"><small>Research</small><b id="rp"></b></div>
     <div class="speed" role="group" aria-label="Game speed">
       <button data-speed="0" aria-label="Pause">❚❚</button><button data-speed="1">1×</button><button data-speed="3">3×</button><button data-speed="8">8×</button>
+      <button id="update" class="update" hidden title="A new version of the game is available">⟳ Update</button>
     </div>
     <nav class="topnav" aria-label="Company">
       <button class="proc" data-tab="design" data-view="overview">◈ GPU Architecture</button>
@@ -134,6 +135,8 @@
       <h2>News</h2>
       <ol id="log"></ol>
       <button id="new" class="ghost">New game</button>
+      <button id="checkUpdate" class="ghost">Check for updates</button>
+      <p class="muted" id="version"></p>
     </section>
   </aside>
 

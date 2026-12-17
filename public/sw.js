@@ -9,10 +9,10 @@ self.addEventListener('activate', e => {
 });
 self.addEventListener('fetch', e => {
   const req = e.request;
-  if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
+  if (req.method !== 'GET' || new URL(req.url).origin !== location.origin || req.cache === 'no-store') return; // update checks go straight to the network
   const put = res => { if (res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(req, copy)); } return res; };
   if (req.mode === 'navigate') {
-    e.respondWith(fetch(req).then(put).catch(() => caches.match(req).then(r => r ?? caches.match('./'))));
+    e.respondWith(fetch(req.url, { cache: 'no-cache' }).then(put).catch(() => caches.match(req).then(r => r ?? caches.match('./'))));
   } else {
     e.respondWith(caches.match(req).then(r => r ?? fetch(req).then(put)));
   }
