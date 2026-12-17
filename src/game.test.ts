@@ -117,8 +117,9 @@ assert.ok(!buyResearch(nd, 'gpu'));
 nd.rp = resCost(nd, 'gpu').rp; nd.market.card = 1;
 const cardBefore = priceOf(nd, 'card');
 assert.ok(buyResearch(nd, 'gpu')); assert.equal(nd.res.gpu, 1); assert.ok(priceOf(nd, 'card') > cardBefore);
-// research is locked before the lab opens, and old saves gain the new fields
-const early = newGame(); early.rp = 1e9; early.cash = 1e9; assert.ok(!buyResearch(early, 'hbm'));
+// research needs research points; rented data centre GPUs earn them before the lab opens
+const early = newGame(); early.cash = 1e9; assert.ok(!buyResearch(early, 'hbm'));
+early.dc = 100; early.zone = 4; tick(early, 20); assert.ok(early.rp >= 199 && buyResearch(early, 'hbm'));
 assert.equal(loadGame({ cash: 5 } as Partial<Game>).res.model, 0);
 
 // consumer lines: microcontrollers feed motherboards; a gaming PC needs a motherboard, a CPU and a graphics card

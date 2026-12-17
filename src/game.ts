@@ -135,6 +135,8 @@ export const workerCap = (g: Game) => 3 + Math.floor(g.up.wspeed / 2) + g.up.wca
 export const dcIncome = (g: Game) => g.dc * DC_INCOME * (1 + g.up.dc * 0.15) * g.rent * resMult(g, 'gpu') * resMult(g, 'hbm') * resMult(g, 'model') * resMult(g, 'sw');
 /** Research points a second from GPUs training models in the lab. */
 export const labRP = (g: Game) => g.lab * (1 + g.up.lab * 0.2) * (1 + g.res.model * 0.5);
+export const DC_RP = 0.1; // research points a second per rented-out data centre GPU (customers' workloads teach you what to build next)
+export const rpRate = (g: Game) => labRP(g) + g.dc * DC_RP;
 export const upCost = (g: Game, u: Up) => Math.round(UPGRADES[u].base * 1.7 ** g.up[u]);
 /** Lithography machine generations; the scanner upgrade level moves through them. Finer nodes make every chip worth more. */
 export const LITHO_TIERS = [
@@ -172,7 +174,7 @@ export function tick(g: Game, dt: number, rand: () => number = Math.random) {
   }
   const income = dcIncome(g) * dt;
   g.cash += income; g.earned += income;
-  g.rp += labRP(g) * dt;
+  g.rp += rpRate(g) * dt;
   // market prices drift, pulled back towards normal
   for (const it of SELLABLE) {
     const m = g.market[it] + (rand() - 0.5) * 0.08 * Math.sqrt(dt) + (1 - g.market[it]) * 0.02 * dt;
@@ -355,7 +357,7 @@ export const ROADMAP: { stage: string; steps: { name: string; s: RoadStatus; se?
 ];
 
 /**
- * Research: the Frontier AI lab's GPUs earn research points (RP); spend RP and cash to move a track to its next tier.
+ * Research: data centre GPUs (slowly) and the Frontier AI lab's GPUs (fast) earn research points (RP); spend RP and cash to move a track to its next tier.
  * Tier 0 of each track is what you start with. Specs are the real chips each tier stands for (est. = announced, not shipped).
  */
 export type Track = 'gpu' | 'hbm' | 'sw' | 'cpu' | 'robot' | 'fab' | 'model';
@@ -421,7 +423,7 @@ export function resMult(g: Game, t: Track) { return 1 + g.res[t] * RESEARCH[t].b
 export const resCost = (g: Game, t: Track) => ({ rp: Math.round(200 * 3 ** g.res[t]), cash: Math.round(50000 * 3 ** g.res[t]) });
 export function buyResearch(g: Game, t: Track): boolean {
   const c = resCost(g, t);
-  if (g.zone < STATIONS.lab.zone || g.res[t] >= RESEARCH[t].tiers.length - 1 || g.rp < c.rp || g.cash < c.cash) return false;
+  if (g.res[t] >= RESEARCH[t].tiers.length - 1 || g.rp < c.rp || g.cash < c.cash) return false;
   g.rp -= c.rp; g.cash -= c.cash; g.res[t]++;
   return true;
 }
