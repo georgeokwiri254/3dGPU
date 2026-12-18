@@ -230,7 +230,7 @@ details.proc ol b { color: #fff; }
 .viewer header #procUp { margin-right: 8px; padding: 9px 14px; font-size: 14px; }
 .viewer header #procUp[hidden] { display: none; }
 /* mini map while walking with the joystick */
-.minimap { display: none; position: fixed; right: 10px; top: calc(max(10px, env(safe-area-inset-top)) + 150px); width: 120px; height: 150px; z-index: 3; pointer-events: none;
+.minimap { display: none; position: fixed; right: 10px; top: calc(max(10px, env(safe-area-inset-top)) + 150px); width: 110px; height: 172px; z-index: 3; pointer-events: none;
   border-radius: 14px; background: rgba(4, 8, 14, 0.78); border: 1px solid rgba(0, 229, 255, 0.45); box-shadow: 0 0 18px rgba(0, 229, 255, 0.25); backdrop-filter: blur(4px); }
 .minimap.on { display: block; }
 .minimap span, .minimap .me { position: absolute; transform: translate(-50%, -50%); font-size: 15px; line-height: 1; }

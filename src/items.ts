@@ -105,23 +105,57 @@ export function bake(root: THREE.Object3D) {
   return out;
 }
 
-// humanoid robot product: the same modern robot as the factory robots, shrunk to item size
+// humanoid robot product: the same modern robot as the factory robots, shrunk to item size, shipped in a crate
 function humanoid() {
-  const g = new THREE.Group(), h = buildHumanoid();
+  const h = buildHumanoid();
   h.pose(0, false, false);
   h.root.scale.setScalar(0.065);
-  g.add(h.root);
-  // shipped standing in a crate: cardboard sides, a clear window at the front, a pallet-strap band
-  const b = new THREE.Box3().setFromObject(h.root), s = b.getSize(new THREE.Vector3()), c = b.getCenter(new THREE.Vector3());
-  h.root.position.set(-c.x, 0.004 - b.min.y, -c.z);
+  return crate(h.root);
+}
+/** Ships `inner` standing in a crate: cardboard sides, a clear window at the front, a pallet-strap band. */
+function crate(inner: THREE.Object3D, color = 0xb8875a) {
+  const g = new THREE.Group();
+  g.add(inner);
+  const b = new THREE.Box3().setFromObject(inner), s = b.getSize(new THREE.Vector3()), c = b.getCenter(new THREE.Vector3());
+  inner.position.set(-c.x, 0.004 - b.min.y, -c.z);
   const w = s.x + 0.012, ht = s.y + 0.01, d = Math.max(s.z, w * 0.6) + 0.01, t = 0.0025;
-  const card = new THREE.MeshStandardMaterial({ color: 0xb8875a, roughness: 0.9 }), strap = new THREE.MeshStandardMaterial({ color: 0x1b1f24, roughness: 0.6 });
+  const card = new THREE.MeshStandardMaterial({ color, roughness: 0.9 }), strap = new THREE.MeshStandardMaterial({ color: 0x1b1f24, roughness: 0.6 });
   const win = new THREE.MeshPhysicalMaterial({ color: 0xcfe8ff, roughness: 0.05, transparent: true, opacity: 0.18 });
   const p = (gw: number, gh: number, gd: number, m: THREE.Material, x: number, y: number, z: number) => { const o = new THREE.Mesh(new THREE.BoxGeometry(gw, gh, gd), m); o.position.set(x, y, z); g.add(o); };
   p(w, t, d, card, 0, t / 2, 0); p(w, t, d, card, 0, ht, 0); // floor and lid
   p(t, ht, d, card, -w / 2, ht / 2, 0); p(t, ht, d, card, w / 2, ht / 2, 0); p(w, ht, t, card, 0, ht / 2, -d / 2); // sides and back
   p(w, ht, t / 2, win, 0, ht / 2, d / 2); // window
   p(w + 0.002, 0.006, d + 0.002, strap, 0, ht * 0.75, 0);
+  return g;
+}
+// quantum computer: the gold dilution-refrigerator chandelier with its qubit chip, shipped in a wooden crate
+function qpu() {
+  const g = new THREE.Group(), gold = new THREE.MeshStandardMaterial({ color: 0xd9a441, metalness: 1, roughness: 0.25 });
+  const c = (r: number, h: number, y: number) => { const o = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 24), gold); o.position.y = y; g.add(o); };
+  [0.05, 0.043, 0.036, 0.029, 0.022].forEach((r, i) => { c(r, 0.006, 0.2 - i * 0.045); for (let k = 0; k < 6 && i < 4; k++) { const a = k / 6 * Math.PI * 2, o = new THREE.Mesh(new THREE.CylinderGeometry(0.0015, 0.0015, 0.04, 6), gold); o.position.set(Math.cos(a) * r * 0.7, 0.2 - i * 0.045 - 0.022, Math.sin(a) * r * 0.7); g.add(o); } });
+  c(0.012, 0.03, 0.01);
+  return crate(g, 0x9c7a4f);
+}
+/** AR glasses about 14 cm wide: two waveguide lenses, a bridge and temples with the electronics. */
+export function glasses() {
+  const g = new THREE.Group(), frame = plain(0x15171b, 0.3, 0.4), lens = new THREE.MeshPhysicalMaterial({ color: 0x9fd8ff, transparent: true, opacity: 0.4, roughness: 0.08 });
+  const b = (w: number, h: number, d: number, m: THREE.Material, x: number, y: number, z: number) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); g.add(o); };
+  for (const s of [-1, 1]) {
+    b(0.055, 0.035, 0.004, lens, s * 0.034, 0.02, 0);
+    const r = new THREE.Mesh(new THREE.TorusGeometry(0.03, 0.004, 6, 24), frame); r.scale.y = 0.7; r.position.set(s * 0.034, 0.02, 0); g.add(r);
+    b(0.005, 0.012, 0.13, frame, s * 0.066, 0.025, -0.065);
+    b(0.004, 0.006, 0.03, glowMat(0x00e5ff), s * 0.069, 0.027, -0.03);
+  }
+  b(0.016, 0.005, 0.005, frame, 0, 0.03, 0);
+  return g;
+}
+// AR glasses in a white retail box with a printed product shot and a cyan stripe
+function glassesBox() {
+  const g = new THREE.Group();
+  box(g, 0.17, 0.06, 0.09, plain(0xf2f3f5, 0, 0.6));
+  box(g, 0.15, 0.001, 0.07, plain(0x0c0f14, 0.1, 0.5), 0, 0.06);
+  box(g, 0.15, 0.0012, 0.006, glowMat(0x00e5ff), 0, 0.06, 0.03);
+  const gl = glasses(); gl.scale.setScalar(0.9); gl.position.set(0, 0.058, 0.005); g.add(gl);
   return g;
 }
 
@@ -186,7 +220,7 @@ function build() {
   const cardOnly = buildCard(DESIGN).group;
   const cpu = buildCpu().group;
   cpu.position.y = 0.0009;
-  const t: Record<Item, THREE.Object3D> = { mask: photomask(), wafer: wafer(false), pwafer: wafer(true), chip, card: cardOnly, cpu, humanoid: humanoid(), mcu: mcu(), soc: soc(), mobo: mobo(), pc: pc() };
+  const t: Record<Item, THREE.Object3D> = { mask: photomask(), wafer: wafer(false), pwafer: wafer(true), chip, card: cardOnly, cpu, humanoid: humanoid(), mcu: mcu(), soc: soc(), mobo: mobo(), pc: pc(), qpu: qpu(), glasses: glassesBox() };
   for (const k of Object.keys(t) as Item[]) { // scale each product to its real size (largest side, in game metres; people are ~1.2 m)
     const o = bake(t[k]), box = new THREE.Box3().setFromObject(o), size = box.getSize(new THREE.Vector3()), f = REAL[k] / Math.max(size.x, size.y, size.z);
     o.scale.setScalar(f); ITEM_H[k] = size.y * f + 0.002; FOOT[k] = Math.max(size.x, size.z) * f; t[k] = o;
@@ -196,7 +230,7 @@ function build() {
 
 /** Height each item adds to a stack (after enlarging). */
 /** Largest side of each product in game metres (about 0.7 × real, matching the people). */
-const REAL: Record<Item, number> = { wafer: 0.21, pwafer: 0.21, mask: 0.11, chip: 0.075, cpu: 0.05, soc: 0.035, mcu: 0.03, card: 0.22, mobo: 0.21, pc: 0.33, humanoid: 0.85 };
+const REAL: Record<Item, number> = { wafer: 0.21, pwafer: 0.21, mask: 0.11, chip: 0.075, cpu: 0.05, soc: 0.035, mcu: 0.03, card: 0.22, mobo: 0.21, pc: 0.33, humanoid: 0.85, qpu: 0.6, glasses: 0.17 };
 /** Height each item adds to a stack, and its footprint (filled in when the models are built). */
 export const ITEM_H = {} as Record<Item, number>;
 const FOOT = {} as Record<Item, number>;
@@ -216,7 +250,7 @@ export class Pile {
     let y = 0, standing = 0;
     shown.forEach((it, i) => {
       const o = makeItem(it);
-      if (it === 'humanoid' || it === 'pc') { // crates and PC boxes go on a pallet three wide and two high, then the next row behind
+      if (it === 'humanoid' || it === 'pc' || it === 'qpu') { // crates and PC boxes go on a pallet three wide and two high, then the next row behind
         const n = standing++;
         o.position.set((n % 3 - 1) * FOOT[it] * 0.75, Math.floor(n / 3) % 2 * ITEM_H[it], Math.floor(n / 6) * FOOT[it] * 0.6);
       } else {

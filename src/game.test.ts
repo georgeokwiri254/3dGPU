@@ -76,6 +76,9 @@ for (const m of Object.values(g.biz.rivalP)) assert.ok(m >= 0.65 && m <= 1.25);
 assert.equal(loadGame({ cash: 5 }).st.dc.out, 0);
 // offline earnings: half the operating income, at most 8 hours, nothing when losing money
 { const o = newGame(); o.fin.opPS = 10; assert.equal(offlineEarn(o, 100), 500); assert.equal(offlineEarn(o, 1e6), 10 * 8 * 3600 * 0.5); o.fin.opPS = -5; assert.equal(offlineEarn(o, 100), 0); }
+// quantum computers and AR glasses: new sections take real inputs and make sellable products
+{ const q = newGame(); q.zone = 11; assert.ok(consumers(q, 'cpu').includes('qfab') && consumers(q, 'mcu').includes('xr'));
+  q.st.qfab.inbox = { pwafer: 2, cpu: 1 }; for (let i = 0; i < 40; i++) tick(q, 1); assert.ok(q.st.qfab.out >= 1, 'quantum computer built'); }
 // architecture phases follow the lab level
 const p = newGame();
 assert.equal(archPhase(p), 0); p.up.arch = 5; assert.equal(archPhase(p), 2); p.up.arch = 10; assert.equal(archPhase(p), 4);

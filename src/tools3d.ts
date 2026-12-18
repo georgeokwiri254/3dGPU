@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { makeItem } from './items.ts';
+import { makeItem, glasses } from './items.ts';
 import { buildCard, buildRetailBox } from './gpucard.ts';
 import { buildCpu } from './cpu.ts';
 import { DESIGN } from './items.ts';
@@ -293,5 +293,19 @@ export const MODELS: Record<string, () => THREE.Object3D> = {
   pretrain: () => { const g = new THREE.Group(); rack(g, -0.9, 0); rack(g, -0.25, 0); monitor(g, screenTex(c => { c.strokeStyle = '#00e5ff'; c.lineWidth = 2; c.beginPath(); for (let x = 0; x < 256; x += 4) c.lineTo(x, 20 + 120 * Math.exp(-x / 60) + Math.sin(x) * 3); c.stroke(); c.fillStyle = '#fff'; c.font = '12px monospace'; c.fillText('loss ↓  15T tokens', 120, 20); }), 0.75, 0.4, 0, 1.1); return g; },
   finetune: () => { const g = new THREE.Group(); desk(g, 0, 0, screenTex(c => { c.strokeStyle = '#b6ff00'; c.lineWidth = 2; c.beginPath(); for (let x = 0; x < 256; x += 4) c.lineTo(x, 140 - 100 * (1 - Math.exp(-x / 70))); c.stroke(); c.fillStyle = '#fff'; c.font = '12px monospace'; c.fillText('reward ↑', 10, 20); })); return g; },
   evals: () => { const g = new THREE.Group(); monitor(g, screenTex(c => { ['code', 'maths', 'science', 'safety', 'agents'].forEach((n, i) => { c.fillStyle = i === 3 ? '#ff2bd6' : '#00e5ff'; c.fillRect(70, 14 + i * 28, 60 + i * 25, 18); c.fillStyle = '#fff'; c.font = '12px sans-serif'; c.fillText(n, 8, 28 + i * 28); }); }), 0, 0.3, 0, 1.2); return g; },
+  // 15. quantum computer
+  qubitDesign: () => { const g = new THREE.Group(); desk(g, 0, 0, screenTex(c => { c.strokeStyle = '#00e5ff'; c.lineWidth = 3; for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) { const x = 40 + i * 56, y = 30 + j * 48; c.strokeRect(x - 10, y - 10, 20, 20); if (i < 3) { c.beginPath(); c.moveTo(x + 10, y); c.lineTo(x + 46, y); c.stroke(); } } c.fillStyle = '#ffd34d'; c.font = '12px monospace'; c.fillText('transmon 4.8 GHz', 8, 154); })); return g; },
+  qubitDep: () => MODELS.epi(),
+  ebeam: () => { const g = new THREE.Group(); cabinet(g, 1.3, 0.8, 1.1); cyl(g, 0.22, 1.1, M.white, 0, 0.8); cyl(g, 0.16, 0.25, M.steel, 0, 1.9); for (let i = 0; i < 4; i++) cyl(g, 0.24, 0.04, M.dark, 0, 0.95 + i * 0.25); box(g, 0.5, 0.5, 0.05, M.dark, 0.8, 0.8); return g; },
+  qPackage: () => { const g = new THREE.Group(); box(g, 0.7, 0.08, 0.7, M.gold); die(g, 0.25, 0.25, T.gates, 0, 0.08, 0, 0.015); for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; cyl(g, 0.025, 0.5, M.gold, Math.cos(a) * 0.3, 0.08, Math.sin(a) * 0.3, 10); } return g; },
+  dilutionFridge: () => { const g = new THREE.Group(); for (const x of [-0.5, 0.5]) box(g, 0.06, 2.2, 0.06, M.steel, x, 0); box(g, 1.1, 0.06, 0.4, M.steel, 0, 2.2); const r = [0.42, 0.36, 0.3, 0.24, 0.18]; r.forEach((rr, i) => { cyl(g, rr, 0.05, M.gold, 0, 2.05 - i * 0.38); if (i < 4) for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2; cyl(g, 0.012, 0.33, M.gold, Math.cos(a) * rr * 0.7, 2.05 - (i + 1) * 0.38 + 0.05, Math.sin(a) * rr * 0.7, 6); } }); for (let k = 0; k < 10; k++) { const a = k / 10 * Math.PI * 2; cyl(g, 0.006, 1.5, M.gold, Math.cos(a) * 0.12, 0.55, Math.sin(a) * 0.12, 6); } box(g, 0.12, 0.06, 0.12, M.gold, 0, 0.45); return g; },
+  qControl: () => { const g = new THREE.Group(); for (let i = 0; i < 3; i++) rack(g, -0.7 + i * 0.7, 0, 2, i === 1 ? M.mag : M.cyan); return g; },
+  qCalib: () => { const g = new THREE.Group(); desk(g, 0, 0, screenTex(c => { c.strokeStyle = '#ff2bd6'; c.lineWidth = 2; c.beginPath(); for (let x = 0; x < 256; x += 3) c.lineTo(x, 80 - 55 * Math.cos(x / 14) * Math.exp(-x / 220)); c.stroke(); c.fillStyle = '#fff'; c.font = '12px monospace'; c.fillText('Rabi · T1 = 300 µs · 99.9% 2Q gate', 6, 18); })); return g; },
+  qCloud: () => { const g = new THREE.Group(); rack(g, -0.5, 0); ball(g, 0.4, new THREE.MeshBasicMaterial({ color: 0xffd34d, wireframe: true }), 0.5, 0.7, 0); return g; },
+  // 16. AR smart glasses
+  waveguide: () => { const g = new THREE.Group(); cabinet(g, 1.4, 0.8, 1); for (let i = 0; i < 5; i++) { box(g, 0.22, 0.004, 0.16, M.glass, -0.45 + i * 0.22, 0.82, 0); box(g, 0.2, 0.002, 0.12, M.cyan, -0.45 + i * 0.22, 0.825, 0); } return g; },
+  microled: () => { const g = new THREE.Group(); cabinet(g, 1.2, 0.8, 1); wafer(g, T.soc, 0.18, 0, 0.82); for (let i = 0; i < 6; i++) for (let j = 0; j < 6; j++) box(g, 0.02, 0.004, 0.02, [M.cyan, M.mag, M.acid][(i + j) % 3], -0.08 + i * 0.032, 0.83, -0.08 + j * 0.032); return g; },
+  glassesAssembly: () => { const g = new THREE.Group(); cabinet(g, 1.2, 0.8, 0.9); const gl = glasses(); gl.scale.setScalar(4); gl.position.y = 0.85; g.add(gl); for (const s of [-1, 1]) { cyl(g, 0.06, 0.4, M.yellow, s * 0.45, 0.8); } return g; },
+  opticCal: () => { const g = new THREE.Group(); box(g, 0.9, 0.7, 0.6, M.dark); const gl = glasses(); gl.scale.setScalar(4); gl.position.set(0, 0.72, 0.1); g.add(gl); for (const s of [-1, 1]) { cyl(g, 0.05, 0.12, M.black, s * 0.13, 0.82, -0.2).rotation.x = Math.PI / 2; } monitor(g, screenTex(c => { c.strokeStyle = '#00e5ff'; for (let i = 0; i < 8; i++) { c.beginPath(); c.arc(128, 80, 8 + i * 9, 0, 7); c.stroke(); } }), 0.7, 0.7, 0, 0.5); return g; },
   deploy: () => { const g = new THREE.Group(); rack(g, -0.8, 0); rack(g, -0.15, 0); const globe = ball(g, 0.4, new THREE.MeshBasicMaterial({ color: 0x00e5ff, wireframe: true }), 0.7, 0.6, 0); globe.scale.setScalar(1); return g; },
 };

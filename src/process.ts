@@ -132,6 +132,24 @@ export const PROCESSES: { name: string; intro: string; steps: [string, string, s
     ['Evaluation & safety', 'Benchmarks for coding, maths and science, plus red-teaming and safety tests before release.', 'evals'],
     ['Serving', 'The model runs on inference GPUs behind an API and apps, answering millions of requests a day.', 'deploy'],
   ] },
+  { name: '15. Quantum computer', intro: 'A superconducting quantum computer is a chip of qubits cooled colder than outer space and steered by racks of classical electronics.', steps: [
+    ['Qubit chip design', 'Engineers lay out transmon qubits, couplers and readout resonators, and simulate their frequencies so neighbours do not clash.', 'qubitDesign'],
+    ['Superconducting films', 'Aluminium and niobium (or tantalum) films are deposited on a high-purity silicon or sapphire wafer.', 'qubitDep'],
+    ['Josephson junctions', 'An e-beam writer draws nanometre bridges; two angled aluminium evaporations with a thin oxide between form the junction that makes a qubit.', 'ebeam'],
+    ['Package & wiring', 'The qubit die is bump-bonded into a gold-plated sample holder with dozens of coaxial microwave lines.', 'qPackage'],
+    ['Dilution refrigerator', 'The chip hangs at the bottom of the gold "chandelier": stage by stage it cools to about 10 millikelvin, colder than space.', 'dilutionFridge'],
+    ['Control electronics', 'Racks of microwave generators, digitisers and control CPUs send nanosecond pulses to every qubit and read the answers.', 'qControl'],
+    ['Calibration & error correction', 'Every qubit and gate is tuned daily; many physical qubits are combined into one error-corrected logical qubit.', 'qCalib'],
+    ['Quantum cloud', 'Customers send circuits over the cloud for chemistry, materials and optimisation problems; results come back in seconds.', 'qCloud'],
+  ] },
+  { name: '16. AR smart glasses', intro: 'Augmented-reality glasses put a computer, cameras and a see-through display into a frame you can wear all day.', steps: [
+    ['Waveguide optics', 'Glass waveguides with nanometre gratings steer light from a tiny projector into your eye while you still see the world.', 'waveguide'],
+    ['MicroLED display', 'Millions of microscopic LEDs on a chip smaller than a fingernail make a bright, low-power image.', 'microled'],
+    ['Sensors & cameras', 'Cameras, eye tracking, microphones and motion sensors, run by low-power microcontrollers.', 'robotSensors'],
+    ['Compute board', 'A phone-class chip with an AI engine on a tiny board in the temple, with Wi-Fi and Bluetooth.', 'phoneBoard'],
+    ['Frame assembly', 'Optics, display, board and battery are fitted into the frame and sealed.', 'glassesAssembly'],
+    ['Optical calibration', 'Cameras check image sharpness, colour and alignment of both eyes; each pair is tuned before boxing.', 'opticCal'],
+  ] },
 ];
 
 import type { Key } from './game.ts';
@@ -163,4 +181,8 @@ export const STATION_INFO: Record<Key, { does: string; real: string; proc: numbe
     real: 'Motors, gearboxes, sensors (cameras, force and touch) and batteries go into the body. An edge computer runs a vision-language-action model trained in simulation, then tuned on real demonstrations.' },
   lab: { proc: 13, does: 'GPUs here train AI models and earn research points (10× the data centre).',
     real: 'Frontier labs run clusters of tens of thousands of GPUs to pre-train models on trillions of tokens, then fine-tune them with reinforcement learning. The CUDA software stack (cuDNN, NCCL, TensorRT) makes it possible.' },
+  qfab: { proc: 14, does: 'Builds quantum computers from qubit wafers and control CPUs.',
+    real: 'Transmon qubits are patterned on a wafer with e-beam Josephson junctions, packaged in a gold sample holder and cooled to ~10 mK in a dilution refrigerator. Racks of classical electronics and CPUs pulse and read every qubit.' },
+  xr: { proc: 15, does: 'Makes AR smart glasses from phone chips and microcontrollers.',
+    real: 'Waveguide lenses and microLED projectors make a see-through display; a phone-class chip runs AI and graphics; microcontrollers run the cameras and sensors. Each pair is optically calibrated before boxing.' },
 };

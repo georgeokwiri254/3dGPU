@@ -21,6 +21,8 @@ export const RIVALS: Partial<Record<Seg, Rival[]>> = {
   mobo: [R('ASUS', 'ROG Maximus', 88, 1.2, 1.1, 0.8), R('MSI', 'MEG Godlike', 78, 1.05, 1.05, 0.7), R('Gigabyte', 'AORUS Master', 75, 1, 1, 0.6), R('ASRock', 'Taichi', 62, 0.85, 0.95, 0.4)],
   pc: [R('Dell', 'Alienware Aurora', 80, 1.15, 1, 0.8), R('HP', 'OMEN 45L', 70, 1, 0.95, 0.7), R('Lenovo', 'Legion Tower 7i', 74, 0.95, 1, 0.7), R('ASUS', 'ROG Strix G16', 78, 1.1, 1.05, 0.7)],
   humanoid: [R('Tesla', 'Optimus Gen 3', 86, 1, 1, 0.9), R('Figure', 'Figure 03', 70, 1.2, 1.05, 0.6), R('Boston Dynamics', 'Atlas (electric)', 80, 1.5, 1.15, 0.5), R('Unitree', 'G1', 60, 0.5, 0.8, 0.4), R('Agility', 'Digit', 62, 1.1, 0.95, 0.4)],
+  qpu: [R('IBM', 'Quantum System Two (Heron)', 88, 1.1, 1.05, 0.7), R('Google Quantum AI', 'Willow', 86, 1.3, 1.15, 0.4), R('IonQ', 'Tempo (trapped ions)', 66, 0.9, 1, 0.6), R('Quantinuum', 'Helios (trapped ions)', 72, 1.2, 1.1, 0.5), R('Rigetti', 'Ankaa-3', 50, 0.7, 0.85, 0.4)],
+  glasses: [R('Meta', 'Ray-Ban Display', 88, 0.9, 1, 0.9), R('Apple', 'Vision Pro', 95, 1.6, 1.15, 0.8), R('XREAL', 'One Pro', 60, 0.6, 0.85, 0.5), R('Snap', 'Spectacles', 58, 1, 0.9, 0.5)],
   compute: [R('AWS', 'EC2 P6 (B200)', 95, 1.2, 1, 0.8), R('Microsoft Azure', 'ND GB200 v6', 90, 1.15, 1, 0.8), R('Google Cloud', 'A4 VMs + TPUs', 86, 1.1, 1.05, 0.7), R('CoreWeave', 'GB200 NVL72 cloud', 70, 0.9, 1.05, 0.5), R('Oracle', 'OCI Supercluster', 66, 0.85, 1, 0.5)],
   ai: [R('OpenAI', 'GPT-5', 97, 1.2, 1.05, 0.9), R('Google', 'Gemini 2.5 Pro', 92, 1, 1.03, 0.8), R('Anthropic', 'Claude Opus', 90, 1.2, 1.05, 0.6), R('xAI', 'Grok 4', 75, 1, 1, 0.7), R('DeepSeek', 'DeepSeek-R1 (open)', 70, 0.3, 0.95, 0.3), R('Meta', 'Llama 4 (open)', 80, 0.3, 0.92, 0.5)],
 };
@@ -126,6 +128,12 @@ export const SUBS: Record<Key, Sub[]> = {
     S('data', 'data', 'Data pipeline & curation', 'Cleaner, de-duplicated data and synthetic data make smarter models.'),
     S('serve', 'serve', 'Inference serving (vLLM, TensorRT)', 'Cheaper, faster answers: more API revenue per model.'),
     S('team', 'team', 'Research team', 'More researchers: more research points from every lab GPU.')],
+  qfab: [S('cryo', 'speed', 'More dilution refrigerators', 'Extra cryostats cool chips in parallel: more systems an hour.'),
+    S('qec', 'yield', 'Error correction', 'Better qubit coherence and surface-code decoding: more systems pass acceptance.'),
+    S('he3', 'cost', 'Helium-3 supply contract', 'Long-term deals on scarce helium-3 and coax cabling.')],
+  xr: [S('wg', 'speed', 'Waveguide nanoimprint', 'Imprint gratings in one stamp instead of e-beam writing each lens.'),
+    S('led', 'yield', 'MicroLED mass transfer', 'Move millions of tiny LEDs at once with fewer dead pixels.'),
+    S('frame', 'cost', 'Frame supply chain', 'Volume deals on frames, batteries and hinges.')],
 };
 export const SUB_MAX = 10;
 export const subLvl = (g: Game, k: Key, kind: SubKind) => SUBS[k].filter(s => s.kind === kind).reduce((a, s) => a + (g.biz.sub[`${k}.${s.id}`] ?? 0), 0);
