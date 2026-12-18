@@ -64,10 +64,10 @@ export type Up = Key | 'lithoN' | 'carry' | 'speed' | 'workers' | 'wspeed' | 'wc
 export const UPGRADES: Record<Up, { name: string; base: number; max: number; grow?: number }> = { // grow: cost multiplier per level (default 1.85)
   arch: { name: 'Architecture lab', base: 60, max: 10 },
   wafers: { name: 'Wafer supply', base: 150, max: 10 },
-  litho: { name: 'Lithography scanner', base: 300, max: 11 },
+  litho: { name: 'Lithography scanner', base: 300, max: 20 },
   lithoN: { name: 'Extra lithography scanner', base: 3000, max: 4 },
-  dicer: { name: 'Dicing & packaging', base: 1200, max: 10 },
-  assembly: { name: 'Card assembly', base: 4000, max: 10 },
+  dicer: { name: 'Dicing & packaging', base: 1200, max: 20 },
+  assembly: { name: 'Card assembly', base: 4000, max: 20 },
   dc: { name: 'Data centre cooling', base: 15000, max: 10 },
   cpufab: { name: 'CPU fab', base: 30000, max: 10 },
   mcufab: { name: 'Microcontroller fab', base: 60000, max: 10 },
@@ -149,9 +149,10 @@ export const cycleTime = (g: Game, k: Key) => STATIONS[k].time * 0.85 ** g.up[k]
 /** Electricity, chemicals and gases for one batch (5% of what it sells for); the section's cost sub-system lowers it. */
 export const runCost = (g: Game, k: Key) => STATIONS[k].makes ? 0.05 * ITEMS[STATIONS[k].makes!].price * STATIONS[k].n * 0.88 ** subLvl(g, k, 'cost') : 0;
 /** Machines working side by side at a station: each extra scanner exposes another wafer every cycle. */
-// GPU sections add a whole production line every level (10x output by level 10), on top of running faster
-export const machines = (g: Game, k: Key) => k === 'litho' ? 1 + g.up.lithoN : k === 'dicer' || k === 'assembly' ? 1 + g.up[k] : 1;
-export const outCap = (g: Game, k: Key) => (12 + g.up[k] * 4) * machines(g, k);
+export const machines = (g: Game, k: Key) => k === 'litho' ? 1 + g.up.lithoN : 1;
+/** Items per batch multiplier: in the GPU line every level adds 1x (a mask exposes more wafers, a wafer yields more dies, more cards per run): 11x at level 10, 21x at 20. */
+export const outMul = (g: Game, k: Key) => k === 'litho' || k === 'dicer' || k === 'assembly' ? 1 + g.up[k] : 1;
+export const outCap = (g: Game, k: Key) => (12 + g.up[k] * 4) * machines(g, k) * outMul(g, k);
 export const inCap = (g: Game, k: Key) => (8 + g.up[k] * 2) * machines(g, k);
 export const carryCap = (g: Game) => 4 + g.up.carry * 2;
 export const walkSpeed = (g: Game) => 3.2 * (1 + g.up.speed * 0.08);
@@ -215,19 +216,19 @@ export function neediest(g: Game, it: Item, turn = 0): Key | null {
 
 export function tick(g: Game, dt: number, rand: () => number = Math.random) {
   for (const k of KEYS) {
-    const def = STATIONS[k], s = g.st[k];
+    const def = STATIONS[k], s = g.st[k], n = def.n * outMul(g, k);
     if (!def.makes || !unlocked(g, k)) continue;
     const ready = Object.entries(def.needs).every(([it, n]) => (s.inbox[it as Item] ?? 0) >= n!);
-    if (!ready || s.out + def.n > outCap(g, k)) { s.t = 0; continue; }
+    if (!ready || s.out + n > outCap(g, k)) { s.t = 0; continue; }
     s.t += dt;
     if (s.t >= cycleTime(g, k)) {
       s.t = 0;
       // every machine with a full set of inputs and room for its output finishes one batch
-      const batches = Math.min(machines(g, k), Math.floor((outCap(g, k) - s.out) / def.n),
+      const batches = Math.min(machines(g, k), Math.floor((outCap(g, k) - s.out) / n),
         ...Object.entries(def.needs).map(([it, n]) => Math.floor((s.inbox[it as Item] ?? 0) / n!)));
       for (const [it, n] of Object.entries(def.needs)) s.inbox[it as Item]! -= n! * batches;
-      const extra = (g.biz.frac[k] ?? 0) + def.n * batches * 0.05 * subLvl(g, k, 'yield'); // better yield: some batches give an extra item
-      s.out += def.n * batches + Math.floor(extra);
+      const extra = (g.biz.frac[k] ?? 0) + n * batches * 0.05 * subLvl(g, k, 'yield'); // better yield: some batches give an extra item
+      s.out += n * batches + Math.floor(extra);
       g.biz.frac[k] = extra % 1;
       const rc = Math.min(g.cash, runCost(g, k) * batches); g.cash -= rc; book(g, 'cogs', rc);
     }

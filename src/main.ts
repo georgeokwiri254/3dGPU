@@ -189,8 +189,8 @@ document.querySelector('#gpuView .views')!.addEventListener('click', e => {
 
 const GENERAL: Up[] = ['carry', 'speed', 'workers', 'wspeed', 'wcarry'], ROBOTICS: Up[] = ['bots', 'botsw'];
 const DESC: Record<Up, string> = {
-  arch: 'Faster photomasks, more engineers', wafers: 'Faster wafer deliveries', litho: 'Faster exposure, bigger buffer', lithoN: 'Another scanner beside the first: one more wafer every cycle',
-  dicer: 'Adds a packaging line (+1x GPU chips) and runs faster', assembly: 'Adds an assembly line (+1x graphics cards) and runs faster', dc: '+15% data centre income', cpufab: 'Faster CPU production', mcufab: 'Faster microcontroller production', socfab: 'Faster phone chip production', mobo: 'Faster motherboard production', pcline: 'Faster gaming PC assembly', robots: 'Faster humanoid assembly', lab: '+20% research points', qfab: 'Faster quantum computer builds', xr: 'Faster AR glasses assembly',
+  arch: 'Faster photomasks, more engineers', wafers: 'Faster wafer deliveries', litho: '+1x wafers per exposure, faster', lithoN: 'Another scanner beside the first: one more wafer every cycle',
+  dicer: '+1x GPU chips per wafer, and faster', assembly: '+1x graphics cards per run, and faster', dc: '+15% data centre income', cpufab: 'Faster CPU production', mcufab: 'Faster microcontroller production', socfab: 'Faster phone chip production', mobo: 'Faster motherboard production', pcline: 'Faster gaming PC assembly', robots: 'Faster humanoid assembly', lab: '+20% research points', qfab: 'Faster quantum computer builds', xr: 'Faster AR glasses assembly',
   carry: 'Carry more items', speed: 'Walk faster', workers: 'Workers carry items for you', wspeed: 'Workers walk faster and carry more', wcarry: 'Each worker carries 2 more items',
   bots: 'Autonomous floor robots that carry items between stations', botsw: 'Fleet software: robots drive faster and carry 2 more items',
 };

@@ -139,7 +139,8 @@ pcg.st.pcline.inbox.card = 1; tick(pcg, 5.1); assert.equal(pcg.st.pcline.out, 1)
 import { machines, botCap } from './game.ts';
 const lg = newGame(); lg.zone = 1; lg.cash = 1e6;
 assert.ok(buyUpgrade(lg, 'lithoN')); assert.ok(buyUpgrade(lg, 'lithoN')); assert.equal(machines(lg, 'litho'), 3);
-{ const gm = newGame(); gm.zone = 3; gm.up.dicer = 9; assert.equal(machines(gm, 'dicer'), 10, 'GPU output 10x at level 10'); }
+{ const { outMul } = await import('./game.ts'); const gm = newGame(); gm.zone = 3; gm.up.litho = 9; assert.equal(outMul(gm, 'litho'), 10, 'GPU line output 10x');
+  gm.st.litho.inbox = { mask: 1, wafer: 1 }; tick(gm, 3); assert.equal(gm.st.litho.out, 10, 'one batch makes 10 wafers'); }
 lg.st.litho.inbox = { mask: 5, wafer: 5 }; tick(lg, 3.01);
 assert.equal(lg.st.litho.out, 3); assert.deepEqual(lg.st.litho.inbox, { mask: 2, wafer: 2 });
 lg.st.litho.inbox = { mask: 1, wafer: 4 }; tick(lg, 3.01); assert.equal(lg.st.litho.out, 4); // limited by masks
