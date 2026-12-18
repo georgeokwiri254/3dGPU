@@ -84,6 +84,16 @@ export function advice(g: Game, r: Role): string {
 }
 
 /** Once a game month: executives who may act carry out their plan; the others send it to HQ for approval. */
+/** Give an executive power to act, or take it back. Acting now also carries out the decisions they were waiting on. */
+export function setPower(g: Game, r: Role, p: 'advise' | 'act'): string[] {
+  const e = g.biz.execs[r]; if (!e) return [];
+  e.power = p; e.budget ??= 0.1;
+  if (p !== 'act') return [];
+  const mine = g.biz.proposals.filter(d => d.role === r);
+  g.biz.proposals = g.biz.proposals.filter(d => d.role !== r);
+  return mine.filter(d => apply(g, d)).map(d => `${r.toUpperCase()}: ${d.text}`);
+}
+
 export function execTick(g: Game): string[] {
   const m = month(g), b = g.biz, log: string[] = [];
   if (m === b.execMonth) return log;

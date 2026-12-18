@@ -3,7 +3,7 @@ import { PROCESSES, STATION_INFO } from './process.ts';
 import { MODELS } from './tools3d.ts';
 import { marketHtml, talentHtml, stationExtras, financeHtml } from './bizui.ts';
 import { listDivision, takePrivate, type Div } from './finance.ts';
-import { apply as applyDecision } from './execs.ts';
+import { apply as applyDecision, setPower } from './execs.ts';
 import { borrow, repay, raise, goPublic, secondary, buyback, buyStock, sellStock, dateText, quarterOf, quarterName, SPEEDS, year } from './finance.ts';
 import { saleMult, candidates, hire, fire, maxTraits, buySub, train, ROLE_NAME, MODEL_SIZES, type Seg, type Role, type ModelSize } from './biz.ts';
 import {
@@ -232,7 +232,7 @@ document.addEventListener('click', e => {
   else if (d.max) msg = maxTraits(game, d.max as Role) || 'Coaching done: every skill is now 100';
   else if (d.sub) { const [k, id] = d.sub.split('.'); if (buySub(game, k as Key, id)) world.sync(); }
   else if (d.train) { const [s, o] = d.train.split(':'); msg = train(game, s as ModelSize, o === 'open') || `Training started: ${MODEL_SIZES[s as ModelSize].name}`; }
-  else if (d.power) { const [r, p] = d.power.split(':'); const e = game.biz.execs[r as Role]; if (e) { e.power = p as 'advise' | 'act'; e.budget ??= 0.1; } }
+  else if (d.power) { const [r, p] = d.power.split(':'); const done = setPower(game, r as Role, p as 'advise' | 'act'); if (done.length) toast(`${r.toUpperCase()} carried out ${done.length} waiting decision${done.length > 1 ? 's' : ''}`); }
   else if (d.budget) { const [r, v] = d.budget.split(':'); const e = game.biz.execs[r as Role]; if (e) e.budget = +v; }
   else if (d.speed) game.fin.speed = +d.speed;
   else if (d.dec) { // HQ: approve or reject executives' decisions
