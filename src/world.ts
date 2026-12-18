@@ -696,7 +696,7 @@ export function createWorld(container: HTMLElement, game: Game, hooks: WorldHook
   document.body.append(mapEl);
   let mapMe: HTMLElement | null = null;
   const drawMap = () => {
-    mapEl.innerHTML = KEYS.map(k => `<span class="${unlocked(game, k) ? '' : 'locked'}" style="${mapAt(SPOTS[k].pos.x, SPOTS[k].pos.z)}" title="${STATIONS[k].name}">${MAP_EMOJI[k]}</span>`).join('')
+    mapEl.innerHTML = KEYS.map(k => `<span class="${unlocked(game, k) ? '' : 'locked'}" style="${mapAt(SPOTS[k].pos.x, SPOTS[k].pos.z)}" title="${STATIONS[k].name}">${MAP_EMOJI[k]}<i>${STATIONS[k].name[0]}</i></span>`).join('')
       + `<span style="${mapAt(DOCK.pos.x, DOCK.pos.z)}">🚚</span><b class="me">▲</b>`;
     mapMe = mapEl.querySelector('.me');
   };

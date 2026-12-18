@@ -244,3 +244,5 @@ details.proc ol b { color: #fff; }
 .logo-row button.sw { min-width: 30px; width: 30px; height: 30px; border-radius: 50%; }
 .logo.me { font-size: 14px; }
 .sh-name .worth { font-style: normal; font-size: 11px; font-weight: 700; color: var(--gold, #ffd34d); margin-left: 4px; }
+.minimap span { display: flex; align-items: center; gap: 1px; }
+.minimap span i { font: 800 9px var(--font); font-style: normal; color: #fff; text-shadow: 0 0 3px #000, 0 0 3px #000; }
