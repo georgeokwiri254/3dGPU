@@ -1,7 +1,7 @@
 import { createWorld } from './world.ts';
 import { PROCESSES, STATION_INFO } from './process.ts';
 import { MODELS } from './tools3d.ts';
-import { marketHtml, talentHtml, stationExtras, financeHtml } from './bizui.ts';
+import { marketHtml, talentHtml, stationExtras, financeHtml, logo } from './bizui.ts';
 import { listDivision, takePrivate, type Div } from './finance.ts';
 import { apply as applyDecision, setPower } from './execs.ts';
 import { companyValue, borrow, repay, raise, goPublic, secondary, buyback, buyStock, sellStock, dateText, quarterOf, quarterName, SPEEDS, year } from './finance.ts';
@@ -323,6 +323,22 @@ $('slots').addEventListener('click', e => {
 });
 $('menuBtn').addEventListener('click', renderSlots);
 // company and founder names: filled when the menu opens, saved as you type (blank keeps the old name)
+// your logo: an emoji (or your initials) on a colour, shown in the market and leaderboards
+const LOGO_ICONS = ['', '⚡', '🚀', '🧠', '💎', '🔷', '⚛️', '🛰️', '🦾', '🔥', '🌐', '🦅', '🐉', '👑'], LOGO_COLORS = ['#b6ff00', '#00e5ff', '#ff2bd6', '#ffd34d', '#ff6b35', '#8b5cf6', '#e8edf2'];
+function renderLogoPick() {
+  const cur = game.biz.logo ?? { icon: '', color: LOGO_COLORS[0] };
+  $('logoPick').innerHTML = `<span class="logo-now">${logo(game.biz.company, cur)}</span>`
+    + `<span class="logo-row">${LOGO_ICONS.map(i => `<button data-logo-icon="${i}" class="${i === cur.icon ? 'on' : ''}">${i || 'Aa'}</button>`).join('')}</span>`
+    + `<span class="logo-row">${LOGO_COLORS.map(c => `<button data-logo-color="${c}" class="sw${c === cur.color ? ' on' : ''}" style="background:${c}" aria-label="colour"></button>`).join('')}</span>`;
+}
+$('logoPick').addEventListener('click', e => {
+  const b = (e.target as HTMLElement).closest<HTMLElement>('[data-logo-icon],[data-logo-color]');
+  if (!b) return;
+  const cur = game.biz.logo ?? { icon: '', color: LOGO_COLORS[0] };
+  game.biz.logo = { icon: b.dataset.logoIcon ?? cur.icon, color: b.dataset.logoColor ?? cur.color };
+  save(); renderLogoPick();
+});
+$('menuBtn').addEventListener('click', renderLogoPick);
 $('menuBtn').addEventListener('click', () => { ($('companyName') as HTMLInputElement).value = game.biz.company; ($('founderName') as HTMLInputElement).value = game.biz.founder; });
 for (const [id, f] of [['companyName', 'company'], ['founderName', 'founder']] as const)
   $(id).addEventListener('input', e => { const v = (e.target as HTMLInputElement).value.trim(); if (v) { game.biz[f] = v.slice(0, 28); save(); } });

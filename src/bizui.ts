@@ -1,6 +1,6 @@
 // HTML for the Market, Talent and station pop-ups (business layer). Buttons carry data-* attributes; main.ts handles clicks.
 import {
-  RIVALS, LOGO, SEG_NAME, MKT_LEVELS, ROLES, ROLE_NAME, ROLE_EFFECT, MODEL_SIZES, SUBS, SUB_MAX, SUB_EFFECT, GPU_WATTS,
+  RIVALS, LOGO, WORTH, SEG_NAME, MKT_LEVELS, ROLES, ROLE_NAME, ROLE_EFFECT, MODEL_SIZES, SUBS, SUB_MAX, SUB_EFFECT, GPU_WATTS,
   shares, saleMult, activeSegs, priceLevel, brandTarget, candidates, execFee, execSalary, maxTraitsCost, subCost, dcPower, trainTime, apiIncome, autoPlan,
   type Seg, type Role, type ModelSize, type Skills,
 } from './biz.ts';
@@ -15,7 +15,8 @@ const LOGO_URL = `${import.meta.env?.BASE_URL ?? "/"}assets/logos/`; // env is m
 const hue = (s: string) => [...s].reduce((a, c) => a * 31 + c.charCodeAt(0), 7) % 360;
 const initials = (co: string) => co.split(/\s+/).filter(Boolean).map(w => w[0]).join('').slice(0, 3).toUpperCase() || '?';
 export const esc = (s: string) => s.replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`); // player-typed names go into HTML
-export const logo = (co: string, me = false) => me ? `<span class="logo me">${esc(initials(co))}</span>`
+/** A company's logo; `mine` draws the player's own (their chosen emoji on their colour, or their initials). */
+export const logo = (co: string, mine?: { icon: string; color: string } | boolean) => mine ? `<span class="logo me" style="${typeof mine === 'object' ? `background:${esc(mine.color)}` : ''}">${typeof mine === 'object' && mine.icon ? esc(mine.icon) : esc(initials(co))}</span>`
   : LOGO[co] ? `<span class="logo"><img src="${LOGO_URL}logo_${LOGO[co]}.png" alt="${co}"></span>`
   : `<span class="logo txt" style="background:hsl(${hue(co)},55%,38%)">${initials(co)}</span>`;
 const money = (n: number) => `$${fmt(n)}`;
@@ -34,7 +35,7 @@ export function marketHtml(g: Game): string {
     const earns = s === 'compute' ? `${money(dcIncome(g))}/s from ${g.dc} GPUs` : s === 'ai' ? `${money(apiIncome(g))}/s API revenue` : `each sale earns ${money(price(g, s as Item))}`;
     return `<div class="seg-card"><h3>${segName(s)}</h3>
       <div class="price-ctl"><button data-price="${s}:-" ${p <= 0.5 ? 'disabled' : ''}>−</button><span><b>Your price ${unitPrice(g, s, p)}</b><small>${earns} (×${mult.toFixed(2)} vs base)</small></span><button data-price="${s}:+" ${p >= 2 ? 'disabled' : ''}>+</button></div>
-      ${sh.map(x => `<div class="sh-row${x.me ? ' me' : ''}">${logo(x.co, x.me)}<span class="sh-name"><b>${x.me ? `${esc(x.co)} (you)` : x.co}</b><small>${x.me ? `quality ${x.q.toFixed(2)} · brand ${x.brand.toFixed(0)}` : `${x.product} · ${unitPrice(g, s, x.p)} · brand ${x.brand} · quality ${x.q.toFixed(2)}`}</small></span><span class="bar"><i style="width:${x.share * 100}%"></i></span><b class="sh-pct">${pct(x.share)}</b></div>`).join('')}
+      ${sh.map(x => `<div class="sh-row${x.me ? ' me' : ''}">${logo(x.co, x.me && (g.biz.logo ?? true))}<span class="sh-name"><b>${x.me ? `${esc(x.co)} (you)` : x.co}${!x.me && WORTH[x.co] ? ` <em class="worth">${money(WORTH[x.co])}</em>` : ''}</b><small>${x.me ? `quality ${x.q.toFixed(2)} · brand ${x.brand.toFixed(0)} · worth ${money(companyValue(g))}` : `${x.product} · ${unitPrice(g, s, x.p)} · brand ${x.brand} · quality ${x.q.toFixed(2)}`}</small></span><span class="bar"><i style="width:${x.share * 100}%"></i></span><b class="sh-pct">${pct(x.share)}</b></div>`).join('')}
     </div>`;
   }).join('');
 }
@@ -112,7 +113,7 @@ function labHtml(g: Game): string {
     <small class="muted"><b>Open weights</b>: developers build on your chips, so chip demand, brand and research rise. <b>Closed API</b>: you sell answers and earn money every second.</small>
     ${t ? `<div class="train"><b>Training a ${MODEL_SIZES[t.size].name} (${t.open ? 'open weights' : 'closed API'})</b><span class="bar"><i style="width:${(1 - t.left / t.total) * 100}%"></i></span><small>${Math.ceil(t.left)} s left</small></div>` : ''}
     ${sizes}
-    <h3>Leaderboard</h3>${board.map((x, i) => `<div class="sh-row${x.me ? ' me' : ''}"><b class="rank">${i + 1}</b>${logo(x.who, x.me)}<span class="sh-name"><b>${x.name}</b><small>${x.me ? esc(x.who) : x.who}${x.open ? ' · open weights' : ' · closed'}</small></span><b class="sh-pct">${x.q.toFixed(1)}</b></div>`).join('')}
+    <h3>Leaderboard</h3>${board.map((x, i) => `<div class="sh-row${x.me ? ' me' : ''}"><b class="rank">${i + 1}</b>${logo(x.who, x.me && (b.logo ?? true))}<span class="sh-name"><b>${x.name}</b><small>${x.me ? esc(x.who) : x.who}${!x.me && WORTH[x.who] ? ` (worth ${money(WORTH[x.who])})` : ''}${x.open ? ' · open weights' : ' · closed'}</small></span><b class="sh-pct">${x.q.toFixed(1)}</b></div>`).join('')}
     ${b.models.some(m => !m.open) ? `<p>API revenue now: <b>${money(apiIncome(g))}/s</b></p>` : ''}`;
 }
 

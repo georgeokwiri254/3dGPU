@@ -37,6 +37,17 @@ export const SEG_NAME: Record<'compute' | 'ai', string> = { compute: 'Cloud GPU 
 export const LOGO: Record<string, string> = {
   NVIDIA: 'NVDA', AMD: 'AMD', Intel: 'INTC', 'Intel Foundry': 'INTC', Apple: 'AAPL', Qualcomm: 'QCOM', MediaTek: 'MTK', Samsung: 'SSNLF', 'Samsung Foundry': 'SSNLF',
   'Texas Instruments': 'TXN', Dell: 'DELL', TSMC: 'TSM', AWS: 'AMZN', 'Microsoft Azure': 'MSFT', 'Google Cloud': 'GOOGL', Google: 'GOOGL', CoreWeave: 'CRWV', Oracle: 'ORCL', Meta: 'META', ASML: 'ASML', Microsoft: 'MSFT', Amazon: 'AMZN', Micron: 'MU',
+  Photronics: 'PLAB', Toppan: 'TOPPAN', DNP: 'DNP', STMicroelectronics: 'STM', Microchip: 'MCHP', NXP: 'NXPI', MSI: 'MSI', Gigabyte: 'GIGA', HP: 'HPQ', Lenovo: 'LNVGY',
+  Tesla: 'TSLA', Figure: 'FIGURE', Unitree: 'UNITREE', Agility: 'AGIL', IBM: 'IBM', 'Google Quantum AI': 'GOOGL', IonQ: 'IONQ', Quantinuum: 'QNTM', Rigetti: 'RGTI',
+  XREAL: 'XREAL', Snap: 'SNAP', OpenAI: 'OPENAI', Anthropic: 'ANTH', DeepSeek: 'DSEEK',
+};
+/** Rough company value in USD around 2025 (market cap, or last private valuation; a division shows its parent). */
+export const WORTH: Record<string, number> = {
+  NVIDIA: 4.3e12, Apple: 3.8e12, Microsoft: 3.7e12, 'Microsoft Azure': 3.7e12, Google: 3e12, 'Google Cloud': 3e12, 'Google Quantum AI': 3e12, AWS: 2.4e12, Amazon: 2.4e12,
+  Meta: 1.8e12, TSMC: 1.5e12, Tesla: 1.4e12, Oracle: 8e11, OpenAI: 5e11, Samsung: 3.5e11, 'Samsung Foundry': 3.5e11, AMD: 3.5e11, ASML: 3e11, IBM: 2.8e11,
+  xAI: 2e11, Anthropic: 1.8e11, Intel: 1.7e11, 'Intel Foundry': 1.7e11, Qualcomm: 1.8e11, 'Texas Instruments': 1.6e11, Dell: 9e10, MediaTek: 7e10, CoreWeave: 6e10,
+  NXP: 5.5e10, Figure: 3.9e10, Microchip: 3.5e10, HP: 2.7e10, STMicroelectronics: 2.5e10, IonQ: 2e10, Lenovo: 1.7e10, ASUS: 1.6e10, Snap: 1.3e10, Rigetti: 1e10,
+  Quantinuum: 1e10, DNP: 1e10, Toppan: 9e9, Unitree: 7e9, Gigabyte: 6e9, MSI: 4e9, 'Boston Dynamics': 3e9, Agility: 2e9, Photronics: 1.5e9, ASRock: 1.4e9, XREAL: 1e9,
 };
 export const MKT_LEVELS = [
   { name: 'Off', pct: 0 }, { name: 'Online ads', pct: 0.03 }, { name: 'Campaigns', pct: 0.06 }, { name: 'Global launches', pct: 0.1 }, { name: 'Superstar keynotes', pct: 0.15 },
@@ -152,9 +163,10 @@ export interface Biz {
   models: Model[]; training: { size: ModelSize; open: boolean; left: number; total: number } | null;
   sub: Record<string, number>; frac: Partial<Record<Key, number>>;
   execMonth: number; execLog: string[]; proposals: Decision[];
-  company: string; founder: string; autoTrain?: boolean; // autoTrain (default on): the CTO trains and releases models
-  actAll?: boolean; // actAll: older saves' executives were switched to act on their own once
-   // the player's company and their own name, shown in the market, HQ and leaderboards
+  company: string; founder: string; // the player's company and their own name, shown in the market, HQ and leaderboards
+  logo?: { icon: string; color: string }; // your logo: an emoji (or your initials) on a colour
+  autoTrain?: boolean; // default on: the CTO trains and releases models
+  actAll?: boolean; // older saves' executives were switched to act on their own once
 }
 export const newBiz = (): Biz => ({ price: {}, brand: 50, mkt: 0, rivalP: {}, execs: {}, pool: [], poolT: 0, models: [], training: null, sub: {}, frac: {}, execMonth: 0, execLog: [], proposals: [], company: 'Silicon Empire', founder: 'Founder' });
 
