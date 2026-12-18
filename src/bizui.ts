@@ -104,9 +104,10 @@ function labHtml(g: Game): string {
   }).join('');
   const board = [...(RIVALS.ai ?? []).map(r => ({ who: r.co, name: r.product, q: r.q * 90, open: r.product.includes('open'), me: false })),
     ...b.models.map(m => ({ who: b.company, name: m.name, q: m.q, open: m.open, me: true }))].sort((a, c) => c.q - a.q).slice(0, 10);
-  const auto = b.autoTrain !== false, why = !t && auto && g.zone >= STATIONS.lab.zone ? (p => p in MODEL_SIZES ? '' : p)(autoPlan(g)) : '';
+  const auto = b.autoTrain !== false, cto = b.execs.cto;
+  const why = t || !auto ? '' : !cto ? 'Hire a CTO in HQ to run model training, or train one yourself below.' : cto.power === 'advise' ? 'Your CTO proposes a model in HQ each month for you to approve.' : (p => p in MODEL_SIZES ? '' : p)(autoPlan(g));
   return `<h3>Train & release an AI model</h3>
-    <div class="seg"><button data-autotrain="on" class="${auto ? 'on' : ''}">🤖 Lab releases models itself</button><button data-autotrain="off" class="${auto ? '' : 'on'}">✋ I choose</button></div>
+    <div class="seg"><button data-autotrain="on" class="${auto ? 'on' : ''}">🤖 CTO runs training</button><button data-autotrain="off" class="${auto ? '' : 'on'}">✋ I choose</button></div>
     ${why ? `<small class="muted">${why}</small>` : ''}
     <small class="muted"><b>Open weights</b>: developers build on your chips, so chip demand, brand and research rise. <b>Closed API</b>: you sell answers and earn money every second.</small>
     ${t ? `<div class="train"><b>Training a ${MODEL_SIZES[t.size].name} (${t.open ? 'open weights' : 'closed API'})</b><span class="bar"><i style="width:${(1 - t.left / t.total) * 100}%"></i></span><small>${Math.ceil(t.left)} s left</small></div>` : ''}

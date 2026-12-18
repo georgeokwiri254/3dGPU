@@ -1,15 +1,15 @@
 // Executive decisions (as in CPU vs GPU): once a game month each executive drafts concrete decisions within their
 // budget. Executives act on their own by default; one set to advise only sends them to HQ for you to approve or reject.
-// CEO: stock portfolio. CTO: research and section upgrades. CMO: prices, marketing level and brand campaigns.
+// CEO: stock portfolio. CTO: research, section upgrades and AI model training. CMO: prices, marketing level and brand campaigns.
 import type { Game, Track, Key } from './game.ts';
 import { TRACKS, RESEARCH, resCost, buyResearch, resYear, KEYS, unlocked } from './game.ts';
-import { SUBS, SUB_MAX, SUB_EFFECT, subCost, buySub, saleMult, priceLevel, activeSegs, MKT_LEVELS, SEG_NAME, type Role, type Seg } from './biz.ts';
+import { SUBS, SUB_MAX, SUB_EFFECT, subCost, buySub, autoPlan, train, MODEL_SIZES, type ModelSize, saleMult, priceLevel, activeSegs, MKT_LEVELS, SEG_NAME, type Role, type Seg } from './biz.ts';
 import { ITEMS } from './game.ts';
 import { STOCKS, stockPx, portfolio, buyStock, sellStock, year, companyValue } from './finance.ts';
 
 export type Power = 'advise' | 'act';
 export const BUDGETS = [0.1, 0.25, 0.5];
-export type Act = ['buy', string, number] | ['sell', string] | ['research', Track] | ['sub', Key, string] | ['price', Seg, number] | ['mkt', number] | ['brand', number];
+export type Act = ['buy', string, number] | ['sell', string] | ['research', Track] | ['sub', Key, string] | ['price', Seg, number] | ['mkt', number] | ['brand', number] | ['train', ModelSize, boolean];
 export interface Decision { role: Role; text: string; why: string; act: Act }
 const month = (g: Game) => Math.floor(g.fin.day / 30);
 const $ = (n: number) => `$${n >= 1e9 ? `${(n / 1e9).toFixed(2)}B` : n >= 1e6 ? `${(n / 1e6).toFixed(2)}M` : n >= 1e3 ? `${(n / 1e3).toFixed(1)}K` : Math.round(n)}`;
@@ -49,6 +49,8 @@ export function plan(g: Game, r: Role): Decision[] {
     for (const t of res) { const c = resCost(g, t); if (c.cash <= left && g.rp >= c.rp) { left -= c.cash; out.push({ role: r, text: `Research ${RESEARCH[t].tiers[g.res[t] + 1].name}`, why: `${RESEARCH[t].name}: boosts ${RESEARCH[t].effect}. Costs ${$(c.cash)} + ${Math.round(c.rp)} pts.`, act: ['research', t] }); } }
     const subs = KEYS.filter(k => unlocked(g, k)).flatMap(k => SUBS[k].filter(s => (g.biz.sub[`${k}.${s.id}`] ?? 0) < SUB_MAX).map(s => ({ k, s, c: subCost(g, k, s.id) }))).sort((a, b) => a.c - b.c);
     for (const x of subs.slice(0, 6)) if (x.c <= left) { left -= x.c; out.push({ role: r, text: `Upgrade ${x.s.name}`, why: `${SUB_EFFECT[x.s.kind]}. Costs ${$(x.c)}.`, act: ['sub', x.k, x.s.id] }); }
+    const m = g.biz.training || g.biz.autoTrain === false ? '' : autoPlan(g), open = g.biz.models.length % 2 === 1;
+    if (m in MODEL_SIZES) out.push({ role: r, text: `Train and release a ${MODEL_SIZES[m as ModelSize].name} (${open ? 'open weights' : 'closed API'})`, why: `Costs ${$(MODEL_SIZES[m as ModelSize].cost)}. ${open ? 'Open weights grow chip demand, brand and research.' : 'A closed API model earns money every second.'}`, act: ['train', m as ModelSize, open] });
   } else {
     for (const s of activeSegs(g)) { const p = bestPrice(g, s), cur = priceLevel(g, s); if (p !== cur) out.push({ role: r, text: `${p > cur ? 'Raise' : 'Cut'} the ${segName(s)} price to ×${p.toFixed(2)}`, why: p > cur ? 'Buyers will still come: each sale earns more.' : 'Win more buyers from the rivals.', act: ['price', s, p] }); }
     const lvl = budget >= 0.5 ? 4 : budget >= 0.25 ? 3 : 2;
@@ -69,6 +71,7 @@ export function apply(g: Game, d: Decision): boolean {
     case 'sub': return buySub(g, a[1], a[2]);
     case 'price': g.biz.price[a[1]] = a[2]; return true;
     case 'mkt': g.biz.mkt = a[1]; return true;
+    case 'train': return !train(g, a[1], a[2]);
     case 'brand': {
       if (g.cash < a[1]) return false;
       g.cash -= a[1]; g.biz.brand = Math.min(100, g.biz.brand + Math.min(8, 4 * a[1] / Math.max(1, companyValue(g) * 0.01)));

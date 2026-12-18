@@ -144,7 +144,7 @@ export interface Biz {
   models: Model[]; training: { size: ModelSize; open: boolean; left: number; total: number } | null;
   sub: Record<string, number>; frac: Partial<Record<Key, number>>;
   execMonth: number; execLog: string[]; proposals: Decision[];
-  company: string; founder: string; autoTrain?: boolean; // autoTrain (default on): the lab trains and releases models by itself
+  company: string; founder: string; autoTrain?: boolean; // autoTrain (default on): the CTO trains and releases models
   actAll?: boolean; // actAll: older saves' executives were switched to act on their own once
    // the player's company and their own name, shown in the market, HQ and leaderboards
 }
@@ -287,7 +287,8 @@ export function bizTick(g: Game, dt: number, rand: () => number, revenue: number
     b.models.push({ name: `${pick(MODEL_NAMES, rand)}-${b.models.length + 1}${m.suffix}`, size: t.size, open: t.open, q: Math.round(q * 10) / 10 });
     b.training = null;
   }
-  if (!b.training && b.autoTrain !== false) autoTrain(g);
+  const cto = b.execs.cto; // a CTO with power to act runs training; an advising one proposes it in HQ each month
+  if (!b.training && b.autoTrain !== false && cto && cto.power !== 'advise') autoTrain(g);
 }
 /** The lab's own plan: the biggest model its GPUs can train for at most a quarter of the cash and 15 minutes of revenue; first a closed API model (it earns money), then open and closed in turn. */
 export function autoTrain(g: Game): string {
