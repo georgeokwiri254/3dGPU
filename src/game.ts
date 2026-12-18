@@ -192,8 +192,8 @@ export const upAvailable = (g: Game, u: Up) => u in STATIONS ? unlocked(g, u as 
 export const consumer = (g: Game, it: Item): Key | null => KEYS.find(k => unlocked(g, k) && STATIONS[k].needs[it]) ?? null;
 /** Every unlocked station that uses this item: carriers take turns between them (cards go to the data centre, the AI lab and the PC line). */
 export const consumers = (g: Game, it: Item): Key[] => KEYS.filter(k => unlocked(g, k) && STATIONS[k].needs[it]);
-/** How short a station is of an item: 1 = empty inbox, 0 = full. The data centre and lab always want more cards. */
-export const shortage = (g: Game, k: Key, it: Item) => !STATIONS[k].makes ? 0.6 : 1 - Math.min(1, (g.st[k].inbox[it] ?? 0) / inCap(g, k));
+/** How short a station is of an item: 1 = empty inbox, 0 = full. The data centre and lab always want cards: whichever has fewer is shorter. */
+export const shortage = (g: Game, k: Key, it: Item) => !STATIONS[k].makes ? 0.25 + 0.8 * (1 - (k === 'lab' ? g.lab : g.dc) / (g.dc + g.lab + 1)) : 1 - Math.min(1, (g.st[k].inbox[it] ?? 0) / inCap(g, k));
 /** The station that needs to be emptied most (its output is piling up and the next step is short). busy = robots already going there. */
 export function bestJob(g: Game, busy: Partial<Record<Key, number>> = {}): Key | null {
   let best: Key | null = null, top = 0;

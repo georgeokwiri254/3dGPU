@@ -175,6 +175,7 @@ const g1 = dcGross(mk); assert.ok(buySub(mk, 'dc', 'power')); assert.ok(dcGross(
 // smart robots: go where output piles up and the next step is short
 const sr = newGame(); sr.zone = 2; sr.st.arch.out = 1; sr.st.dicer.out = 30;
 assert.equal(bestJob(sr), 'dicer'); assert.equal(neediest(sr, 'pwafer'), 'dicer');
+{ const h = newGame(); h.zone = 9; h.dc = 50; assert.equal(neediest(h, 'card'), 'lab', 'an empty lab gets cards before a full data centre'); h.lab = 80; assert.notEqual(neediest(h, 'card'), 'lab'); }
 console.log('business checks passed');
 function rpRateOf(x: Game) { x.lab = Math.max(x.lab, 1); return rpRate(x); }
 

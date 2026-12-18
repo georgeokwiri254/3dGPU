@@ -13,7 +13,7 @@ import { Pile, makeItem, bake } from './items.ts';
 import { PROCESSES, STATION_INFO } from './process.ts';
 import { MODELS } from './tools3d.ts';
 import {
-  STATIONS, ZONES, ITEMS, KEYS, machines, DC_SLOTS, dcIncome, labRP, consumer, consumers, bestJob, neediest, unlocked, take, drop, sell, payUnlock, carryCap, walkSpeed, workerSpeed, workerCap, fmt, archPhase, ARCH_PHASES, lithoTier, LITHO_TIERS, botSpeed, botCap,
+  STATIONS, ZONES, ITEMS, KEYS, machines, DC_SLOTS, dcIncome, labRP, consumer, bestJob, neediest, unlocked, take, drop, sell, payUnlock, carryCap, walkSpeed, workerSpeed, workerCap, fmt, archPhase, ARCH_PHASES, lithoTier, LITHO_TIERS, botSpeed, botCap,
   type Up, type Track,
   type Game, type Key, type Item,
 } from './game.ts';
@@ -830,13 +830,13 @@ export function createWorld(container: HTMLElement, game: Game, hooks: WorldHook
   const clock = new THREE.Clock();
   let t = 0, actT = 0, labelT = 0;
   const camPos = new THREE.Vector3(), camLook = new THREE.Vector3(), tmp = new THREE.Vector3();
-  /** A robot picks the job that clears the worst bottleneck (fewest other robots already on it). */
+  /** A carrier picks the job that clears the worst bottleneck (fewest other carriers already on it). */
   function replan(w: Worker) {
     const busy: Partial<Record<Key, number>> = {};
-    for (const o of workers) if (o !== w && o.bot && o.route) busy[o.route] = (busy[o.route] ?? 0) + 1;
+    for (const o of workers) if (o !== w && o.route) busy[o.route] = (busy[o.route] ?? 0) + 1;
     const job = bestJob(game, busy);
     if (job && job !== w.route) { w.route = job; w.state = 'toPick'; }
-    if (w.tag && w.route) w.tag.textContent = `Robot → ${STATIONS[w.route].name}`;
+    if (w.tag && w.route) w.tag.textContent = `${w.bot ? 'Robot' : 'Worker'} → ${STATIONS[w.route].name}`;
   }
   function stepWorker(w: Worker, dt: number) {
     if (!w.route) { setWalking(w, false); return; }
@@ -864,10 +864,9 @@ export function createWorld(container: HTMLElement, game: Game, hooks: WorldHook
       const got = take(game, w.route, w.carry, cap);
       while (got && take(game, w.route, w.carry, cap)); // grab everything ready at once
       w.wait = got ? 0 : w.wait + 0.18;
-      if (w.bot && !w.carry.length && w.wait > 0.9) { w.wait = 0; replan(w); return; }
+      if (!w.carry.length && w.wait > 0.9) { w.wait = 0; replan(w); return; }
       if (w.carry.length >= cap || (w.carry.length && w.wait > 1.5)) {
-        const all = consumers(game, item);
-        w.dest = w.bot ? neediest(game, item) : all.length ? all[w.trip++ % all.length] : null; // robots go to the biggest shortage; people take turns
+        w.dest = neediest(game, item); // everyone goes to the biggest shortage
         w.state = w.dest ? 'toDrop' : 'toDock';
       }
     } else if (w.state === 'dropping') {
@@ -876,7 +875,7 @@ export function createWorld(container: HTMLElement, game: Game, hooks: WorldHook
         else if (w.carry.some(it => ITEMS[it].price > 0) && (w.wait += 0.18) > 3) { w.wait = 0; w.state = 'toDock'; } // next station full: sell instead
       } else {
         while (drop(game, dest, w.carry)); // drop everything the station has room for at once
-        if (!w.carry.length) { w.state = 'toPick'; if (w.bot) replan(w); }
+        if (!w.carry.length) { w.state = 'toPick'; replan(w); }
       }
     } else if (w.state === 'selling') {
       let cash = sell(game, w.carry);
