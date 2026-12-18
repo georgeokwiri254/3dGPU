@@ -9,6 +9,7 @@ import { STOCKS, stockPx, portfolio, buyStock, sellStock, year, companyValue } f
 
 export type Power = 'advise' | 'act';
 export const BUDGETS = [0.1, 0.25, 0.5];
+export const CEO_BUDGETS = [0.1, 0.25, 0.45]; // the CEO can put up to 45% of cash + shares into stocks
 export type Act = ['buy', string, number] | ['sell', string] | ['research', Track] | ['sub', Key, string] | ['price', Seg, number] | ['mkt', number] | ['brand', number] | ['train', ModelSize, boolean];
 export interface Decision { role: Role; text: string; why: string; act: Act }
 const month = (g: Game) => Math.floor(g.fin.day / 30);
@@ -37,7 +38,7 @@ export function plan(g: Game, r: Role): Decision[] {
   const e = g.biz.execs[r]; if (!e) return [];
   const budget = e.budget ?? 0.1, out: Decision[] = [];
   if (r === 'ceo') {
-    const target = (g.cash + portfolio(g)) * budget, picks = ceoPicks(g);
+    const target = (g.cash + portfolio(g)) * Math.min(budget, 0.45), picks = ceoPicks(g);
     for (const s of STOCKS) { const st = g.fin.stocks[s.sym]; if (st?.sh && !picks.some(p => p.sym === s.sym)) out.push({ role: r, text: `Sell all ${s.co} (${s.sym}) shares, ${$(st.sh * st.px)}`, why: 'No longer among the best growth prospects.', act: ['sell', s.sym] }); }
     for (const p of picks) {
       const have = (g.fin.stocks[p.sym]?.sh ?? 0) * stockPx(g, p.sym), want = target / picks.length;

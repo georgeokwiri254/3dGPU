@@ -246,3 +246,15 @@ details.proc ol b { color: #fff; }
 .sh-name .worth { font-style: normal; font-size: 11px; font-weight: 700; color: var(--gold, #ffd34d); margin-left: 4px; }
 .minimap span { display: flex; align-items: center; gap: 1px; }
 .minimap span i { font: 800 9px var(--font); font-style: normal; color: #fff; text-shadow: 0 0 3px #000, 0 0 3px #000; }
+
+/* stocks table: tap a header to sort */
+.stk { width: 100%; border-collapse: collapse; font-size: 12px; margin: 6px 0; }
+.stk th { text-align: left; padding: 0; }
+.stk th button { background: none; border: 0; color: var(--cyan); font: inherit; font-weight: 700; padding: 6px 2px; }
+.stk th button.on { color: #fff; }
+.stk td { padding: 4px 2px; border-top: 1px solid rgba(255,255,255,.07); white-space: nowrap; }
+.stk td .logo { width: 16px; height: 16px; margin-right: 3px; vertical-align: middle; display: inline-flex; }
+.stk td:last-child { display: flex; flex-direction: column; gap: 3px; }
+.stk .buy.sm { padding: 3px 6px; font-size: 11px; }
+.stk { font-size: 11px; }
+.stkw { overflow-x: auto; }

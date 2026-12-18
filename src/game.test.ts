@@ -199,6 +199,9 @@ fv.cash = 0; tick(fv, 30); assert.ok(fv.fin.debt > d0); // unpaid interest adds 
 const vc = newGame(); vc.cash = 5e5; const c0v = vc.cash; assert.equal(raise(vc), ''); assert.ok(vc.cash > c0v && vc.fin.stake < 1 && vc.fin.round === 1);
 assert.ok(ROUNDS.length === 5);
 const ip = newGame(); ip.cash = 2e9; assert.ok(companyValue(ip) >= 1e9); assert.equal(goPublic(ip), ''); assert.ok(ip.fin.ipo && ip.fin.stake < 1);
+{ const { stockCap, stockPE } = await import('./finance.ts'); const { financeHtml } = await import('./bizui.ts'); const z = newGame();
+  assert.equal(stockCap(z, 'NVDA'), 57e9); assert.equal(stockPE(z, 'NVDA'), 55);
+  const html = financeHtml(z); assert.ok(html.includes('data-ssort="pe"') && html.includes('Rich list') && html.includes('Jensen Huang')); }
 assert.equal(buyStock(ip, 'NVDA', 1e6), ''); assert.ok(ip.fin.stocks.NVDA.sh > 0); assert.equal(sellStock(ip, 'NVDA'), ''); assert.equal(ip.fin.stocks.NVDA.sh, 0);
 // quantum and future tech: real milestones open in their years, FUTURE tiers much later
 import { resYear, RESEARCH } from './game.ts';

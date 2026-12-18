@@ -6,9 +6,9 @@ import {
 } from './biz.ts';
 import {
   SPEEDS, dateText, year, companyValue, yourWorth, loanRate, loanOffer, LOAN_SHARES, debtLimit, ROUNDS, roundCash, IPO_MIN, IPO_PCTS, IPO_PRICES, ipoCash, marketCap,
-  STOCKS, stockPx, portfolio, DIVS, DIV_PCTS, divValue, outside, type Div, revenueOf, opIncome, netIncome, quarterName, type Books, type Line,
+  STOCKS, stockPx, stockPE, stockCap, portfolio, DIVS, DIV_PCTS, divValue, outside, type Div, revenueOf, opIncome, netIncome, quarterName, type Books, type Line,
 } from './finance.ts';
-import { advice, BUDGETS } from './execs.ts';
+import { advice, BUDGETS, CEO_BUDGETS } from './execs.ts';
 import { ITEMS, STATIONS, SELLABLE, RESEARCH, DC_INCOME, basePrice, price, dcGross, dcIncome, runCost, fmt, type Game, type Key, type Item } from './game.ts';
 
 const LOGO_URL = `${import.meta.env?.BASE_URL ?? "/"}assets/logos/`; // env is missing when tests run in Node
@@ -64,7 +64,7 @@ export function talentHtml(g: Game): string {
       ${skills(e.sk)}<small>${ROLE_EFFECT[r]} · pay ${money(execSalary(e))}/s</small>
       <div class="advice">💬 ${advice(g, r)}</div>
       <div><small class="muted">POWER</small><div class="seg"><button data-power="${r}:advise" class="${e.power === 'advise' ? 'on' : ''}">Advise only</button><button data-power="${r}:act" class="${e.power !== 'advise' ? 'on' : ''}">Act on own</button></div>
-      ${e.power !== 'advise' ? `<div class="seg">${BUDGETS.map(b => `<button data-budget="${r}:${b}" class="${(e.budget ?? 0.1) === b ? 'on' : ''}">${b * 100}% of cash</button>`).join('')}</div>
+      ${e.power !== 'advise' ? `<div class="seg">${(r === 'ceo' ? CEO_BUDGETS : BUDGETS).map(b => `<button data-budget="${r}:${b}" class="${(e.budget ?? 0.1) === b ? 'on' : ''}">${b * 100}% of cash</button>`).join('')}</div>
       <small class="muted">${r === 'ceo' ? 'Once a month the CEO invests this share of cash + shares in the most promising stocks, and sells the rest.' : r === 'cto' ? 'Once a month the CTO reinvests up to this share of cash in research and section upgrades.' : 'Once a month the CMO tunes every price, keeps marketing on and spends part of this share on a brand campaign.'}</small>` : ''}</div>
       <div class="row-btns"><button class="buy" data-max="${r}" ${Object.values(e.sk).every(v => v >= 100) ? 'disabled' : ''}>🚀 Max traits ${Object.values(e.sk).every(v => v >= 100) ? '(done)' : money(maxTraitsCost(e))}</button><button class="buy ghost" data-fire="${r}">Let go</button></div></div></div>`;
     return `<div class="seg-card"><h3>${ROLE_NAME[r]} <small class="muted">vacant</small></h3><small class="muted">${ROLE_EFFECT[r]}</small>` +
@@ -176,8 +176,41 @@ export function financeHtml(g: Game): string {
           ${DIV_PCTS.filter(x => o + x <= 0.49 + 1e-9).slice(0, 2).map(x => `<button class="buy sm" data-fin="div:${d}:${x}" ${dv < 1e6 ? 'disabled' : ''}>Sell ${pct(x)}</button>`).join('')}
           ${o ? `<button class="buy sm ghost" data-fin="priv:${d}">Buy back ${money(dv * o * 1.25)}</button>` : ''}</div>`; }).join('')}
       <h3>Invest in other companies</h3><small class="muted">Prices start at their real 2017 levels and grow at roughly their real rates, with daily swings. Give your CEO power in Talent to invest for you.</small>
-      ${STOCKS.map(st => { const h = f.stocks[st.sym]?.sh ?? 0, px = stockPx(g, st.sym);
-        return `<div class="sh-row stock">${logo(st.co)}<span class="sh-name"><b>${st.sym} · ${st.co}</b><small>$${px.toFixed(2)}${h ? ` · you hold ${h.toLocaleString('en-US')} = ${money(h * px)}` : ''}</small></span>
-          <button class="buy sm" data-fin="buy:${st.sym}" ${g.cash < px ? 'disabled' : ''}>Buy 10%</button><button class="buy sm ghost" data-fin="sell:${st.sym}" ${h ? '' : 'disabled'}>Sell</button></div>`; }).join('')}
-    </div>`;
+      ${stockTable(g)}
+    </div>${richHtml(g)}`;
+}
+
+/** Sort order of the stocks table; main.ts changes it when a column header is tapped. */
+export const stockSort = { key: 'cap' as StockCol, desc: true };
+type StockCol = 'sym' | 'px' | 'pe' | 'cap' | 'held';
+function stockTable(g: Game): string {
+  const f = g.fin, rows = STOCKS.map(st => { const sh = f.stocks[st.sym]?.sh ?? 0, px = stockPx(g, st.sym);
+    return { st, sh, px, pe: stockPE(g, st.sym), cap: stockCap(g, st.sym), held: sh * px }; });
+  const k = stockSort.key, dir = stockSort.desc ? -1 : 1;
+  rows.sort((a, b) => dir * (k === 'sym' ? a.st.sym.localeCompare(b.st.sym) : a[k] - b[k]));
+  const th = (c: StockCol, t: string) => `<th><button data-ssort="${c}" class="${k === c ? 'on' : ''}">${t}${k === c ? (stockSort.desc ? ' ▼' : ' ▲') : ''}</button></th>`;
+  return `<div class="stkw"><table class="stk"><thead><tr>${th('sym', 'Stock')}${th('px', 'Price')}${th('pe', 'P/E')}${th('cap', 'Worth')}${th('held', 'Yours')}<th></th></tr></thead><tbody>
+    ${rows.map(r => `<tr><td>${logo(r.st.co)}<b>${r.st.sym}</b></td><td>$${r.px < 1000 ? r.px.toFixed(2) : fmt(r.px)}</td><td>${r.pe.toFixed(1)}</td><td>${money(r.cap)}</td><td>${r.held ? money(r.held) : '·'}</td>
+      <td><button class="buy sm" data-fin="buy:${r.st.sym}" ${g.cash < r.px ? 'disabled' : ''}>Buy</button><button class="buy sm ghost" data-fin="sell:${r.st.sym}" ${r.sh ? '' : 'disabled'}>Sell</button></td></tr>`).join('')}
+  </tbody></table></div><small class="muted">Tap a column to sort. Buy spends 10% of your cash. P/E = share price ÷ a year's profit per share: lower is cheaper.</small>`;
+}
+
+// real tech founders and CEOs, net worth in $B (about 2025)
+const RICH: [string, string, string, number][] = [
+  ['Elon Musk', 'Founder & CEO', 'Tesla', 400], ['Larry Ellison', 'Founder', 'Oracle', 250], ['Mark Zuckerberg', 'Founder & CEO', 'Meta', 230],
+  ['Jeff Bezos', 'Founder', 'Amazon', 230], ['Larry Page', 'Founder', 'Google', 160], ['Sergey Brin', 'Founder', 'Google', 150],
+  ['Jensen Huang', 'Founder & CEO', 'NVIDIA', 140], ['Steve Ballmer', 'Former CEO', 'Microsoft', 140], ['Michael Dell', 'Founder & CEO', 'Dell', 120],
+  ['Bill Gates', 'Founder', 'Microsoft', 110], ['Morris Chang', 'Founder', 'TSMC', 3], ['Tim Cook', 'CEO', 'Apple', 2.4],
+  ['Sam Altman', 'CEO', 'OpenAI', 2], ['Lisa Su', 'CEO', 'AMD', 1.2], ['Satya Nadella', 'CEO', 'Microsoft', 1],
+];
+/** Rich list: you (your stake in the company) and your CEO (pay received so far) among real founders and CEOs. */
+function richHtml(g: Game): string {
+  const ceo = g.biz.execs.ceo, me = g.biz;
+  const list = [
+    ...RICH.filter(p => p[0] !== ceo?.name).map(([name, role, co, b]) => ({ name, role: `${role} · ${co}`, co, w: b * 1e9, you: false })),
+    { name: esc(me.founder), role: `Founder · ${esc(me.company)} · owns ${pct(g.fin.stake)}`, co: me.company, w: yourWorth(g), you: true },
+    ...ceo ? [{ name: ceo.name, role: `Your CEO · ${esc(me.company)}`, co: me.company, w: (RICH.find(p => p[0] === ceo.name)?.[3] ?? 0) * 1e9 + (ceo.paid ?? 0), you: true }] : [],
+  ].sort((a, b) => b.w - a.w);
+  return `<div class="seg-card"><h3>💰 Rich list: founders &amp; CEOs</h3><small class="muted">You are worth your stake in the company. Your CEO is worth the pay you have given them (plus their real fortune if they are a real person).</small>
+    ${list.map((x, i) => `<div class="sh-row${x.you ? ' me' : ''}"><b class="rank">${i + 1}</b>${logo(x.co, x.you && (me.logo ?? true))}<span class="sh-name"><b>${x.name}</b><small>${x.role}</small></span><b class="sh-pct">${money(x.w)}</b></div>`).join('')}</div>`;
 }

@@ -152,13 +152,20 @@ export function buyback(g: Game): string {
 }
 
 // ---------------------------------------------------------------- stock market: real companies (2017 prices, split-adjusted)
-export const STOCKS: { sym: string; co: string; px: number; cagr: number }[] = [
-  { sym: 'NVDA', co: 'NVIDIA', px: 4, cagr: 0.6 }, { sym: 'AMD', co: 'AMD', px: 11, cagr: 0.3 }, { sym: 'INTC', co: 'Intel', px: 36, cagr: -0.05 },
-  { sym: 'TSM', co: 'TSMC', px: 30, cagr: 0.25 }, { sym: 'ASML', co: 'ASML', px: 130, cagr: 0.2 }, { sym: 'AAPL', co: 'Apple', px: 29, cagr: 0.2 },
-  { sym: 'MSFT', co: 'Microsoft', px: 63, cagr: 0.22 }, { sym: 'GOOGL', co: 'Google', px: 40, cagr: 0.2 }, { sym: 'AMZN', co: 'Amazon', px: 40, cagr: 0.18 },
-  { sym: 'META', co: 'Meta', px: 120, cagr: 0.25 }, { sym: 'QCOM', co: 'Qualcomm', px: 65, cagr: 0.1 }, { sym: 'MU', co: 'Micron', px: 22, cagr: 0.18 },
+// pe = price / earnings and cap = market value ($B), both about their January 2017 levels
+export const STOCKS: { sym: string; co: string; px: number; cagr: number; pe: number; cap: number }[] = [
+  { sym: 'NVDA', co: 'NVIDIA', px: 4, cagr: 0.6, pe: 55, cap: 57 }, { sym: 'AMD', co: 'AMD', px: 11, cagr: 0.3, pe: 120, cap: 11 }, { sym: 'INTC', co: 'Intel', px: 36, cagr: -0.05, pe: 16, cap: 170 },
+  { sym: 'TSM', co: 'TSMC', px: 30, cagr: 0.25, pe: 15, cap: 150 }, { sym: 'ASML', co: 'ASML', px: 130, cagr: 0.2, pe: 28, cap: 50 }, { sym: 'AAPL', co: 'Apple', px: 29, cagr: 0.2, pe: 14, cap: 620 },
+  { sym: 'MSFT', co: 'Microsoft', px: 63, cagr: 0.22, pe: 30, cap: 490 }, { sym: 'GOOGL', co: 'Google', px: 40, cagr: 0.2, pe: 29, cap: 560 }, { sym: 'AMZN', co: 'Amazon', px: 40, cagr: 0.18, pe: 170, cap: 380 },
+  { sym: 'META', co: 'Meta', px: 120, cagr: 0.25, pe: 35, cap: 350 }, { sym: 'QCOM', co: 'Qualcomm', px: 65, cagr: 0.1, pe: 17, cap: 95 }, { sym: 'MU', co: 'Micron', px: 22, cagr: 0.18, pe: 25, cap: 25 },
 ];
 export const stockPx = (g: Game, sym: string) => g.fin.stocks[sym]?.px ?? STOCKS.find(s => s.sym === sym)!.px;
+/** Market value now: the 2017 value moved with the share price. */
+export const stockCap = (g: Game, sym: string) => { const s = STOCKS.find(x => x.sym === sym)!; return s.cap * 1e9 * stockPx(g, sym) / s.px; };
+/** Profit growth since 2017: the stock's real rate to 2025, then a normal 8% a year. Prices follow this trend. */
+const trend = (s: typeof STOCKS[number], days: number) => { const y = days / 365; return (1 + s.cagr) ** Math.min(y, 9) * 1.08 ** Math.max(0, y - 9); };
+/** P/E now: the 2017 ratio moved by how far the price is above or below its profit trend. */
+export const stockPE = (g: Game, sym: string) => { const s = STOCKS.find(x => x.sym === sym)!; return s.pe * stockPx(g, sym) / s.px / trend(s, g.fin.day); };
 export const portfolio = (g: Game) => STOCKS.reduce((a, s) => a + (g.fin.stocks[s.sym]?.sh ?? 0) * stockPx(g, s.sym), 0);
 export function buyStock(g: Game, sym: string, cash: number): string {
   const px = stockPx(g, sym), sh = Math.floor(Math.min(cash, g.cash) / px);
@@ -198,7 +205,9 @@ export function finTick(g: Game, dt: number, rand: () => number): number {
   }
   for (const s of STOCKS) {
     const st = f.stocks[s.sym] ??= { px: s.px, sh: 0 };
-    st.px = Math.max(0.5, st.px * Math.exp(Math.log(1 + s.cagr) / 365 * days + 0.025 * Math.sqrt(days) * gauss(rand)));
+    const fair = s.px * trend(s, f.day), grow = f.day / 365 < 9 ? s.cagr : 0.08; // daily swings, pulled back toward the profit trend
+    st.px = Math.max(0.5, st.px * Math.exp(Math.log(1 + grow) / 365 * days + Math.log(fair / st.px) * Math.min(1, days / 365) + 0.025 * Math.sqrt(days) * gauss(rand)));
+    st.px = Math.min(fair * 3, Math.max(fair / 3, st.px)); // never more than 3x off its trend (also fixes runaway prices in older saves)
   }
   if (f.ipo) { // your share price follows the company's value, with daily noise
     const target = companyValue(g) / f.ipo.shares;

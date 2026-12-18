@@ -64,7 +64,7 @@ export const ROLE_EFFECT: Record<Role, string> = {
 };
 const KEY: Record<Role, keyof Skills> = { ceo: 'strat', cto: 'tech', cmo: 'mkt' };
 export interface Skills { strat: number; tech: number; mkt: number; ops: number }
-export interface Exec { name: string; role: Role; sk: Skills; real?: boolean; bio?: string; power?: 'advise' | 'act'; budget?: number }
+export interface Exec { name: string; role: Role; sk: Skills; real?: boolean; bio?: string; power?: 'advise' | 'act'; budget?: number; paid?: number }
 // real executives: name, role, strategy, technology, marketing, operations, bio
 const REAL: [string, Role, number, number, number, number, string][] = [
   ['Jensen Huang', 'ceo', 97, 90, 86, 82, 'Co-founded NVIDIA in 1993 and turned the GPU into the engine of AI.'],
@@ -289,7 +289,7 @@ export const modelRP = (g: Game) => 1 + Math.min(0.3, g.biz.models.filter(m => m
 export function bizTick(g: Game, dt: number, rand: () => number, revenue: number) {
   const b = g.biz;
   g.cash -= revenue * mktPct(g); book(g, 'marketing', revenue * mktPct(g));
-  for (const r of ROLES) { const e = b.execs[r]; if (e) { g.cash -= execSalary(e) * dt; book(g, 'salaries', execSalary(e) * dt); } }
+  for (const r of ROLES) { const e = b.execs[r]; if (e) { e.paid = (e.paid ?? 0) + execSalary(e) * dt; g.cash -= execSalary(e) * dt; book(g, 'salaries', execSalary(e) * dt); } }
   b.brand += (brandTarget(g) - b.brand) * Math.min(1, 0.01 * dt);
   if ((b.poolT -= dt) <= 0) refreshPool(g, rand);
   // rivals answer your market share with their prices

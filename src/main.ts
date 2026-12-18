@@ -1,7 +1,7 @@
 import { createWorld } from './world.ts';
 import { PROCESSES, STATION_INFO } from './process.ts';
 import { MODELS } from './tools3d.ts';
-import { marketHtml, talentHtml, stationExtras, financeHtml, logo } from './bizui.ts';
+import { marketHtml, talentHtml, stationExtras, financeHtml, logo, stockSort } from './bizui.ts';
 import { listDivision, takePrivate, type Div } from './finance.ts';
 import { apply as applyDecision, setPower } from './execs.ts';
 import { companyValue, borrow, repay, raise, goPublic, secondary, buyback, buyStock, sellStock, dateText, quarterOf, quarterName, SPEEDS, year } from './finance.ts';
@@ -223,7 +223,7 @@ const subPic = (id: string) => world.thumb(`sub:${id}`);
 function renderMarket() { setHtml('marketList', marketHtml(game)); }
 // one click handler for every business button (market, talent, station pop-up)
 document.addEventListener('click', e => {
-  const b = (e.target as HTMLElement).closest<HTMLElement>('[data-price],[data-mkt],[data-hire],[data-fire],[data-max],[data-sub],[data-train],[data-power],[data-budget],[data-fin],[data-speed],[data-dec],[data-autotrain]');
+  const b = (e.target as HTMLElement).closest<HTMLElement>('[data-price],[data-mkt],[data-hire],[data-fire],[data-max],[data-sub],[data-train],[data-power],[data-budget],[data-fin],[data-speed],[data-dec],[data-autotrain],[data-ssort]');
   if (!b) return;
   const d = b.dataset;
   let msg = '';
@@ -238,6 +238,7 @@ document.addEventListener('click', e => {
   else if (d.power) { const [r, p] = d.power.split(':'); const done = setPower(game, r as Role, p as 'advise' | 'act'); if (done.length) toast(`${r.toUpperCase()} carried out ${done.length} waiting decision${done.length > 1 ? 's' : ''}`); }
   else if (d.budget) { const [r, v] = d.budget.split(':'); const e = game.biz.execs[r as Role]; if (e) e.budget = +v; }
   else if (d.speed) game.fin.speed = +d.speed;
+  else if (d.ssort) { stockSort.desc = stockSort.key === d.ssort ? !stockSort.desc : d.ssort !== 'sym'; stockSort.key = d.ssort as typeof stockSort.key; }
   else if (d.dec) { // HQ: approve or reject executives' decisions
     const [a, i] = d.dec.split(':'), p = game.biz.proposals;
     const pick = a === 'all' || a === 'none' ? p.splice(0) : p.splice(+i, 1);
