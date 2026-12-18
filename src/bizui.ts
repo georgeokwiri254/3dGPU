@@ -47,7 +47,7 @@ function hqHtml(g: Game): string {
   return `<div class="seg-card"><h3>🏢 ${esc(g.biz.company)}</h3><small class="muted">Founder & chair: <b>${esc(g.biz.founder)}</b> · rename in Menu</small></div>` + hqDecisions(g, p, any);
 }
 function hqDecisions(g: Game, p: typeof g.biz.proposals, any: boolean): string {
-  if (!any) return '<div class="seg-card"><h3>🏢 HQ decisions</h3><small class="muted">Hire a CEO, CTO or CMO below. Each month they send their decisions here for you to approve, or carry them out alone if you give them power to act.</small></div>';
+  if (!any) return '<div class="seg-card"><h3>🏢 HQ decisions</h3><small class="muted">Hire a CEO, CTO or CMO below. They act on their own each month; set one to Advise only and their decisions wait here for your approval.</small></div>';
   return `<div class="seg-card"><h3>🏢 HQ decisions <small class="muted">this month</small></h3>
     ${p.length ? p.map((d, i) => `<div class="dec"><span><b>${d.role.toUpperCase()}</b> ${d.text}<small class="muted">${d.why}</small></span>
       <button class="buy sm" data-dec="yes:${i}">Approve</button><button class="buy sm ghost" data-dec="no:${i}">Reject</button></div>`).join('')
@@ -62,8 +62,8 @@ export function talentHtml(g: Game): string {
     if (e) return `<div class="seg-card"><h3>${ROLE_NAME[r]}</h3><div class="exec"><b>${e.name}</b>${e.real ? ' <em class="realtag">real</em>' : ''}${e.bio ? `<small class="muted">${e.bio}</small>` : ''}
       ${skills(e.sk)}<small>${ROLE_EFFECT[r]} · pay ${money(execSalary(e))}/s</small>
       <div class="advice">💬 ${advice(g, r)}</div>
-      <div><small class="muted">POWER</small><div class="seg"><button data-power="${r}:advise" class="${e.power !== 'act' ? 'on' : ''}">Advise only</button><button data-power="${r}:act" class="${e.power === 'act' ? 'on' : ''}">Act on own</button></div>
-      ${e.power === 'act' ? `<div class="seg">${BUDGETS.map(b => `<button data-budget="${r}:${b}" class="${(e.budget ?? 0.1) === b ? 'on' : ''}">${b * 100}% of cash</button>`).join('')}</div>
+      <div><small class="muted">POWER</small><div class="seg"><button data-power="${r}:advise" class="${e.power === 'advise' ? 'on' : ''}">Advise only</button><button data-power="${r}:act" class="${e.power !== 'advise' ? 'on' : ''}">Act on own</button></div>
+      ${e.power !== 'advise' ? `<div class="seg">${BUDGETS.map(b => `<button data-budget="${r}:${b}" class="${(e.budget ?? 0.1) === b ? 'on' : ''}">${b * 100}% of cash</button>`).join('')}</div>
       <small class="muted">${r === 'ceo' ? 'Once a month the CEO invests this share of cash + shares in the most promising stocks, and sells the rest.' : r === 'cto' ? 'Once a month the CTO reinvests up to this share of cash in research and section upgrades.' : 'Once a month the CMO tunes every price, keeps marketing on and spends part of this share on a brand campaign.'}</small>` : ''}</div>
       <div class="row-btns"><button class="buy" data-max="${r}" ${Object.values(e.sk).every(v => v >= 100) ? 'disabled' : ''}>🚀 Max traits ${Object.values(e.sk).every(v => v >= 100) ? '(done)' : money(maxTraitsCost(e))}</button><button class="buy ghost" data-fire="${r}">Let go</button></div></div></div>`;
     return `<div class="seg-card"><h3>${ROLE_NAME[r]} <small class="muted">vacant</small></h3><small class="muted">${ROLE_EFFECT[r]}</small>` +

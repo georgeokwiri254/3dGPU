@@ -144,7 +144,8 @@ export interface Biz {
   models: Model[]; training: { size: ModelSize; open: boolean; left: number; total: number } | null;
   sub: Record<string, number>; frac: Partial<Record<Key, number>>;
   execMonth: number; execLog: string[]; proposals: Decision[];
-  company: string; founder: string; // the player's company and their own name, shown in the market, HQ and leaderboards
+  company: string; founder: string; actAll?: boolean; // actAll: older saves' executives were switched to act on their own once
+   // the player's company and their own name, shown in the market, HQ and leaderboards
 }
 export const newBiz = (): Biz => ({ price: {}, brand: 50, mkt: 0, rivalP: {}, execs: {}, pool: [], poolT: 0, models: [], training: null, sub: {}, frac: {}, execMonth: 0, execLog: [], proposals: [], company: 'Silicon Empire', founder: 'Founder' });
 

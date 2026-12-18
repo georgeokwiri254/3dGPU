@@ -1,5 +1,5 @@
 // Executive decisions (as in CPU vs GPU): once a game month each executive drafts concrete decisions within their
-// budget. HQ shows them for you to approve or reject; an executive with power to act carries them out alone.
+// budget. Executives act on their own by default; one set to advise only sends them to HQ for you to approve or reject.
 // CEO: stock portfolio. CTO: research and section upgrades. CMO: prices, marketing level and brand campaigns.
 import type { Game, Track, Key } from './game.ts';
 import { TRACKS, RESEARCH, resCost, buyResearch, resYear, KEYS, unlocked } from './game.ts';
@@ -102,7 +102,7 @@ export function execTick(g: Game): string[] {
   for (const r of ['ceo', 'cto', 'cmo'] as Role[]) {
     const e = b.execs[r]; if (!e) continue;
     const ds = plan(g, r);
-    if (e.power === 'act') { for (const d of ds) if (apply(g, d)) log.push(`${r.toUpperCase()}: ${d.text}`); }
+    if (e.power !== 'advise') { for (const d of ds) if (apply(g, d)) log.push(`${r.toUpperCase()}: ${d.text}`); }
     else b.proposals.push(...ds);
   }
   return log;

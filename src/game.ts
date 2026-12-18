@@ -100,6 +100,12 @@ export function offlineEarn(g: Game, secs: number): number {
   return e;
 }
 
+/** Executives act on their own by default; executives in older saves are switched over once. */
+function actOnOwn(b: Biz): Biz {
+  if (!b.actAll) { for (const e of Object.values(b.execs)) if (e) e.power = 'act'; b.proposals = []; b.actAll = true; }
+  return b;
+}
+
 export function newGame(): Game {
   return {
     cash: 0, zone: 0, unlockPaid: 0, carry: [], dc: 0, earned: 0, lab: 0, rp: 0, biz: newBiz(), fin: newFin(),
@@ -111,7 +117,7 @@ export function newGame(): Game {
 /** Fill in anything a save from an older version lacks. */
 export const loadGame = (saved: Partial<Game>): Game => {
   const g = newGame();
-  return { ...g, ...saved, st: { ...g.st, ...saved.st }, res: { ...g.res, ...saved.res }, up: { ...g.up, ...saved.up }, biz: { ...g.biz, ...saved.biz }, fin: { ...g.fin, ...saved.fin, lastEarned: saved.earned ?? 0 } };
+  return { ...g, ...saved, st: { ...g.st, ...saved.st }, res: { ...g.res, ...saved.res }, up: { ...g.up, ...saved.up }, biz: actOnOwn({ ...g.biz, ...saved.biz }), fin: { ...g.fin, ...saved.fin, lastEarned: saved.earned ?? 0 } };
 };
 
 /** Real GPU design phases. The Architecture lab upgrade level moves the project through them (2 levels a phase). */

@@ -210,7 +210,7 @@ assert.ok(Object.values(pw.biz.sub).some(v => v > 0), 'CTO upgraded a system');
 assert.ok(pw.biz.execLog.length > 0);
 // HQ: an executive without power to act sends decisions for approval instead
 import { apply as applyDec, setPower } from './execs.ts';
-const hq = newGame(); hq.zone = 9; hq.cash = 1e9; hireExec(hq, candOf(hq, 'cto')[0]);
+const hq = newGame(); hq.zone = 9; hq.cash = 1e9; hireExec(hq, candOf(hq, 'cto')[0]); hq.biz.execs.cto!.power = 'advise';
 for (let i = 0; i < 40; i++) tick(hq, 1);
 assert.ok(!Object.values(hq.biz.sub).some(v => v > 0), 'an advising CTO does nothing alone');
 const props = hq.biz.proposals.filter(d => d.act[0] === 'sub'); assert.ok(props.length > 0);
