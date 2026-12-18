@@ -253,6 +253,29 @@ export function saleMult(g: Game, s: Seg): number {
 }
 export const mktPct = (g: Game) => MKT_LEVELS[g.biz.mkt].pct;
 
+// ---------------------------------------------------------------- world markets (real, about 2025)
+/** Yearly world sales in 2025: b = $ billions, u = units, gr = yearly growth up to 2025. */
+export const MARKET: Partial<Record<Item, { b: number; u: number; gr: number; who: string }>> = {
+  mask: { b: 6, u: 6e5, gr: 0.05, who: 'chip makers' }, pwafer: { b: 140, u: 1.5e7, gr: 0.1, who: 'chip designers' },
+  chip: { b: 200, u: 7e6, gr: 0.5, who: 'cloud and AI companies' }, card: { b: 50, u: 4.5e7, gr: 0.05, who: 'gamers and creators' },
+  cpu: { b: 90, u: 3.5e8, gr: 0.03, who: 'PC and server makers' }, soc: { b: 45, u: 1.2e9, gr: 0.05, who: 'phone owners' },
+  mcu: { b: 28, u: 3e10, gr: 0.07, who: 'car, appliance and device makers' }, mobo: { b: 15, u: 5e7, gr: 0.02, who: 'PC builders' },
+  pc: { b: 50, u: 2.5e7, gr: 0.05, who: 'gamers' }, humanoid: { b: 2, u: 1.5e4, gr: 0.6, who: 'factories and warehouses' },
+  qpu: { b: 1.5, u: 60, gr: 0.3, who: 'labs, banks and governments' }, glasses: { b: 15, u: 1.2e7, gr: 0.3, who: 'consumers' },
+};
+/** Size of a world market this year, as a multiple of its 2025 size: real growth to 2025, then 6% a year up to 2.5x (the world has only so many buyers). */
+export const marketGrowth = (g: Game, it: Item) => { const m = MARKET[it]!, y = 2017 + g.fin.day / 365; return (1 + m.gr) ** (Math.min(y, 2025) - 2025) * Math.min(2.5, 1.06 ** Math.max(0, y - 2025)); };
+/** How much of the demand you win you can actually supply: grows steeply with the section's upgrade level. */
+export const reach = (g: Game, k: Key) => 2e-6 * (1 + g.up[k as keyof typeof g.up]) ** 3 * (k === 'litho' ? 1 + g.up.lithoN : 1);
+/** The section that makes an item. */
+export const maker = (it: Item) => (Object.keys(STATIONS) as Key[]).find(k => STATIONS[k].makes === it)!;
+/** Sales a second to the world market: its size × your share × your price × your reach. Only while the section is working. */
+export function worldSales(g: Game, it: Item): number {
+  const m = MARKET[it], k = maker(it);
+  if (!m || STATIONS[k].zone > g.zone || !(g.st[k].t > 0)) return 0;
+  return m.b * 1e9 * marketGrowth(g, it) / 365 * shares(g, it)[0].share * priceLevel(g, it) * reach(g, k);
+}
+
 // ---------------------------------------------------------------- data centre power
 export const GPU_WATTS = [300, 400, 700, 700, 1000, 1400, 1800]; // V100, A100, H100, H200, B200, B300, Rubin (board power)
 export function dcPower(g: Game) {

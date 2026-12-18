@@ -170,6 +170,10 @@ assert.equal(mk.biz.models.length, 1); assert.ok(mk.biz.models[0].open && mk.biz
   assert.ok(nextOpen(al), 'closed leads: train open next'); al.biz.models.push({ name: 'B', size: 'x', open: true, q: 99 });
   assert.match(autoPlan(al), /paused/, 'both lead: stop training');
   const off = newGame(); off.zone = 9; off.lab = 4; off.cash = 1e8; off.biz.autoTrain = false; off.fin.revPS = 1e4; tick(off, 1); assert.equal(off.biz.training, null); }
+// world market: you sell your share of real demand while the section works; upgrades supply more
+{ const { worldSales } = await import('./biz.ts'); const w = newGame(); w.zone = 3;
+  assert.equal(worldSales(w, 'chip'), 0, 'idle section sells nothing'); w.st.dicer.t = 0.1; const a = worldSales(w, 'chip'); assert.ok(a > 0);
+  w.up.dicer = 3; assert.ok(worldSales(w, 'chip') > a * 10, 'upgrades supply more'); const c = w.cash; tick(w, 1); assert.ok(w.cash > c); }
 // sub-systems: a speed level makes the section faster; the power level lifts the data centre's megawatt limit
 const t1 = cycleTime(mk, 'litho'); assert.ok(buySub(mk, 'litho', 'source')); assert.ok(cycleTime(mk, 'litho') < t1);
 assert.ok(subCost(mk, 'litho', 'source') > 0);

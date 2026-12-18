@@ -1,7 +1,7 @@
 // Pure game rules: no DOM, no Three.js, so they run in Node tests.
 import { type Fin, newFin, finTick, year, divOf, outside, noteRevenue, book } from './finance.ts';
 import { execTick } from './execs.ts';
-import { type Biz, newBiz, saleMult, mktPct, subLvl, execSpeed, execRP, execResCost, dcPower, apiIncome, modelRP, bizTick } from './biz.ts';
+import { type Biz, newBiz, saleMult, mktPct, worldSales, subLvl, execSpeed, execRP, execResCost, dcPower, apiIncome, modelRP, bizTick } from './biz.ts';
 // Carry-and-drop tycoon: stations make items, you (and hired workers) carry them to the next station or the dock.
 
 export type Item = 'mask' | 'wafer' | 'pwafer' | 'chip' | 'card' | 'cpu' | 'humanoid' | 'mcu' | 'soc' | 'mobo' | 'pc' | 'qpu' | 'glasses';
@@ -230,6 +230,12 @@ export function tick(g: Game, dt: number, rand: () => number = Math.random) {
       g.biz.frac[k] = extra % 1;
       const rc = Math.min(g.cash, runCost(g, k) * batches); g.cash -= rc; book(g, 'cogs', rc);
     }
+  }
+  for (const it of SELLABLE) { // the world market buys your share of its demand, as far as your sections can supply it
+    const v = worldSales(g, it) * dt; if (!v) continue;
+    const d = divOf(it), gross = v * (1 - mktPct(g)), cash = gross * (1 - outside(g, d));
+    noteRevenue(g, d, gross); book(g, 'sales', v); book(g, 'marketing', v - gross); book(g, 'minority', gross - cash);
+    g.cash += cash; g.earned += cash;
   }
   const dcI = dcIncome(g) * dt, apiI = apiIncome(g) * dt;
   noteRevenue(g, 'cloud', Math.max(0, dcI)); noteRevenue(g, 'ai', apiI);

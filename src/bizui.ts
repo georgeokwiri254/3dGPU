@@ -1,7 +1,7 @@
 // HTML for the Market, Talent and station pop-ups (business layer). Buttons carry data-* attributes; main.ts handles clicks.
 import {
   RIVALS, LOGO, WORTH, SEG_NAME, MKT_LEVELS, ROLES, ROLE_NAME, ROLE_EFFECT, MODEL_SIZES, SUBS, SUB_MAX, SUB_EFFECT, GPU_WATTS,
-  shares, saleMult, activeSegs, priceLevel, brandTarget, candidates, execFee, execSalary, maxTraitsCost, subCost, dcPower, trainTime, apiIncome, autoPlan,
+  shares, saleMult, activeSegs, MARKET, marketGrowth, reach, maker, worldSales, priceLevel, brandTarget, candidates, execFee, execSalary, maxTraitsCost, subCost, dcPower, trainTime, apiIncome, autoPlan,
   type Seg, type Role, type ModelSize, type Skills,
 } from './biz.ts';
 import {
@@ -35,9 +35,20 @@ export function marketHtml(g: Game): string {
     const earns = s === 'compute' ? `${money(dcIncome(g))}/s from ${g.dc} GPUs` : s === 'ai' ? `${money(apiIncome(g))}/s API revenue` : `each sale earns ${money(price(g, s as Item))}`;
     return `<div class="seg-card"><h3>${segName(s)}</h3>
       <div class="price-ctl"><button data-price="${s}:-" ${p <= 0.5 ? 'disabled' : ''}>−</button><span><b>Your price ${unitPrice(g, s, p)}</b><small>${earns} (×${mult.toFixed(2)} vs base)</small></span><button data-price="${s}:+" ${p >= 2 ? 'disabled' : ''}>+</button></div>
+      ${worldHtml(g, s)}
       ${sh.map(x => `<div class="sh-row${x.me ? ' me' : ''}">${logo(x.co, x.me && (g.biz.logo ?? true))}<span class="sh-name"><b>${x.me ? `${esc(x.co)} (you)` : x.co}${!x.me && WORTH[x.co] ? ` <em class="worth">${money(WORTH[x.co])}</em>` : ''}</b><small>${x.me ? `quality ${x.q.toFixed(2)} · brand ${x.brand.toFixed(0)} · worth ${money(companyValue(g))}` : `${x.product} · ${unitPrice(g, s, x.p)} · brand ${x.brand} · quality ${x.q.toFixed(2)}`}</small></span><span class="bar"><i style="width:${x.share * 100}%"></i></span><b class="sh-pct">${pct(x.share)}</b></div>`).join('')}
     </div>`;
   }).join('');
+}
+
+/** World market line: its size, your share of the buyers, and how much of that your section can supply. */
+function worldHtml(g: Game, s: Seg): string {
+  const m = MARKET[s as Item]; if (!m) return '';
+  const it = s as Item, k = maker(it), size = m.b * 1e9 * marketGrowth(g, it), units = m.u * marketGrowth(g, it), sh = shares(g, s)[0].share, r = reach(g, k), v = worldSales(g, it);
+  const n = (x: number) => x >= 1e9 ? `${(x / 1e9).toFixed(1)} billion` : x >= 1e6 ? `${(x / 1e6).toFixed(1)} million` : Math.round(x).toLocaleString('en-US');
+  return `<div class="world"><small>🌍 World market <b>${money(size)}/yr</b> · ${n(units)} units a year to ${m.who}.</small>
+    <small>You win <b>${pct(sh)}</b> of buyers = ${n(units * sh)} units (${money(size * sh * priceLevel(g, s))}) a year. Your ${STATIONS[k].name} can supply <b>${(r * 100).toPrecision(2)}%</b> of that${v ? `: <b class="pos">+${money(v)}/s</b>` : g.st[k].t > 0 ? '' : ': <b>section idle, keep its output moving</b>'}.</small>
+    <small class="muted">Upgrade the section to supply more (each level adds a lot); win buyers with price, quality, research and brand.</small></div>`;
 }
 
 const SK: [keyof Skills, string][] = [['strat', 'Strategy'], ['tech', 'Technology'], ['mkt', 'Marketing'], ['ops', 'Operations']];
