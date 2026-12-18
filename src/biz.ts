@@ -144,7 +144,8 @@ export interface Biz {
   models: Model[]; training: { size: ModelSize; open: boolean; left: number; total: number } | null;
   sub: Record<string, number>; frac: Partial<Record<Key, number>>;
   execMonth: number; execLog: string[]; proposals: Decision[];
-  company: string; founder: string; actAll?: boolean; // actAll: older saves' executives were switched to act on their own once
+  company: string; founder: string; autoTrain?: boolean; // autoTrain (default on): the lab trains and releases models by itself
+  actAll?: boolean; // actAll: older saves' executives were switched to act on their own once
    // the player's company and their own name, shown in the market, HQ and leaderboards
 }
 export const newBiz = (): Biz => ({ price: {}, brand: 50, mkt: 0, rivalP: {}, execs: {}, pool: [], poolT: 0, models: [], training: null, sub: {}, frac: {}, execMonth: 0, execLog: [], proposals: [], company: 'Silicon Empire', founder: 'Founder' });
@@ -286,6 +287,18 @@ export function bizTick(g: Game, dt: number, rand: () => number, revenue: number
     b.models.push({ name: `${pick(MODEL_NAMES, rand)}-${b.models.length + 1}${m.suffix}`, size: t.size, open: t.open, q: Math.round(q * 10) / 10 });
     b.training = null;
   }
+  if (!b.training && b.autoTrain !== false) autoTrain(g);
+}
+/** The lab's own plan: the biggest model its GPUs can train for at most a quarter of the cash; first a closed API model (it earns money), then open and closed in turn. */
+export function autoTrain(g: Game): string {
+  const s = autoPlan(g);
+  return s in MODEL_SIZES ? train(g, s as ModelSize, g.biz.models.length % 2 === 1) : s;
+}
+/** The model size the lab would train now, or why it is waiting. */
+export function autoPlan(g: Game): ModelSize | string {
+  const s = (['x', 'l', 'm', 's'] as ModelSize[]).find(s => g.lab >= MODEL_SIZES[s].gpus && MODEL_SIZES[s].cost <= g.cash * 0.25);
+  if (s) return s;
+  return g.lab < MODEL_SIZES.s.gpus ? `Waiting for ${MODEL_SIZES.s.gpus} GPUs in the lab (has ${g.lab}): carry graphics cards to the Frontier AI Lab.` : `Saving up: the next model costs ${MODEL_SIZES.s.cost.toLocaleString('en-US')} USD and the lab spends at most a quarter of your cash.`;
 }
 
 /** Station sub-system purchase. */

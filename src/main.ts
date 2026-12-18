@@ -42,7 +42,9 @@ const world = createWorld($('stage'), game, {
 });
 
 // ---- HUD ----
+let modelsSeen = game.biz.models.length; // announce each model the lab releases
 function renderHud() {
+  if (game.biz.models.length > modelsSeen) { const m = game.biz.models[game.biz.models.length - 1]; modelsSeen = game.biz.models.length; toast(`🧠 Your lab released ${m.name} (${m.open ? 'open weights' : 'closed API'}), quality ${m.q}`); }
   $('cash').textContent = `$${fmt(game.cash)}`;
   $('goal').textContent = objective(game);
   const next = ZONES[game.zone + 1];
@@ -221,7 +223,7 @@ const subPic = (id: string) => world.thumb(`sub:${id}`);
 function renderMarket() { setHtml('marketList', marketHtml(game)); }
 // one click handler for every business button (market, talent, station pop-up)
 document.addEventListener('click', e => {
-  const b = (e.target as HTMLElement).closest<HTMLElement>('[data-price],[data-mkt],[data-hire],[data-fire],[data-max],[data-sub],[data-train],[data-power],[data-budget],[data-fin],[data-speed],[data-dec]');
+  const b = (e.target as HTMLElement).closest<HTMLElement>('[data-price],[data-mkt],[data-hire],[data-fire],[data-max],[data-sub],[data-train],[data-power],[data-budget],[data-fin],[data-speed],[data-dec],[data-autotrain]');
   if (!b) return;
   const d = b.dataset;
   let msg = '';
@@ -231,6 +233,7 @@ document.addEventListener('click', e => {
   else if (d.fire) { fire(game, d.fire as Role); msg = 'Seat is vacant again'; }
   else if (d.max) msg = maxTraits(game, d.max as Role) || 'Coaching done: every skill is now 100';
   else if (d.sub) { const [k, id] = d.sub.split('.'); if (buySub(game, k as Key, id)) world.sync(); }
+  else if (d.autotrain) game.biz.autoTrain = d.autotrain === 'on';
   else if (d.train) { const [s, o] = d.train.split(':'); msg = train(game, s as ModelSize, o === 'open') || `Training started: ${MODEL_SIZES[s as ModelSize].name}`; }
   else if (d.power) { const [r, p] = d.power.split(':'); const done = setPower(game, r as Role, p as 'advise' | 'act'); if (done.length) toast(`${r.toUpperCase()} carried out ${done.length} waiting decision${done.length > 1 ? 's' : ''}`); }
   else if (d.budget) { const [r, v] = d.budget.split(':'); const e = game.biz.execs[r as Role]; if (e) e.budget = +v; }
