@@ -8,7 +8,7 @@ import { borrow, repay, raise, goPublic, secondary, buyback, buyStock, sellStock
 import { saleMult, candidates, hire, fire, maxTraits, buySub, train, ROLE_NAME, MODEL_SIZES, type Seg, type Role, type ModelSize } from './biz.ts';
 import {
   newGame, loadGame, tick, objective, buyUpgrade, upCost, upAvailable, price, carryCap, dcIncome, fmt,
-  cycleTime, archPhase, ARCH_PHASES, ROADMAP, RESEARCH, TRACKS, resCost, resYear, buyResearch, labRP, rpRate, DC_RP, type Track, lithoTier, LITHO_TIERS, NODE_BONUS, ZONES, ITEMS, UPGRADES, UP_KEYS, STATIONS, SELLABLE, type Game, type Up, type Key, type Item,
+  cycleTime, offlineEarn, OFFLINE_CAP, archPhase, ARCH_PHASES, ROADMAP, RESEARCH, TRACKS, resCost, resYear, buyResearch, labRP, rpRate, DC_RP, type Track, lithoTier, LITHO_TIERS, NODE_BONUS, ZONES, ITEMS, UPGRADES, UP_KEYS, STATIONS, SELLABLE, type Game, type Up, type Key, type Item,
 } from './game.ts';
 
 const SAVE_KEY = 'gpu-tycoon-carry-v1';
@@ -17,7 +17,15 @@ const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getEleme
 let game: Game;
 try { const s = localStorage.getItem(SAVE_KEY); game = s ? loadGame(JSON.parse(s)) : newGame(); } catch { game = newGame(); }
 let leaving = false; // set while resetting or loading a slot, so the page can't save the old game on its way out
-const save = () => { if (!leaving) localStorage.setItem(SAVE_KEY, JSON.stringify(game)); };
+const save = () => { if (!leaving) { game.savedAt = Date.now(); localStorage.setItem(SAVE_KEY, JSON.stringify(game)); } };
+/** Pay what the factory earned while the game was closed or in the background (over a minute away). */
+const awayPay = () => {
+  const secs = game.savedAt ? (Date.now() - game.savedAt) / 1000 : 0;
+  if (secs < 60) return;
+  const e = offlineEarn(game, secs), h = Math.floor(secs / 3600), m = Math.floor(secs % 3600 / 60);
+  if (e >= 1) setTimeout(() => toast(`While you were away (${h ? `${h}h ` : ''}${m}m) your factory earned $${fmt(e)}${secs > OFFLINE_CAP ? ' (8 h max)' : ''}`), 600);
+  save();
+};
 
 function toast(msg: string) {
   const el = Object.assign(document.createElement('div'), { className: 'toast', textContent: msg });
@@ -307,7 +315,7 @@ $('slots').addEventListener('click', e => {
     localStorage.setItem(slotKey(+i), JSON.stringify({ at: Date.now(), label: `${dateText(game)} · $${fmt(game.cash)} · ${ZONES[game.zone].name}`, game }));
     toast(`Saved to slot ${+i + 1}`); renderSlots();
   } else {
-    try { const s = JSON.parse(localStorage.getItem(slotKey(+i))!); save(); restart(JSON.stringify(s.game)); } catch { toast('That slot could not be read'); }
+    try { const s = JSON.parse(localStorage.getItem(slotKey(+i))!); save(); s.game.savedAt = Date.now(); /* no offline pay for time the slot sat unused */ restart(JSON.stringify(s.game)); } catch { toast('That slot could not be read'); }
   }
 });
 $('menuBtn').addEventListener('click', renderSlots);
@@ -327,7 +335,8 @@ setInterval(() => {
 }, 100);
 setInterval(save, 5000);
 addEventListener('beforeunload', save);
-document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) save(); else awayPay(); });
+awayPay();
 renderHud();
 setTimeout(() => { $('hint').style.opacity = '0'; }, 12000);
 

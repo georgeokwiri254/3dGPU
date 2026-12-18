@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { basePrice } from './game.ts';
 import { saleMult, shares, hire, candidates, maxTraits, train, buySub, dcPower, subCost } from './biz.ts';
-import { newGame, loadGame, tick, take, drop, sell, payUnlock, buyUpgrade, objective, consumer, consumers, ZONES, cycleTime, archPhase, lithoTier, price, type Item, type Game } from './game.ts';
+import { newGame, loadGame, tick, take, drop, sell, payUnlock, buyUpgrade, objective, consumer, consumers, ZONES, cycleTime, archPhase, lithoTier, offlineEarn, price, type Item, type Game } from './game.ts';
 
 const g = newGame();
 // the architecture lab makes photomasks on its own
@@ -74,6 +74,8 @@ for (const m of Object.values(g.biz.rivalP)) assert.ok(m >= 0.65 && m <= 1.25);
 
 // old saves gain new fields
 assert.equal(loadGame({ cash: 5 }).st.dc.out, 0);
+// offline earnings: half the operating income, at most 8 hours, nothing when losing money
+{ const o = newGame(); o.fin.opPS = 10; assert.equal(offlineEarn(o, 100), 500); assert.equal(offlineEarn(o, 1e6), 10 * 8 * 3600 * 0.5); o.fin.opPS = -5; assert.equal(offlineEarn(o, 100), 0); }
 // architecture phases follow the lab level
 const p = newGame();
 assert.equal(archPhase(p), 0); p.up.arch = 5; assert.equal(archPhase(p), 2); p.up.arch = 10; assert.equal(archPhase(p), 4);

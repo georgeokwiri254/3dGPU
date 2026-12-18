@@ -89,6 +89,15 @@ export interface Game {
   biz: Biz; // market, executives, AI models, section sub-systems
   fin: Fin; // calendar, loans, investors, shares
   lab: number; rp: number; res: Record<Track, number>; // GPUs training in the lab, research points, research tier per track
+  savedAt?: number; // ms clock of the last save: the gap to the next visit pays offline earnings
+}
+
+/** Away from the game the factory keeps running at half speed (no one hauls by hand), for up to 8 hours. */
+export const OFFLINE_CAP = 8 * 3600, OFFLINE_RATE = 0.5;
+export function offlineEarn(g: Game, secs: number): number {
+  const e = Math.max(0, g.fin.opPS) * Math.min(Math.max(0, secs), OFFLINE_CAP) * OFFLINE_RATE;
+  g.cash += e; // shortcut: cash only, not booked in the statements; book it if the statements must balance to the cent
+  return e;
 }
 
 export function newGame(): Game {
