@@ -79,7 +79,7 @@ const STEP_SIZE = 1.1;
 // steps that show the product itself rather than a machine: drawn small, on a workbench
 const PRODUCT_STEP = /^(gpuDie|dramWafer|hbmStack|cowos|gpuPkg|sxm|pcbBare|coolerExploded|boxed|cpuDie|chiplets|cpuPkg|ihs|cpuVariants|socDie|wafer|fanout|pop|phoneBoard|mcuDie|wafer200|waferTiny|innerLayer|boardFinish|pc\d|wells|fins|gate|sd|contacts|beol|pads|robotMotors|robotSensors|robotBattery|robotBrain)$/; // footprint of each process machine (metres); the conveyor shows between them
 
-export interface WorldHooks { onSell(cash: number): void; onUnlock(zone: number): void; onChange(): void; onStation?(k: Key): void; onProcess?(sec: number, step: number): void }
+export interface WorldHooks { onSell(cash: number): void; onUnlock(zone: number): void; onChange(): void; onStation?(k: Key): void; onProcess?(sec: number, step: number, k: Key): void }
 
 export function createWorld(container: HTMLElement, game: Game, hooks: WorldHooks) {
   const mobile = matchMedia('(pointer: coarse)').matches;
@@ -503,7 +503,7 @@ export function createWorld(container: HTMLElement, game: Game, hooks: WorldHook
       add(new THREE.BoxGeometry(0.005, 0.15, 0.21), neon(ACID, 0.9), W / 2 + 0.047, 0.85, D / 2 - 0.16, obj).castShadow = false;
     }
     obj.position.set(h.at.x, 0, h.at.z);
-    obj.userData.step = [h.sec, h.j]; // a tap on it explains this process step
+    obj.userData.step = [h.sec, h.j, h.k]; // a tap on it explains this process step
     scene.add(obj);
     if (h.li < 0) { // part of the station itself: tapping it opens the station, and it hides with the station
       const v = views[h.k], local = obj.position.clone().sub(v.group.position);
@@ -709,7 +709,7 @@ export function createWorld(container: HTMLElement, game: Game, hooks: WorldHook
       .filter(h => h.hit).sort((a, b) => a.hit!.distance - b.hit!.distance);
     if (!hits[0]) return;
     // a process machine explains its step; the rest of a station opens the station
-    for (let o: THREE.Object3D | null = hits[0].hit!.object; o; o = o.parent) if (o.userData.step && hooks.onProcess) { hooks.onProcess(...o.userData.step as [number, number]); return; }
+    for (let o: THREE.Object3D | null = hits[0].hit!.object; o; o = o.parent) if (o.userData.step && hooks.onProcess) { hooks.onProcess(...o.userData.step as [number, number, Key]); return; }
     hooks.onStation(hits[0].k);
   };
   const joyEnd = (e: PointerEvent) => {

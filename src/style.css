@@ -227,3 +227,5 @@ details.proc ol b { color: #fff; }
 .namef { display: grid; gap: 4px; margin-top: 8px; font-size: 12px; color: var(--muted); }
 .namef input { font: 600 15px var(--font); color: var(--text); background: #0b0f14; border: 1px solid #2a3440; border-radius: 10px; padding: 10px 12px; }
 .namef input:focus { outline: none; border-color: var(--cyan); }
+.viewer header #procUp { margin-right: 8px; padding: 9px 14px; font-size: 14px; }
+.viewer header #procUp[hidden] { display: none; }

@@ -129,7 +129,7 @@ export const SUBS: Record<Key, Sub[]> = {
 };
 export const SUB_MAX = 10;
 export const subLvl = (g: Game, k: Key, kind: SubKind) => SUBS[k].filter(s => s.kind === kind).reduce((a, s) => a + (g.biz.sub[`${k}.${s.id}`] ?? 0), 0);
-export const subCost = (g: Game, k: Key, id: string) => Math.round(UPGRADES[k].base * 0.8 * 1.65 ** (g.biz.sub[`${k}.${id}`] ?? 0));
+export const subCost = (g: Game, k: Key, id: string) => Math.round(UPGRADES[k].base * 2.4 * 1.85 ** (g.biz.sub[`${k}.${id}`] ?? 0)); // in step with upCost: 3x table price x 0.8
 export const SUB_EFFECT: Record<SubKind, string> = {
   speed: '6% faster per level', yield: '+5% extra output per level', cost: '12% lower running cost per level', power: '+80% megawatts per level',
   cool: 'PUE −0.05 per level', net: '+6% rental price per level', store: '+3% rental price per level', elec: '−10% price per kWh per level',

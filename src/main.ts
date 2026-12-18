@@ -29,7 +29,7 @@ const world = createWorld($('stage'), game, {
   onSell() { renderHud(); },
   onChange() { renderHud(); },
   onStation(k) { showStation(k); },
-  onProcess(sec, j) { void showProcess(sec, j); },
+  onProcess(sec, j, k) { procKey = k; void showProcess(sec, j); },
   onUnlock(z) { toast(`${ZONES[z].name} unlocked!`); world.sync(); save(); renderHud(); },
 });
 
@@ -131,9 +131,12 @@ const loadViewer = async () => viewer ??= (await import('./viewer.ts')).createVi
 /** Product mode (the showroom) or process mode (one machine of a production line, opened by tapping it on the floor). */
 const viewerMode = (proc: boolean) => {
   $('gpuView').hidden = false; $('gpuInfo').hidden = true;
-  document.querySelector<HTMLElement>('#gpuView .views:not(.steps)')!.hidden = proc; $('procSteps').hidden = !proc;
+  document.querySelector<HTMLElement>('#gpuView .views:not(.steps)')!.hidden = proc; $('procSteps').hidden = $('procUp').hidden = !proc;
   if (!proc) $('gpuTitle').textContent = 'Product showroom';
 };
+// the section a tapped machine belongs to: its upgrades are one tap away from the machine's explanation
+let procKey: Key = 'arch';
+$('procUp').addEventListener('click', () => { $('gpuView').hidden = true; viewer?.stop(); showStation(procKey); });
 const clean = (t: string) => t.replace(/\s*\(.*?\)/g, '');
 /** Explain one process step: its machine in 3D, what goes in, what it does, what comes out, and the whole line as tappable steps. */
 async function showProcess(sec: number, j: number) {
