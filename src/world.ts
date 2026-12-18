@@ -828,7 +828,7 @@ export function createWorld(container: HTMLElement, game: Game, hooks: WorldHook
 
   // ---- Main loop ----
   const clock = new THREE.Clock();
-  let t = 0, actT = 0, labelT = 0;
+  let t = 0, actT = 0, labelT = 0, turn = 0;
   const camPos = new THREE.Vector3(), camLook = new THREE.Vector3(), tmp = new THREE.Vector3();
   /** A carrier picks the job that clears the worst bottleneck (fewest other carriers already on it). */
   function replan(w: Worker) {
@@ -866,7 +866,7 @@ export function createWorld(container: HTMLElement, game: Game, hooks: WorldHook
       w.wait = got ? 0 : w.wait + 0.18;
       if (!w.carry.length && w.wait > 0.9) { w.wait = 0; replan(w); return; }
       if (w.carry.length >= cap || (w.carry.length && w.wait > 1.5)) {
-        w.dest = neediest(game, item); // everyone goes to the biggest shortage
+        w.dest = neediest(game, item, turn++); // stations short of this item take turns
         w.state = w.dest ? 'toDrop' : 'toDock';
       }
     } else if (w.state === 'dropping') {

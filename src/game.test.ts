@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { basePrice } from './game.ts';
+import { basePrice, STATIONS } from './game.ts';
 import { saleMult, shares, hire, candidates, maxTraits, train, buySub, dcPower, subCost } from './biz.ts';
 import { newGame, loadGame, tick, take, drop, sell, payUnlock, buyUpgrade, objective, consumer, consumers, ZONES, cycleTime, archPhase, lithoTier, offlineEarn, price, type Item, type Game } from './game.ts';
 
@@ -143,11 +143,11 @@ lg.st.litho.inbox = { mask: 5, wafer: 5 }; tick(lg, 3.01);
 assert.equal(lg.st.litho.out, 3); assert.deepEqual(lg.st.litho.inbox, { mask: 2, wafer: 2 });
 lg.st.litho.inbox = { mask: 1, wafer: 4 }; tick(lg, 3.01); assert.equal(lg.st.litho.out, 4); // limited by masks
 
-// robot fleet: up to 3 robots per open area (24 max), fleet control adds 2 carry per level, gentler costs
+// robot fleet: up to 3 robots per open section (at least 2 each), fleet control adds 3 carry per level
 const rb = newGame(); rb.zone = 8; rb.cash = 1e12;
 while (buyUpgrade(rb, 'bots'));
-assert.equal(rb.up.bots, 24);
-const bc0 = botCap(rb); assert.ok(buyUpgrade(rb, 'botsw')); assert.equal(botCap(rb), bc0 + 2);
+assert.equal(rb.up.bots, 3 * KEYS.filter(k => STATIONS[k].zone <= 8).length);
+const bc0 = botCap(rb); assert.ok(buyUpgrade(rb, 'botsw')); assert.equal(botCap(rb), bc0 + 3);
 
 // market: shares add up to 1; a lower price wins more buyers; a better brand earns more per sale
 import { bestJob, neediest, dcGross } from './game.ts';
@@ -175,7 +175,8 @@ const g1 = dcGross(mk); assert.ok(buySub(mk, 'dc', 'power')); assert.ok(dcGross(
 // smart robots: go where output piles up and the next step is short
 const sr = newGame(); sr.zone = 2; sr.st.arch.out = 1; sr.st.dicer.out = 30;
 assert.equal(bestJob(sr), 'dicer'); assert.equal(neediest(sr, 'pwafer'), 'dicer');
-{ const h = newGame(); h.zone = 9; h.dc = 50; assert.equal(neediest(h, 'card'), 'lab', 'an empty lab gets cards before a full data centre'); h.lab = 80; assert.notEqual(neediest(h, 'card'), 'lab'); }
+{ const h = newGame(); h.zone = 9; h.dc = 50; assert.equal(neediest(h, 'card'), 'lab', 'an empty lab gets cards first');
+  const got = new Set([0, 1, 2].map(i => neediest(h, 'card', i))); assert.ok(got.has('dc') && got.has('lab') && got.has('pcline'), 'cards are shared'); }
 console.log('business checks passed');
 function rpRateOf(x: Game) { x.lab = Math.max(x.lab, 1); return rpRate(x); }
 

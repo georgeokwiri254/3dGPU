@@ -83,7 +83,7 @@ export const UPGRADES: Record<Up, { name: string; base: number; max: number; gro
   workers: { name: 'Hire worker', base: 250, max: 6 },
   wspeed: { name: 'Worker speed', base: 400, max: 10 },
   wcarry: { name: 'Worker carry capacity', base: 350, max: 10 },
-  bots: { name: 'IoT factory robots', base: 1500, max: 24, grow: 1.35 },
+  bots: { name: 'IoT factory robots', base: 1500, max: 45, grow: 1.22 }, // 3 per section
   botsw: { name: 'Robot fleet control', base: 2500, max: 20, grow: 1.4 },
 };
 export const UP_KEYS = Object.keys(UPGRADES) as Up[];
@@ -183,10 +183,10 @@ const resPrice = (g: Game, it: Item) => it === 'card' ? resMult(g, 'gpu') * resM
 export const basePrice = (g: Game, it: Item) => ITEMS[it].price * nodeMult(g, it) * resPrice(g, it);
 export const price = (g: Game, it: Item) => Math.round(basePrice(g, it) * saleMult(g, it));
 export const botSpeed = (g: Game) => 3.4 * (1 + g.up.botsw * 0.1);
-export const botCap = (g: Game) => 6 + g.up.botsw * 2;
+export const botCap = (g: Game) => 8 + g.up.botsw * 3;
 /** Upgrades for stations in locked zones are hidden; hiring is capped by how many stations there are to staff. */
 export const upAvailable = (g: Game, u: Up) => u in STATIONS ? unlocked(g, u as Key) : u === 'lithoN' ? unlocked(g, 'litho') : u === 'workers' ? g.up.workers < Math.min(UPGRADES.workers.max, g.zone + 2)
-  : u === 'bots' ? g.zone >= 1 && g.up.bots < Math.min(UPGRADES.bots.max, g.zone * 3) : u === 'botsw' ? g.up.bots > 0 : u === 'wcarry' ? g.up.workers > 0 : true;
+  : u === 'bots' ? g.zone >= 1 && g.up.bots < Math.min(UPGRADES.bots.max, 3 * KEYS.filter(k => unlocked(g, k)).length) : u === 'botsw' ? g.up.bots > 0 : u === 'wcarry' ? g.up.workers > 0 : true;
 
 /** The unlocked station that uses this item (the next step in the chain), if any. */
 export const consumer = (g: Game, it: Item): Key | null => KEYS.find(k => unlocked(g, k) && STATIONS[k].needs[it]) ?? null;
@@ -206,8 +206,11 @@ export function bestJob(g: Game, busy: Partial<Record<Key, number>> = {}): Key |
   }
   return best;
 }
-/** The consumer that is shortest of this item. */
-export const neediest = (g: Game, it: Item): Key | null => consumers(g, it).sort((a, b) => shortage(g, b, it) - shortage(g, a, it))[0] ?? null;
+/** Where to deliver this item: consumers with room take turns (turn = a running count), shortest first, so the data centre, lab and PC line all get cards. null = all full: sell it. */
+export function neediest(g: Game, it: Item, turn = 0): Key | null {
+  const open = consumers(g, it).filter(c => shortage(g, c, it) > 0.15).sort((a, b) => shortage(g, b, it) - shortage(g, a, it));
+  return open.length ? open[turn % open.length] : null;
+}
 
 export function tick(g: Game, dt: number, rand: () => number = Math.random) {
   for (const k of KEYS) {
