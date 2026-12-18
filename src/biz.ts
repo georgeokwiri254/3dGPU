@@ -289,16 +289,17 @@ export function bizTick(g: Game, dt: number, rand: () => number, revenue: number
   }
   if (!b.training && b.autoTrain !== false) autoTrain(g);
 }
-/** The lab's own plan: the biggest model its GPUs can train for at most a quarter of the cash; first a closed API model (it earns money), then open and closed in turn. */
+/** The lab's own plan: the biggest model its GPUs can train for at most a quarter of the cash and 15 minutes of revenue; first a closed API model (it earns money), then open and closed in turn. */
 export function autoTrain(g: Game): string {
   const s = autoPlan(g);
   return s in MODEL_SIZES ? train(g, s as ModelSize, g.biz.models.length % 2 === 1) : s;
 }
 /** The model size the lab would train now, or why it is waiting. */
 export function autoPlan(g: Game): ModelSize | string {
-  const s = (['x', 'l', 'm', 's'] as ModelSize[]).find(s => g.lab >= MODEL_SIZES[s].gpus && MODEL_SIZES[s].cost <= g.cash * 0.25);
+  const budget = Math.min(g.cash * 0.25, g.fin.revPS * 900); // never outspend what the company earns
+  const s = (['x', 'l', 'm', 's'] as ModelSize[]).find(s => g.lab >= MODEL_SIZES[s].gpus && MODEL_SIZES[s].cost <= budget);
   if (s) return s;
-  return g.lab < MODEL_SIZES.s.gpus ? `Waiting for ${MODEL_SIZES.s.gpus} GPUs in the lab (has ${g.lab}): carry graphics cards to the Frontier AI Lab.` : `Saving up: the next model costs ${MODEL_SIZES.s.cost.toLocaleString('en-US')} USD and the lab spends at most a quarter of your cash.`;
+  return g.lab < MODEL_SIZES.s.gpus ? `Waiting for ${MODEL_SIZES.s.gpus} GPUs in the lab (has ${g.lab}): carry graphics cards to the Frontier AI Lab.` : `Saving up: a small model costs ${MODEL_SIZES.s.cost.toLocaleString('en-US')} USD; the lab spends at most a quarter of your cash and 15 minutes of revenue.`;
 }
 
 /** Station sub-system purchase. */

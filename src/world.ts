@@ -681,6 +681,18 @@ export function createWorld(container: HTMLElement, game: Game, hooks: WorldHook
   joyEl.innerHTML = '<i></i>';
   document.body.append(joyEl);
   const knob = joyEl.firstElementChild as HTMLElement;
+  // mini map, shown while the joystick is held: an emoji per section, the dock, and you as an arrow pointing where you walk
+  const MAP_EMOJI: Record<Key, string> = { arch: '📐', wafers: '💿', litho: '🔦', dicer: '✂️', assembly: '🎴', dc: '🗄️', cpufab: '🔲', mcufab: '🔌', socfab: '📱', mobo: '🟩', pcline: '🎮', robots: '🤖', lab: '🧪' };
+  const MAP = { x0: -12, x1: 24, z0: -9, z1: 36 }, mapAt = (x: number, z: number) => `left:${(x - MAP.x0) / (MAP.x1 - MAP.x0) * 100}%;top:${(z - MAP.z0) / (MAP.z1 - MAP.z0) * 100}%`;
+  const mapEl = document.createElement('div');
+  mapEl.className = 'minimap';
+  document.body.append(mapEl);
+  let mapMe: HTMLElement | null = null;
+  const drawMap = () => {
+    mapEl.innerHTML = KEYS.map(k => `<span class="${unlocked(game, k) ? '' : 'locked'}" style="${mapAt(SPOTS[k].pos.x, SPOTS[k].pos.z)}" title="${STATIONS[k].name}">${MAP_EMOJI[k]}</span>`).join('')
+      + `<span style="${mapAt(DOCK.pos.x, DOCK.pos.z)}">🚚</span><b class="me">▲</b>`;
+    mapMe = mapEl.querySelector('.me');
+  };
   const JOY_R = 55;
   let downAt = 0;
   renderer.domElement.addEventListener('pointerdown', e => {
@@ -688,6 +700,7 @@ export function createWorld(container: HTMLElement, game: Game, hooks: WorldHook
     renderer.domElement.setPointerCapture(e.pointerId);
     joyEl.style.left = `${e.clientX}px`; joyEl.style.top = `${e.clientY}px`;
     joyEl.classList.add('on');
+    drawMap(); mapEl.classList.add('on');
   });
   renderer.domElement.addEventListener('pointermove', e => {
     if (e.pointerId !== joy.id) return;
@@ -715,7 +728,7 @@ export function createWorld(container: HTMLElement, game: Game, hooks: WorldHook
   const joyEnd = (e: PointerEvent) => {
     if (e.pointerId !== joy.id) return;
     if (e.type === 'pointerup') tapStation(e);
-    joy.id = -1; joy.x = joy.y = 0; knob.style.transform = ''; joyEl.classList.remove('on');
+    joy.id = -1; joy.x = joy.y = 0; knob.style.transform = ''; joyEl.classList.remove('on'); mapEl.classList.remove('on');
   };
   renderer.domElement.addEventListener('pointerup', joyEnd);
   renderer.domElement.addEventListener('pointercancel', joyEnd);
@@ -886,6 +899,7 @@ export function createWorld(container: HTMLElement, game: Game, hooks: WorldHook
       body.rotation.y = Math.atan2(mx, mz);
     }
     body.position.copy(playerPos);
+    if (mapMe && mapEl.classList.contains('on')) { mapMe.style.cssText = `${mapAt(playerPos.x, playerPos.z)};transform:translate(-50%,-50%) rotate(${Math.PI - body.rotation.y}rad)`; }
     if (player) { setWalking(player, amt > 0.12); player.walk.timeScale = 0.6 + amt * 0.8 * (walkSpeed(game) / 3.2); }
 
     // standing on a pad moves every item at once; the unlock pad still fills in steps

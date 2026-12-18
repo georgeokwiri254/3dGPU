@@ -161,9 +161,9 @@ mk.biz.autoTrain = false; assert.notEqual(train(mk, 's', true), ''); mk.lab = 4;
 for (let i = 0; i < 200 && mk.biz.training; i++) tick(mk, 1);
 assert.equal(mk.biz.models.length, 1); assert.ok(mk.biz.models[0].open && mk.biz.models[0].name.length > 2);
 // the lab trains and releases models by itself once it has the GPUs and cash
-{ const al = newGame(); al.zone = 9; al.lab = 4; al.cash = 1e8; for (let i = 0; i < 300 && al.biz.models.length < 2; i++) tick(al, 1);
+{ const al = newGame(); al.zone = 9; al.lab = 4; al.cash = 1e8; for (let i = 0; i < 300 && al.biz.models.length < 2; i++) { al.fin.revPS = 1e4; tick(al, 1); }
   assert.ok(al.biz.models.length >= 2, 'auto release'); assert.ok(!al.biz.models[0].open && al.biz.models[1].open, 'closed first, then open');
-  const off = newGame(); off.zone = 9; off.lab = 4; off.cash = 1e8; off.biz.autoTrain = false; tick(off, 1); assert.equal(off.biz.training, null); }
+  const off = newGame(); off.zone = 9; off.lab = 4; off.cash = 1e8; off.biz.autoTrain = false; off.fin.revPS = 1e4; tick(off, 1); assert.equal(off.biz.training, null); }
 // sub-systems: a speed level makes the section faster; the power level lifts the data centre's megawatt limit
 const t1 = cycleTime(mk, 'litho'); assert.ok(buySub(mk, 'litho', 'source')); assert.ok(cycleTime(mk, 'litho') < t1);
 assert.ok(subCost(mk, 'litho', 'source') > 0);
