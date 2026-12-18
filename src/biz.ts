@@ -3,7 +3,7 @@
 import type { Game, Item, Key } from './game.ts';
 import type { Decision } from './execs.ts';
 import { book } from './finance.ts';
-import { lithoTier, STATIONS, UPGRADES, SELLABLE } from './game.ts';
+import { lithoTier, machines, STATIONS, UPGRADES, SELLABLE } from './game.ts';
 
 // ---------------------------------------------------------------- market: real companies
 export type Seg = Item | 'compute' | 'ai';
@@ -266,7 +266,7 @@ export const MARKET: Partial<Record<Item, { b: number; u: number; gr: number; wh
 /** Size of a world market this year, as a multiple of its 2025 size: real growth to 2025, then 6% a year up to 2.5x (the world has only so many buyers). */
 export const marketGrowth = (g: Game, it: Item) => { const m = MARKET[it]!, y = 2017 + g.fin.day / 365; return (1 + m.gr) ** (Math.min(y, 2025) - 2025) * Math.min(2.5, 1.06 ** Math.max(0, y - 2025)); };
 /** How much of the demand you win you can actually supply: grows steeply with the section's upgrade level. */
-export const reach = (g: Game, k: Key) => 2e-6 * (1 + g.up[k as keyof typeof g.up]) ** 3 * (k === 'litho' ? 1 + g.up.lithoN : 1);
+export const reach = (g: Game, k: Key) => 2e-6 * (1 + g.up[k as keyof typeof g.up]) ** 3 * machines(g, k);
 /** The section that makes an item. */
 export const maker = (it: Item) => (Object.keys(STATIONS) as Key[]).find(k => STATIONS[k].makes === it)!;
 /** Sales a second to the world market: its size × your share × your price × your reach. Only while the section is working. */

@@ -149,7 +149,8 @@ export const cycleTime = (g: Game, k: Key) => STATIONS[k].time * 0.85 ** g.up[k]
 /** Electricity, chemicals and gases for one batch (5% of what it sells for); the section's cost sub-system lowers it. */
 export const runCost = (g: Game, k: Key) => STATIONS[k].makes ? 0.05 * ITEMS[STATIONS[k].makes!].price * STATIONS[k].n * 0.88 ** subLvl(g, k, 'cost') : 0;
 /** Machines working side by side at a station: each extra scanner exposes another wafer every cycle. */
-export const machines = (g: Game, k: Key) => k === 'litho' ? 1 + g.up.lithoN : 1;
+// GPU sections add a whole production line every level (10x output by level 10), on top of running faster
+export const machines = (g: Game, k: Key) => k === 'litho' ? 1 + g.up.lithoN : k === 'dicer' || k === 'assembly' ? 1 + g.up[k] : 1;
 export const outCap = (g: Game, k: Key) => (12 + g.up[k] * 4) * machines(g, k);
 export const inCap = (g: Game, k: Key) => (8 + g.up[k] * 2) * machines(g, k);
 export const carryCap = (g: Game) => 4 + g.up.carry * 2;
