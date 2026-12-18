@@ -160,17 +160,20 @@ function mobo() {
   box(g, 0.2, 0.0008, 0.003, glowMat(0xff2bd6), 0, 0.0016, 0.118);                     // RGB strip
   return g;
 }
-// gaming PC: mid-tower case with a glass side, RGB fans and a lit interior
+// gaming PC, boxed for shipping: a printed retail carton (dark product panel with a glowing tower, brand stripe,
+// hand-hold slots) on cardboard, the way finished PCs leave the line
 function pc() {
-  const g = new THREE.Group();
-  box(g, 0.21, 0.46, 0.45, plain(0x0f1114, 0.5, 0.4));
-  const glass = new THREE.MeshPhysicalMaterial({ color: 0x223344, transparent: true, opacity: 0.35, roughness: 0.05 });
-  box(g, 0.002, 0.42, 0.41, glass, 0.106, 0.02);
-  box(g, 0.002, 0.2, 0.3, glowMat(0x00e5ff), 0.1, 0.12, 0.02);
-  for (const y of [0.06, 0.2, 0.34]) {
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.05, 0.006, 8, 24), glowMat(0xff2bd6));
-    ring.position.set(0, y + 0.03, 0.226); g.add(ring);
+  const g = new THREE.Group(), W = 0.26, H = 0.56, D = 0.54;
+  const card = plain(0xb8875a, 0, 0.9), print = plain(0x0c0f14, 0.1, 0.5), tape = plain(0xd8c49a, 0, 0.6);
+  box(g, W, H, D, card);
+  for (const x of [-1, 1]) box(g, 0.002, H * 0.82, D * 0.78, print, x * (W / 2 + 0.001), H * 0.08); // printed side panels
+  for (const x of [-1, 1]) { // the PC pictured on each side: case outline, RGB fan rings, a cyan light bar
+    box(g, 0.002, H * 0.5, D * 0.34, plain(0x1c2129, 0.3, 0.4), x * (W / 2 + 0.002), H * 0.2, -D * 0.12);
+    for (const y of [0.24, 0.36, 0.48]) { const r = new THREE.Mesh(new THREE.TorusGeometry(0.026, 0.004, 6, 20), glowMat(0xff2bd6)); r.rotation.y = Math.PI / 2; r.position.set(x * (W / 2 + 0.004), H * y, -D * 0.2); g.add(r); }
+    box(g, 0.002, H * 0.04, D * 0.6, glowMat(0x00e5ff), x * (W / 2 + 0.003), H * 0.12, 0); // brand stripe
+    box(g, 0.003, 0.025, 0.08, plain(0x2a1e12), x * (W / 2 + 0.001), H * 0.78, 0);      // hand-hold slot
   }
+  box(g, W + 0.002, 0.002, 0.06, tape, 0, H, 0); // packing tape across the top
   return g;
 }
 
@@ -213,9 +216,9 @@ export class Pile {
     let y = 0, standing = 0;
     shown.forEach((it, i) => {
       const o = makeItem(it);
-      if (it === 'humanoid') { // crates go on a pallet three wide and two high, then the next row behind
+      if (it === 'humanoid' || it === 'pc') { // crates and PC boxes go on a pallet three wide and two high, then the next row behind
         const n = standing++;
-        o.position.set((n % 3 - 1) * FOOT.humanoid * 0.75, Math.floor(n / 3) % 2 * ITEM_H.humanoid, Math.floor(n / 6) * FOOT.humanoid * 0.6);
+        o.position.set((n % 3 - 1) * FOOT[it] * 0.75, Math.floor(n / 3) % 2 * ITEM_H[it], Math.floor(n / 6) * FOOT[it] * 0.6);
       } else {
         o.position.set(Math.sin(i * 2.3) * 0.01, y, Math.cos(i * 1.7) * 0.01);
         o.rotation.y = Math.sin(i * 3.1) * 0.06;
