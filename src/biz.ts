@@ -310,13 +310,18 @@ export function bizTick(g: Game, dt: number, rand: () => number, revenue: number
   const cto = b.execs.cto; // a CTO with power to act runs training; an advising one proposes it in HQ each month
   if (!b.training && b.autoTrain !== false && cto && cto.power !== 'advise') autoTrain(g);
 }
-/** The lab's own plan: the biggest model its GPUs can train for at most a quarter of the cash and 15 minutes of revenue; first a closed API model (it earns money), then open and closed in turn. */
+/** Does your best model of this kind (closed API or open weights) beat every rival's model on the leaderboard? */
+export const leads = (g: Game, open: boolean) => Math.max(0, ...g.biz.models.filter(m => m.open === open).map(m => m.q)) > Math.max(...(RIVALS.ai ?? []).map(r => r.q * 90));
+/** The kind of model to train next: a closed API model first (it earns money), then whichever kind is not yet the best. */
+export const nextOpen = (g: Game) => leads(g, false);
+/** The lab's own plan: the biggest model its GPUs can train for at most a quarter of the cash and 15 minutes of revenue. Stops once both kinds lead. */
 export function autoTrain(g: Game): string {
   const s = autoPlan(g);
-  return s in MODEL_SIZES ? train(g, s as ModelSize, g.biz.models.length % 2 === 1) : s;
+  return s in MODEL_SIZES ? train(g, s as ModelSize, nextOpen(g)) : s;
 }
 /** The model size the lab would train now, or why it is waiting. */
 export function autoPlan(g: Game): ModelSize | string {
+  if (leads(g, false) && leads(g, true)) return 'Training paused: your closed and open models are already the best on the leaderboard.';
   const budget = Math.min(g.cash * 0.25, g.fin.revPS * 900); // never outspend what the company earns
   const s = (['x', 'l', 'm', 's'] as ModelSize[]).find(s => g.lab >= MODEL_SIZES[s].gpus && MODEL_SIZES[s].cost <= budget);
   if (s) return s;

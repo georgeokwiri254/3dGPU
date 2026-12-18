@@ -3,7 +3,7 @@
 // CEO: stock portfolio. CTO: research, section upgrades and AI model training. CMO: prices, marketing level and brand campaigns.
 import type { Game, Track, Key } from './game.ts';
 import { TRACKS, RESEARCH, resCost, buyResearch, resYear, KEYS, unlocked } from './game.ts';
-import { SUBS, SUB_MAX, SUB_EFFECT, subCost, buySub, autoPlan, train, MODEL_SIZES, type ModelSize, saleMult, priceLevel, activeSegs, MKT_LEVELS, SEG_NAME, type Role, type Seg } from './biz.ts';
+import { SUBS, SUB_MAX, SUB_EFFECT, subCost, buySub, autoPlan, nextOpen, train, MODEL_SIZES, type ModelSize, saleMult, priceLevel, activeSegs, MKT_LEVELS, SEG_NAME, type Role, type Seg } from './biz.ts';
 import { ITEMS } from './game.ts';
 import { STOCKS, stockPx, portfolio, buyStock, sellStock, year, companyValue } from './finance.ts';
 
@@ -50,7 +50,7 @@ export function plan(g: Game, r: Role): Decision[] {
     for (const t of res) { const c = resCost(g, t); if (c.cash <= left && g.rp >= c.rp) { left -= c.cash; out.push({ role: r, text: `Research ${RESEARCH[t].tiers[g.res[t] + 1].name}`, why: `${RESEARCH[t].name}: boosts ${RESEARCH[t].effect}. Costs ${$(c.cash)} + ${Math.round(c.rp)} pts.`, act: ['research', t] }); } }
     const subs = KEYS.filter(k => unlocked(g, k)).flatMap(k => SUBS[k].filter(s => (g.biz.sub[`${k}.${s.id}`] ?? 0) < SUB_MAX).map(s => ({ k, s, c: subCost(g, k, s.id) }))).sort((a, b) => a.c - b.c);
     for (const x of subs.slice(0, 6)) if (x.c <= left) { left -= x.c; out.push({ role: r, text: `Upgrade ${x.s.name}`, why: `${SUB_EFFECT[x.s.kind]}. Costs ${$(x.c)}.`, act: ['sub', x.k, x.s.id] }); }
-    const m = g.biz.training || g.biz.autoTrain === false ? '' : autoPlan(g), open = g.biz.models.length % 2 === 1;
+    const m = g.biz.training || g.biz.autoTrain === false ? '' : autoPlan(g), open = nextOpen(g);
     if (m in MODEL_SIZES) out.push({ role: r, text: `Train and release a ${MODEL_SIZES[m as ModelSize].name} (${open ? 'open weights' : 'closed API'})`, why: `Costs ${$(MODEL_SIZES[m as ModelSize].cost)}. ${open ? 'Open weights grow chip demand, brand and research.' : 'A closed API model earns money every second.'}`, act: ['train', m as ModelSize, open] });
   } else {
     for (const s of activeSegs(g)) { const p = bestPrice(g, s), cur = priceLevel(g, s); if (p !== cur) out.push({ role: r, text: `${p > cur ? 'Raise' : 'Cut'} the ${segName(s)} price to ×${p.toFixed(2)}`, why: p > cur ? 'Buyers will still come: each sale earns more.' : 'Win more buyers from the rivals.', act: ['price', s, p] }); }

@@ -165,7 +165,10 @@ for (let i = 0; i < 200 && mk.biz.training; i++) tick(mk, 1);
 assert.equal(mk.biz.models.length, 1); assert.ok(mk.biz.models[0].open && mk.biz.models[0].name.length > 2);
 // the lab trains and releases models by itself once it has the GPUs and cash
 { const al = newGame(); al.zone = 9; al.lab = 4; al.cash = 1e10; tick(al, 1); assert.equal(al.biz.models.length + (al.biz.training ? 1 : 0), 0, 'no CTO, no training'); hire(al, candidates(al, 'cto')[0]); al.cash = 1e8; for (let i = 0; i < 300 && al.biz.models.length < 2; i++) { al.fin.revPS = 1e4; tick(al, 1); }
-  assert.ok(al.biz.models.length >= 2, 'auto release'); assert.ok(!al.biz.models[0].open && al.biz.models[1].open, 'closed first, then open');
+  assert.ok(al.biz.models.length >= 2, 'auto release'); assert.ok(!al.biz.models[0].open, 'closed first');
+  const { nextOpen, autoPlan } = await import('./biz.ts'); al.biz.models = [{ name: 'A', size: 'x', open: false, q: 99 }];
+  assert.ok(nextOpen(al), 'closed leads: train open next'); al.biz.models.push({ name: 'B', size: 'x', open: true, q: 99 });
+  assert.match(autoPlan(al), /paused/, 'both lead: stop training');
   const off = newGame(); off.zone = 9; off.lab = 4; off.cash = 1e8; off.biz.autoTrain = false; off.fin.revPS = 1e4; tick(off, 1); assert.equal(off.biz.training, null); }
 // sub-systems: a speed level makes the section faster; the power level lifts the data centre's megawatt limit
 const t1 = cycleTime(mk, 'litho'); assert.ok(buySub(mk, 'litho', 'source')); assert.ok(cycleTime(mk, 'litho') < t1);
