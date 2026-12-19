@@ -182,6 +182,9 @@ assert.equal(mk.biz.models.length, 1); assert.ok(mk.biz.models[0].open && mk.biz
   assert.ok(quality(k, 'card') > bestRival('card')!.q, 'licence beats the best rival'); assert.equal(knowGap(k, 'card'), 0);
   k.rp = 1e6; assert.equal(study(k, 'chip'), ''); assert.equal(k.biz.know!.chip, 5);
   const v = companyValue(k); buyStock(k, 'NVDA', 1e9); assert.ok(Math.abs(companyValue(k) - v) < 1e7, 'buying shares keeps net worth'); }
+// the CTO licenses IP to keep every product on top
+{ const { plan } = await import('./execs.ts'); const c = newGame(); c.zone = 3; c.cash = 1e12; hire(c, candidates(c, 'cto')[0]); c.biz.execs.cto!.budget = 0.5;
+  const ip = plan(c, 'cto').filter(d => d.act[0] === 'ip'); assert.ok(ip.length >= 3, 'CTO proposes IP licences'); }
 // sub-systems: a speed level makes the section faster; the power level lifts the data centre's megawatt limit
 const t1 = cycleTime(mk, 'litho'); assert.ok(buySub(mk, 'litho', 'source')); assert.ok(cycleTime(mk, 'litho') < t1);
 assert.ok(subCost(mk, 'litho', 'source') > 0);

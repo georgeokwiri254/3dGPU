@@ -57,7 +57,7 @@ function knowHtml(g: Game, it: Item): string {
     <span class="bar"><i style="width:${kn}%"></i></span>
     <div class="row-btns">${gap ? `<button class="buy sm" data-ip="${it}" ${g.cash < lc ? 'disabled' : ''}>📜 License IP from ${r?.co}: ${money(lc)}</button>` : ''}
       <button class="buy sm ghost" data-study="${it}" ${g.rp < sc || kn >= KNOW_MAX ? 'disabled' : ''}>🔬 Study +5 · ${sc.toLocaleString('en-US')} pts</button></div>
-    <small class="muted">Sections learn while they work. A licence buys the leader's know-how in one go (patents, process recipes, design kits).</small></div>`;
+    <small class="muted">Sections learn while they work. A licence buys the leader's know-how in one go (patents, process recipes, design kits). ${g.biz.execs.cto && g.biz.execs.cto.power !== 'advise' ? 'Your CTO licenses it automatically each month.' : 'Hire a CTO who acts on their own to license it for you.'}</small></div>`;
 }
 
 const SK: [keyof Skills, string][] = [['strat', 'Strategy'], ['tech', 'Technology'], ['mkt', 'Marketing'], ['ops', 'Operations']];
@@ -85,7 +85,7 @@ export function talentHtml(g: Game): string {
       <div class="advice">💬 ${advice(g, r)}</div>
       <div><small class="muted">POWER</small><div class="seg"><button data-power="${r}:advise" class="${e.power === 'advise' ? 'on' : ''}">Advise only</button><button data-power="${r}:act" class="${e.power !== 'advise' ? 'on' : ''}">Act on own</button></div>
       ${e.power !== 'advise' ? `<div class="seg">${(r === 'ceo' ? CEO_BUDGETS : BUDGETS).map(b => `<button data-budget="${r}:${b}" class="${(e.budget ?? 0.1) === b ? 'on' : ''}">${b * 100}% of cash</button>`).join('')}</div>
-      <small class="muted">${r === 'ceo' ? 'Once a month the CEO invests this share of cash + shares in the most promising stocks, and sells the rest.' : r === 'cto' ? 'Once a month the CTO reinvests up to this share of cash in research and section upgrades.' : 'Once a month the CMO tunes every price, keeps marketing on and spends part of this share on a brand campaign.'}</small>` : ''}</div>
+      <small class="muted">${r === 'ceo' ? 'Once a month the CEO invests this share of cash + shares in the most promising stocks, and sells the rest.' : r === 'cto' ? 'Once a month the CTO licenses IP wherever a rival makes a better product (keeping you on top), then reinvests the rest of this share of cash in research and section upgrades.' : 'Once a month the CMO tunes every price, keeps marketing on and spends part of this share on a brand campaign.'}</small>` : ''}</div>
       <div class="row-btns"><button class="buy" data-max="${r}" ${Object.values(e.sk).every(v => v >= 100) ? 'disabled' : ''}>🚀 Max traits ${Object.values(e.sk).every(v => v >= 100) ? '(done)' : money(maxTraitsCost(e))}</button><button class="buy ghost" data-fire="${r}">Let go</button></div></div></div>`;
     return `<div class="seg-card"><h3>${ROLE_NAME[r]} <small class="muted">vacant</small></h3><small class="muted">${ROLE_EFFECT[r]}</small>` +
       candidates(g, r).slice(0, 6).map((c, i) => `<div class="exec cand"><b>${c.name}</b>${c.real ? ' <em class="realtag">real</em>' : ''}${c.bio ? `<small class="muted">${c.bio}</small>` : ''}${skills(c.sk)}
