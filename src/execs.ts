@@ -48,7 +48,7 @@ export function plan(g: Game, r: Role): Decision[] {
     let left = g.cash * budget;
     // first keep every product the best on the market: license the leader's IP where we are behind, cheapest first
     const ips = knowSegs().filter(it => unlocked(g, segSection(it)) && knowGap(g, it) > 0).map(it => ({ it, c: licenceCost(g, it) })).sort((a, b) => a.c - b.c);
-    for (const x of ips) if (x.c <= left) { left -= x.c; out.push({ role: r, text: `License ${bestRival(x.it)?.co}'s ${segName(x.it)} IP`, why: `Makes our ${segName(x.it)} the best on the market. Costs ${$(x.c)}.`, act: ['ip', x.it] }); }
+    for (const x of ips) if (x.c <= left) { left -= x.c; out.push({ role: r, text: `License ${bestRival(g, x.it)?.co}'s ${segName(x.it)} IP`, why: `Makes our ${segName(x.it)} the best on the market. Costs ${$(x.c)}.`, act: ['ip', x.it] }); }
     const res = TRACKS.filter(t => g.res[t] < RESEARCH[t].tiers.length - 1 && year(g) >= resYear(t, g.res[t] + 1)).sort((a, b) => resCost(g, a).cash - resCost(g, b).cash);
     for (const t of res) { const c = resCost(g, t); if (c.cash <= left && g.rp >= c.rp) { left -= c.cash; out.push({ role: r, text: `Research ${RESEARCH[t].tiers[g.res[t] + 1].name}`, why: `${RESEARCH[t].name}: boosts ${RESEARCH[t].effect}. Costs ${$(c.cash)} + ${Math.round(c.rp)} pts.`, act: ['research', t] }); } }
     const subs = KEYS.filter(k => unlocked(g, k)).flatMap(k => SUBS[k].filter(s => (g.biz.sub[`${k}.${s.id}`] ?? 0) < SUB_MAX).map(s => ({ k, s, c: subCost(g, k, s.id) }))).sort((a, b) => a.c - b.c);

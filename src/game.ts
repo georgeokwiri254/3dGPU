@@ -1,7 +1,7 @@
 // Pure game rules: no DOM, no Three.js, so they run in Node tests.
 import { type Fin, newFin, finTick, year, divOf, outside, noteRevenue, book } from './finance.ts';
 import { execTick } from './execs.ts';
-import { type Biz, newBiz, saleMult, mktPct, worldSales, subLvl, execSpeed, execRP, execResCost, dcPower, apiIncome, modelRP, bizTick } from './biz.ts';
+import { type Biz, newBiz, saleMult, mktPct, worldSales, subLvl, execSpeed, execRP, execResCost, dcPower, apiIncome, modelRP, bizTick, royalty, knowSegs, addKnow, SEG_TRACKS } from './biz.ts';
 // Carry-and-drop tycoon: stations make items, you (and hired workers) carry them to the next station or the dock.
 
 export type Item = 'mask' | 'wafer' | 'pwafer' | 'chip' | 'card' | 'cpu' | 'humanoid' | 'mcu' | 'soc' | 'mobo' | 'pc' | 'qpu' | 'glasses';
@@ -239,6 +239,8 @@ export function tick(g: Game, dt: number, rand: () => number = Math.random) {
     noteRevenue(g, d, gross); book(g, 'sales', v); book(g, 'marketing', v - gross); book(g, 'minority', gross - cash);
     g.cash += cash; g.earned += cash;
   }
+  const roy = knowSegs().reduce((a, s) => a + royalty(g, s), 0) * dt; // rivals license your IP while you lead
+  g.cash += roy; g.earned += roy; book(g, 'sales', roy);
   const dcI = dcIncome(g) * dt, apiI = apiIncome(g) * dt;
   noteRevenue(g, 'cloud', Math.max(0, dcI)); noteRevenue(g, 'ai', apiI);
   book(g, 'cloud', dcGross(g) * dt); book(g, 'power', dcGross(g) * dt - dcI); book(g, 'ai', apiI);
@@ -540,5 +542,6 @@ export function buyResearch(g: Game, t: Track): boolean {
   const c = resCost(g, t);
   if (g.res[t] >= RESEARCH[t].tiers.length - 1 || year(g) < resYear(t, g.res[t] + 1) || g.rp < c.rp || g.cash < c.cash) return false;
   g.rp -= c.rp; g.cash -= c.cash; g.res[t]++; book(g, 'rnd', c.cash);
+  for (const s of knowSegs()) if (SEG_TRACKS[s]?.includes(t)) addKnow(g, s, 10); // research builds your IP in the markets it feeds
   return true;
 }

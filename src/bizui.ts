@@ -1,7 +1,7 @@
 // HTML for the Market, Talent and station pop-ups (business layer). Buttons carry data-* attributes; main.ts handles clicks.
 import {
   RIVALS, LOGO, WORTH, SEG_NAME, MKT_LEVELS, ROLES, ROLE_NAME, ROLE_EFFECT, MODEL_SIZES, SUBS, SUB_MAX, SUB_EFFECT, GPU_WATTS,
-  shares, saleMult, activeSegs, MARKET, marketGrowth, reach, maker, worldSales, knowOf, KNOW_MAX, bestRival, segSection, knowGap, licenceCost, studyCost, quality, priceLevel, brandTarget, candidates, execFee, execSalary, maxTraitsCost, subCost, dcPower, trainTime, apiIncome, autoPlan,
+  shares, saleMult, activeSegs, MARKET, marketGrowth, reach, maker, worldSales, knowOf, knowCap, royalty, rivalQ, SEG_TRACKS, bestRival, segSection, knowGap, licenceCost, studyCost, quality, priceLevel, brandTarget, candidates, execFee, execSalary, maxTraitsCost, subCost, dcPower, trainTime, apiIncome, autoPlan,
   type Seg, type Role, type ModelSize, type Skills,
 } from './biz.ts';
 import {
@@ -52,12 +52,13 @@ function worldHtml(g: Game, s: Seg): string {
 }
 /** Product knowledge: learn by making it, study it with research points, or license the leader's IP to make the best product. */
 function knowHtml(g: Game, it: Seg): string {
-  const kn = knowOf(g, it), r = bestRival(it), q = quality(g, it), gap = knowGap(g, it), lc = licenceCost(g, it), sc = studyCost(g, it);
-  return `<div class="world know"><small>🧠 Product knowledge <b>${kn.toFixed(0)}/${KNOW_MAX}</b> · your quality <b>${q.toFixed(2)}</b>${r ? ` vs best <b>${r.q.toFixed(2)}</b> (${r.co})` : ''}${gap ? '' : ' · <b class="pos">best in the market</b>'}</small>
-    <span class="bar"><i style="width:${kn}%"></i></span>
+  const kn = knowOf(g, it), cap = knowCap(g, it), roy = royalty(g, it), r = bestRival(g, it), q = quality(g, it), gap = knowGap(g, it), lc = licenceCost(g, it), sc = studyCost(g, it);
+  return `<div class="world know"><small>🧠 Product knowledge <b>${kn.toFixed(0)}/${cap}</b> · your quality <b>${q.toFixed(2)}</b>${r ? ` vs best <b>${r.q.toFixed(2)}</b> (${r.co})` : ''}${gap ? '' : ' · <b class="pos">best in the market</b>'}</small>
+    <span class="bar"><i style="width:${kn / cap * 100}%"></i></span>
+    ${roy ? `<small>💰 Rivals license your IP: <b class="pos">+${money(roy)}/s</b> in royalties</small>` : ''}
     <div class="row-btns">${gap ? `<button class="buy sm" data-ip="${it}" ${g.cash < lc ? 'disabled' : ''}>📜 License IP from ${r?.co}: ${money(lc)}</button>` : ''}
-      <button class="buy sm ghost" data-study="${it}" ${g.rp < sc || kn >= KNOW_MAX ? 'disabled' : ''}>🔬 Study +5 · ${sc.toLocaleString('en-US')} pts</button></div>
-    <small class="muted">Sections learn while they work. A licence buys the leader's know-how in one go (patents, process recipes, design kits). ${g.biz.execs.cto && g.biz.execs.cto.power !== 'advise' ? 'Your CTO licenses it automatically each month.' : 'Hire a CTO who acts on their own to license it for you.'}</small></div>`;
+      <button class="buy sm ghost" data-study="${it}" ${g.rp < sc || kn >= cap ? 'disabled' : ''}>🔬 Study +5 · ${sc.toLocaleString('en-US')} pts</button></div>
+    <small class="muted">Sections learn while they work. Each research tier in ${(SEG_TRACKS[it] ?? []).map(t => RESEARCH[t].name).join(', ')} adds +10 and raises the cap (stronger IP). Lead the market and rivals pay you royalties; they launch new products every year. A licence buys the leader's know-how in one go (patents, process recipes, design kits). ${g.biz.execs.cto && g.biz.execs.cto.power !== 'advise' ? 'Your CTO licenses it automatically each month.' : 'Hire a CTO who acts on their own to license it for you.'}</small></div>`;
 }
 
 const SK: [keyof Skills, string][] = [['strat', 'Strategy'], ['tech', 'Technology'], ['mkt', 'Marketing'], ['ops', 'Operations']];
@@ -123,7 +124,7 @@ function labHtml(g: Game): string {
     return `<div class="up-row sub"><div class="up-info"><b>${m.name}</b><small>${money(m.cost)} · needs ${m.gpus} lab GPUs · ~${Math.ceil(trainTime(g, s))} s to train · quality ~${m.q}</small></div>
       <div class="row-btns col"><button class="buy" data-train="${s}:open" ${ok ? '' : 'disabled'}>🌍 Open weights</button><button class="buy" data-train="${s}:closed" ${ok ? '' : 'disabled'}>🔒 Closed API</button></div></div>`;
   }).join('');
-  const board = [...(RIVALS.ai ?? []).map(r => ({ who: r.co, name: r.product, q: r.q * 90, open: r.product.includes('open'), me: false })),
+  const board = [...(RIVALS.ai ?? []).map(r => ({ who: r.co, name: r.product, q: rivalQ(g, 'ai', r) * 90, open: r.product.includes('open'), me: false })),
     ...b.models.map(m => ({ who: b.company, name: m.name, q: m.q, open: m.open, me: true }))].sort((a, c) => c.q - a.q).slice(0, 10);
   const auto = b.autoTrain !== false, cto = b.execs.cto;
   const why = t || !auto ? '' : !cto ? 'Hire a CTO in HQ to run model training, or train one yourself below.' : cto.power === 'advise' ? 'Your CTO proposes a model in HQ each month for you to approve.' : (p => p in MODEL_SIZES ? '' : p)(autoPlan(g));

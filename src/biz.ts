@@ -1,8 +1,8 @@
 // Business rules (pure, no DOM): real competitors and market share, executives, AI model releases,
 // data centre power, and the upgradable sub-systems inside every section. Mirrors the CPU vs GPU game.
-import type { Game, Item, Key } from './game.ts';
+import type { Game, Item, Key, Track } from './game.ts';
 import type { Decision } from './execs.ts';
-import { book } from './finance.ts';
+import { book, year } from './finance.ts';
 import { lithoTier, machines, outMul, STATIONS, UPGRADES, SELLABLE } from './game.ts';
 
 // ---------------------------------------------------------------- market: real companies
@@ -167,7 +167,8 @@ export interface Biz {
   logo?: { icon: string; color: string }; // your logo: an emoji (or your initials) on a colour
   autoTrain?: boolean; // default on: the CTO trains and releases models
   actAll?: boolean; // older saves' executives were switched to act on their own once
-  know?: Partial<Record<Seg, number>>; // product knowledge points per product (and cloud / AI API), 0-100
+  know?: Partial<Record<Seg, number>>; // product knowledge points per product (and cloud / AI API), 0 up to knowCap
+  rgen?: Partial<Record<Seg, number>>; ry?: number; // rival product generations per market, and the last year they launched
 }
 export const newBiz = (): Biz => ({ price: {}, brand: 50, mkt: 0, rivalP: {}, execs: {}, pool: [], poolT: 0, models: [], training: null, sub: {}, frac: {}, execMonth: 0, execLog: [], proposals: [], company: 'Silicon Empire', founder: 'Founder' });
 
@@ -242,7 +243,7 @@ export function shares(g: Game, s: Seg): Share[] {
   const rv = RIVALS[s] ?? [], p = priceLevel(g, s);
   const out: (Share & { a: number })[] = [{ co: g.biz.company, product: '', me: true, p, q: quality(g, s), brand: g.biz.brand, share: 0, a: 0 }];
   out[0].a = appeal(out[0].q, g.biz.brand, g.biz.mkt * (1 + cmoPower(g)), p);
-  for (const r of rv) { const rp = rivalPrice(g, s, r); out.push({ co: r.co, product: r.product, p: rp, q: r.q, brand: r.brand, share: 0, a: appeal(r.q, r.brand, r.mkt * 4, rp) }); }
+  for (const r of rv) { const rp = rivalPrice(g, s, r); const q = rivalQ(g, s, r); out.push({ co: r.co, product: r.product, p: rp, q, brand: r.brand, share: 0, a: appeal(q, r.brand, r.mkt * 4, rp) }); }
   const tot = out.reduce((a, x) => a + x.a, 0) || 1;
   for (const x of out) x.share = x.a / tot;
   return out;
@@ -265,13 +266,28 @@ export const knowSegs = (): Seg[] => [...SELLABLE, 'compute', 'ai']; // a functi
 export const segSection = (s: Seg): Key => s === 'compute' ? 'dc' : s === 'ai' ? 'lab' : maker(s);
 /** Is that section producing right now (the data centre and lab work while they hold GPUs)? */
 const working = (g: Game, s: Seg) => s === 'compute' ? g.dc > 0 : s === 'ai' ? g.lab > 0 : g.st[maker(s)]?.t > 0;
-const addKnow = (g: Game, it: Seg, v: number) => { (g.biz.know ??= {})[it] = Math.min(KNOW_MAX, knowOf(g, it) + v); };
+/** Research tracks behind each market: every tier researched there gives +10 knowledge and raises the knowledge cap by 10 (stronger IP). */
+export const SEG_TRACKS: Partial<Record<Seg, Track[]>> = {
+  chip: ['gpu', 'hbm', 'sw'], card: ['gpu', 'hbm', 'future'], cpu: ['cpu'], mobo: ['cpu'], pc: ['cpu', 'gpu'], soc: ['fab', 'cpu'], pwafer: ['fab'], mask: ['fab'], mcu: ['fab'],
+  humanoid: ['robot', 'model'], qpu: ['quantum'], glasses: ['future'], compute: ['gpu', 'hbm', 'sw', 'quantum'], ai: ['model'],
+};
+export const knowCap = (g: Game, s: Seg) => KNOW_MAX + 10 * (SEG_TRACKS[s] ?? []).reduce((a, t) => a + g.res[t], 0);
+export const addKnow = (g: Game, it: Seg, v: number) => { (g.biz.know ??= {})[it] = Math.min(knowCap(g, it), knowOf(g, it) + v); };
+/** Rival quality today: each yearly product launch adds 4% (up to 10 launches); AI rivals top out just under a 99 leaderboard score. */
+export const RGEN_MAX = 10;
+export const rivalQ = (g: Game, s: Seg, r: Rival) => Math.min(s === 'ai' ? 98 / 90 : 9, r.q * (1 + 0.04 * (g.biz.rgen?.[s] ?? 0)));
 /** The rival with the best product in a market. */
-export const bestRival = (s: Seg) => (RIVALS[s] ?? []).reduce<Rival | null>((a, r) => !a || r.q > a.q ? r : a, null);
+export const bestRival = (g: Game, s: Seg) => (RIVALS[s] ?? []).map(r => ({ ...r, q: rivalQ(g, s, r) })).reduce<Rival | null>((a, r) => !a || r.q > a.q ? r : a, null);
 /** Knowledge points still needed for your quality to beat the best rival's by 0.05. */
-export const knowGap = (g: Game, it: Seg) => { const r = bestRival(it); return r ? Math.max(0, Math.min(KNOW_MAX, Math.ceil((r.q + 0.05 - techQuality(g, it)) / KNOW_Q)) - knowOf(g, it)) : 0; };
+export const knowGap = (g: Game, it: Seg) => { const r = bestRival(g, it); return r ? Math.max(0, Math.min(knowCap(g, it), Math.ceil((r.q + 0.05 - techQuality(g, it)) / KNOW_Q)) - knowOf(g, it)) : 0; };
 /** An IP licence from the market leader: buy the knowledge to make the best product. Priced at 0.4% of the yearly world market per 100 points (cloud GPU rental ~$100B, AI APIs ~$30B a year). */
-export const licenceCost = (g: Game, it: Seg) => (it === 'compute' ? 100e9 : it === 'ai' ? 30e9 : MARKET[it] ? MARKET[it]!.b * 1e9 * marketGrowth(g, it) : 0) * 0.004 * knowGap(g, it) / 100;
+export const mktSize = (g: Game, it: Seg) => it === 'compute' ? 100e9 : it === 'ai' ? 30e9 : MARKET[it] ? MARKET[it]!.b * 1e9 * marketGrowth(g, it) : 0;
+export const licenceCost = (g: Game, it: Seg) => mktSize(g, it) * 0.004 * knowGap(g, it) / 100;
+/** Royalties a second while you make the best product: rivals license your IP, up to 2% of the yearly market at a 0.3 quality lead. */
+export function royalty(g: Game, it: Seg): number {
+  const r = bestRival(g, it), lead = r ? quality(g, it) - r.q : 0;
+  return lead > 0 && working(g, it) ? mktSize(g, it) / 365 * 0.02 * Math.min(1, lead / 0.3) : 0;
+}
 export function buyLicence(g: Game, it: Seg): string {
   const gap = knowGap(g, it), c = licenceCost(g, it);
   if (!gap) return 'You already make the best product here.';
@@ -283,7 +299,7 @@ export function buyLicence(g: Game, it: Seg): string {
 export const studyCost = (g: Game, it: Seg) => Math.round(200 * (1 + knowOf(g, it) / 10));
 export function study(g: Game, it: Seg): string {
   const c = studyCost(g, it);
-  if (knowOf(g, it) >= KNOW_MAX) return 'Knowledge is maxed.';
+  if (knowOf(g, it) >= knowCap(g, it)) return 'Knowledge is maxed: research this market\'s tech to raise the cap.';
   if (g.rp < c) return `Needs ${c} research points.`;
   g.rp -= c; addKnow(g, it, 5);
   return '';
@@ -359,6 +375,13 @@ export function bizTick(g: Game, dt: number, rand: () => number, revenue: number
       b.rivalP[k] = Math.min(1.25, Math.max(0.65, cur + (target - cur) * 0.01 * dt + (rand() - 0.5) * 0.02 * Math.sqrt(dt)));
     }
   }
+  // every new year rivals launch new products in about half the markets (+4% quality each)
+  const y = Math.floor(year(g)); b.ry ??= y;
+  if (y > b.ry) {
+    b.ry = y; const who: string[] = [];
+    for (const s of Object.keys(RIVALS) as Seg[]) if (rand() < 0.5 && (b.rgen?.[s] ?? 0) < RGEN_MAX) { (b.rgen ??= {})[s] = (b.rgen[s] ?? 0) + 1; who.push(bestRival(g, s)!.co); }
+    if (who.length) b.execLog = [`📰 ${y}: new launches from ${[...new Set(who)].slice(0, 5).join(', ')}: rivals' quality +4% in ${who.length} markets`, ...b.execLog].slice(0, 12);
+  }
   const t = b.training;
   if (t && (t.left -= dt) <= 0) {
     const m = MODEL_SIZES[t.size], cto = b.execs.cto;
@@ -371,7 +394,7 @@ export function bizTick(g: Game, dt: number, rand: () => number, revenue: number
   if (!b.training && b.autoTrain !== false && cto && cto.power !== 'advise') autoTrain(g);
 }
 /** Does your best model of this kind (closed API or open weights) beat every rival's model on the leaderboard? */
-export const leads = (g: Game, open: boolean) => Math.max(0, ...g.biz.models.filter(m => m.open === open).map(m => m.q)) > Math.max(...(RIVALS.ai ?? []).map(r => r.q * 90));
+export const leads = (g: Game, open: boolean) => Math.max(0, ...g.biz.models.filter(m => m.open === open).map(m => m.q)) > Math.max(...(RIVALS.ai ?? []).map(r => rivalQ(g, 'ai', r) * 90));
 /** The kind of model to train next: a closed API model first (it earns money), then whichever kind is not yet the best. */
 export const nextOpen = (g: Game) => leads(g, false);
 /** The lab's own plan: the biggest model its GPUs can train for at most a quarter of the cash and 15 minutes of revenue. Stops once both kinds lead. */

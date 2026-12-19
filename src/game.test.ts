@@ -179,14 +179,21 @@ assert.equal(mk.biz.models.length, 1); assert.ok(mk.biz.models[0].open && mk.biz
 // product knowledge: a licence makes you the quality leader; study spends research points; net worth counts shares held
 { const { buyLicence, study, quality, bestRival, knowGap } = await import('./biz.ts'); const { companyValue, buyStock } = await import('./finance.ts');
   const k = newGame(); k.zone = 3; k.cash = 1e12; assert.ok(knowGap(k, 'card') > 0); assert.equal(buyLicence(k, 'card'), '');
-  assert.ok(quality(k, 'card') > bestRival('card')!.q, 'licence beats the best rival'); assert.equal(knowGap(k, 'card'), 0);
+  assert.ok(quality(k, 'card') > bestRival(k, 'card')!.q, 'licence beats the best rival'); assert.equal(knowGap(k, 'card'), 0);
   k.rp = 1e6; assert.equal(study(k, 'chip'), ''); assert.equal(k.biz.know!.chip, 5);
   const v = companyValue(k); buyStock(k, 'NVDA', 1e9); assert.ok(Math.abs(companyValue(k) - v) < 1e7, 'buying shares keeps net worth'); }
 // the CTO licenses IP to keep every product on top
 { const { plan } = await import('./execs.ts'); const c = newGame(); c.zone = 3; c.cash = 1e12; hire(c, candidates(c, 'cto')[0]); c.biz.execs.cto!.budget = 0.5;
   const ip = plan(c, 'cto').filter(d => d.act[0] === 'ip'); assert.ok(ip.length >= 3, 'CTO proposes IP licences'); }
 { const { buyLicence, quality, bestRival } = await import('./biz.ts'); const { financeHtml, marketHtml } = await import('./bizui.ts'); const c = newGame(); c.zone = 9; c.cash = 1e12; c.dc = 10;
-  assert.ok(marketHtml(c).includes('data-ip="compute"'), 'cloud has an IP licence'); assert.equal(buyLicence(c, 'compute'), ''); assert.ok(quality(c, 'compute') > bestRival('compute')!.q); void financeHtml; }
+  assert.ok(marketHtml(c).includes('data-ip="compute"'), 'cloud has an IP licence'); assert.equal(buyLicence(c, 'compute'), ''); assert.ok(quality(c, 'compute') > bestRival(c, 'compute')!.q); void financeHtml; }
+// research builds IP and raises the knowledge cap; leading earns royalties; rivals launch new products each year
+{ const { knowCap, knowOf, royalty, buyLicence, bizTick, bestRival } = await import('./biz.ts'); const { buyResearch } = await import('./game.ts');
+  const r = newGame(); r.zone = 9; r.cash = 1e15; r.rp = 1e9; r.fin.day = 365 * 12; const cap = knowCap(r, 'chip');
+  assert.ok(buyResearch(r, 'gpu')); assert.equal(knowCap(r, 'chip'), cap + 10); assert.equal(knowOf(r, 'chip'), 10);
+  r.st.dicer.t = 1; buyLicence(r, 'chip'); assert.ok(royalty(r, 'chip') > 0, 'the leader earns royalties');
+  const q0 = bestRival(r, 'chip')!.q; r.biz.ry = 2000; for (let i = 0; i < 20 && (r.biz.rgen?.chip ?? 0) === 0; i++) { r.biz.ry = 2000; bizTick(r, 0, Math.random, 0); }
+  assert.ok(bestRival(r, 'chip')!.q > q0, 'rivals improve'); assert.ok(r.biz.execLog[0].includes('📰')); }
 // sub-systems: a speed level makes the section faster; the power level lifts the data centre's megawatt limit
 const t1 = cycleTime(mk, 'litho'); assert.ok(buySub(mk, 'litho', 'source')); assert.ok(cycleTime(mk, 'litho') < t1);
 assert.ok(subCost(mk, 'litho', 'source') > 0);
