@@ -235,7 +235,8 @@ function techQuality(g: Game, s: Seg): number {
   }
 }
 export const brandTarget = (g: Game) => Math.min(100, 35 + g.biz.mkt * 10 * (1 + cmoPower(g) / 2) + cmoPower(g) * 15 + Math.min(10, g.biz.models.filter(m => m.open).length * 2));
-const appeal = (q: number, brand: number, mkt: number, p: number) => q * q * (0.5 + brand / 100) * (1 + 0.2 * mkt) * Math.min(3, 1 / (p * p)) * (p > 4 ? Math.exp(-(p - 4)) : 1);
+// quality cubed: a clearly better product beats a much cheaper one (1.8 vs 0.95 quality outsells a 7× cheaper open model; cheapness helps at most 2×)
+const appeal = (q: number, brand: number, mkt: number, p: number) => q ** 3 * (0.5 + brand / 100) * (1 + 0.2 * mkt) * Math.min(2, 1 / (p * p)) * (p > 4 ? Math.exp(-(p - 4)) : 1);
 export const priceLevel = (g: Game, s: Seg) => g.biz.price[s] ?? 1;
 export const rivalPrice = (g: Game, s: Seg, r: Rival) => r.price * (g.biz.rivalP[`${s}:${r.co}`] ?? 1);
 export interface Share { co: string; product: string; me?: boolean; share: number; p: number; q: number; brand: number }

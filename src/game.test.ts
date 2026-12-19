@@ -193,7 +193,9 @@ assert.equal(mk.biz.models.length, 1); assert.ok(mk.biz.models[0].open && mk.biz
   assert.ok(buyResearch(r, 'gpu')); assert.equal(knowCap(r, 'chip'), cap + 10); assert.equal(knowOf(r, 'chip'), 10);
   r.st.dicer.t = 1; buyLicence(r, 'chip'); assert.ok(royalty(r, 'chip') > 0, 'the leader earns royalties');
   const q0 = bestRival(r, 'chip')!.q; r.biz.ry = 2000; for (let i = 0; i < 20 && (r.biz.rgen?.chip ?? 0) === 0; i++) { r.biz.ry = 2000; bizTick(r, 0, Math.random, 0); }
-  assert.ok(bestRival(r, 'chip')!.q > q0, 'rivals improve'); assert.ok(r.biz.execLog[0].includes('📰')); }
+  assert.ok(bestRival(r, 'chip')!.q > q0, 'rivals improve');
+  const { shares: sh } = await import('./biz.ts'); r.biz.know = { ...r.biz.know, ai: 102 }; r.biz.models = [{ name: 'x', size: 'x', open: false, q: 99 }]; r.biz.price.ai = 2; r.biz.brand = 100; r.biz.mkt = 4;
+  const ai = sh(r, 'ai'); assert.ok(ai[0].share >= Math.max(...ai.slice(1).map(x => x.share)), 'the best model wins the most API buyers even at 2× price'); assert.ok(r.biz.execLog[0].includes('📰')); }
 // sub-systems: a speed level makes the section faster; the power level lifts the data centre's megawatt limit
 const t1 = cycleTime(mk, 'litho'); assert.ok(buySub(mk, 'litho', 'source')); assert.ok(cycleTime(mk, 'litho') < t1);
 assert.ok(subCost(mk, 'litho', 'source') > 0);
