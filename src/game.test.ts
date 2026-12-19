@@ -176,6 +176,12 @@ assert.equal(mk.biz.models.length, 1); assert.ok(mk.biz.models[0].open && mk.biz
 { const { worldSales } = await import('./biz.ts'); const w = newGame(); w.zone = 3;
   assert.equal(worldSales(w, 'chip'), 0, 'idle section sells nothing'); w.st.dicer.t = 0.1; const a = worldSales(w, 'chip'); assert.ok(a > 0);
   w.up.dicer = 3; assert.ok(worldSales(w, 'chip') > a * 10, 'upgrades supply more'); const c = w.cash; tick(w, 1); assert.ok(w.cash > c); }
+// product knowledge: a licence makes you the quality leader; study spends research points; net worth counts shares held
+{ const { buyLicence, study, quality, bestRival, knowGap } = await import('./biz.ts'); const { companyValue, buyStock } = await import('./finance.ts');
+  const k = newGame(); k.zone = 3; k.cash = 1e12; assert.ok(knowGap(k, 'card') > 0); assert.equal(buyLicence(k, 'card'), '');
+  assert.ok(quality(k, 'card') > bestRival('card')!.q, 'licence beats the best rival'); assert.equal(knowGap(k, 'card'), 0);
+  k.rp = 1e6; assert.equal(study(k, 'chip'), ''); assert.equal(k.biz.know!.chip, 5);
+  const v = companyValue(k); buyStock(k, 'NVDA', 1e9); assert.ok(Math.abs(companyValue(k) - v) < 1e7, 'buying shares keeps net worth'); }
 // sub-systems: a speed level makes the section faster; the power level lifts the data centre's megawatt limit
 const t1 = cycleTime(mk, 'litho'); assert.ok(buySub(mk, 'litho', 'source')); assert.ok(cycleTime(mk, 'litho') < t1);
 assert.ok(subCost(mk, 'litho', 'source') > 0);

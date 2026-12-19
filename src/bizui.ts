@@ -1,7 +1,7 @@
 // HTML for the Market, Talent and station pop-ups (business layer). Buttons carry data-* attributes; main.ts handles clicks.
 import {
   RIVALS, LOGO, WORTH, SEG_NAME, MKT_LEVELS, ROLES, ROLE_NAME, ROLE_EFFECT, MODEL_SIZES, SUBS, SUB_MAX, SUB_EFFECT, GPU_WATTS,
-  shares, saleMult, activeSegs, MARKET, marketGrowth, reach, maker, worldSales, priceLevel, brandTarget, candidates, execFee, execSalary, maxTraitsCost, subCost, dcPower, trainTime, apiIncome, autoPlan,
+  shares, saleMult, activeSegs, MARKET, marketGrowth, reach, maker, worldSales, knowOf, KNOW_MAX, bestRival, knowGap, licenceCost, studyCost, quality, priceLevel, brandTarget, candidates, execFee, execSalary, maxTraitsCost, subCost, dcPower, trainTime, apiIncome, autoPlan,
   type Seg, type Role, type ModelSize, type Skills,
 } from './biz.ts';
 import {
@@ -48,7 +48,16 @@ function worldHtml(g: Game, s: Seg): string {
   const n = (x: number) => x >= 1e9 ? `${(x / 1e9).toFixed(1)} billion` : x >= 1e6 ? `${(x / 1e6).toFixed(1)} million` : Math.round(x).toLocaleString('en-US');
   return `<div class="world"><small>🌍 World market <b>${money(size)}/yr</b> · ${n(units)} units a year to ${m.who}.</small>
     <small>You win <b>${pct(sh)}</b> of buyers = ${n(units * sh)} units (${money(size * sh * priceLevel(g, s))}) a year. Your ${STATIONS[k].name} can supply <b>${(r * 100).toPrecision(2)}%</b> of that${v ? `: <b class="pos">+${money(v)}/s</b>` : g.st[k].t > 0 ? '' : ': <b>section idle, keep its output moving</b>'}.</small>
-    <small class="muted">Upgrade the section to supply more (each level adds a lot); win buyers with price, quality, research and brand.</small></div>`;
+    <small class="muted">Upgrade the section to supply more (each level adds a lot); win buyers with price, quality, research and brand.</small></div>${knowHtml(g, it)}`;
+}
+/** Product knowledge: learn by making it, study it with research points, or license the leader's IP to make the best product. */
+function knowHtml(g: Game, it: Item): string {
+  const kn = knowOf(g, it), r = bestRival(it), q = quality(g, it), gap = knowGap(g, it), lc = licenceCost(g, it), sc = studyCost(g, it);
+  return `<div class="world know"><small>🧠 Product knowledge <b>${kn.toFixed(0)}/${KNOW_MAX}</b> · your quality <b>${q.toFixed(2)}</b>${r ? ` vs best <b>${r.q.toFixed(2)}</b> (${r.co})` : ''}${gap ? '' : ' · <b class="pos">best in the market</b>'}</small>
+    <span class="bar"><i style="width:${kn}%"></i></span>
+    <div class="row-btns">${gap ? `<button class="buy sm" data-ip="${it}" ${g.cash < lc ? 'disabled' : ''}>📜 License IP from ${r?.co}: ${money(lc)}</button>` : ''}
+      <button class="buy sm ghost" data-study="${it}" ${g.rp < sc || kn >= KNOW_MAX ? 'disabled' : ''}>🔬 Study +5 · ${sc.toLocaleString('en-US')} pts</button></div>
+    <small class="muted">Sections learn while they work. A licence buys the leader's know-how in one go (patents, process recipes, design kits).</small></div>`;
 }
 
 const SK: [keyof Skills, string][] = [['strat', 'Strategy'], ['tech', 'Technology'], ['mkt', 'Marketing'], ['ops', 'Operations']];

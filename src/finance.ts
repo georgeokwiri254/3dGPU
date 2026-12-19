@@ -22,7 +22,8 @@ export const quarterName = (q: number) => `Q${(q % 4) + 1} ${START_YEAR + Math.f
 
 // ---------------------------------------------------------------- valuation
 /** Company value: cash minus debt plus revenue valued like a growing chip company (~6 years of sales). */
-export const companyValue = (g: Game) => Math.max(1e5, g.cash - g.fin.debt + g.fin.revPS * 365 * 6 + g.earned * 0.05);
+/** Net worth: what you own (cash, shares in other companies, plant) minus debt, plus the business itself valued at 6 years of revenue. */
+export const companyValue = (g: Game) => Math.max(1e5, g.cash + portfolio(g) + g.fin.plant - g.fin.debt + g.fin.revPS * 365 * 6);
 export const yourWorth = (g: Game) => companyValue(g) * g.fin.stake;
 
 // ---------------------------------------------------------------- loans
@@ -162,8 +163,8 @@ export const STOCKS: { sym: string; co: string; px: number; cagr: number; pe: nu
 export const stockPx = (g: Game, sym: string) => g.fin.stocks[sym]?.px ?? STOCKS.find(s => s.sym === sym)!.px;
 /** Market value now: the 2017 value moved with the share price. */
 export const stockCap = (g: Game, sym: string) => { const s = STOCKS.find(x => x.sym === sym)!; return s.cap * 1e9 * stockPx(g, sym) / s.px; };
-/** Profit growth since 2017: the stock's real rate to 2025, then a normal 8% a year. Prices follow this trend. */
-const trend = (s: typeof STOCKS[number], days: number) => { const y = days / 365; return (1 + s.cagr) ** Math.min(y, 9) * 1.08 ** Math.max(0, y - 9); };
+/** Profit growth since 2017: the stock's real rate to 2025, then 4% a year up to 2x (big companies cannot outgrow the world economy). Prices follow this trend. */
+const trend = (s: typeof STOCKS[number], days: number) => { const y = days / 365; return (1 + s.cagr) ** Math.min(y, 9) * Math.min(2, 1.04 ** Math.max(0, y - 9)); };
 /** P/E now: the 2017 ratio moved by how far the price is above or below its profit trend. */
 export const stockPE = (g: Game, sym: string) => { const s = STOCKS.find(x => x.sym === sym)!; return s.pe * stockPx(g, sym) / s.px / trend(s, g.fin.day); };
 export const portfolio = (g: Game) => STOCKS.reduce((a, s) => a + (g.fin.stocks[s.sym]?.sh ?? 0) * stockPx(g, s.sym), 0);
@@ -205,7 +206,7 @@ export function finTick(g: Game, dt: number, rand: () => number): number {
   }
   for (const s of STOCKS) {
     const st = f.stocks[s.sym] ??= { px: s.px, sh: 0 };
-    const fair = s.px * trend(s, f.day), grow = f.day / 365 < 9 ? s.cagr : 0.08; // daily swings, pulled back toward the profit trend
+    const fair = s.px * trend(s, f.day), grow = f.day / 365 < 9 ? s.cagr : 0; // daily swings, pulled back toward the profit trend
     st.px = Math.max(0.5, st.px * Math.exp(Math.log(1 + grow) / 365 * days + Math.log(fair / st.px) * Math.min(1, days / 365) + 0.025 * Math.sqrt(days) * gauss(rand)));
     st.px = Math.min(fair * 3, Math.max(fair / 3, st.px)); // never more than 3x off its trend (also fixes runaway prices in older saves)
   }
