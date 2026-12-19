@@ -4,7 +4,7 @@ import { execTick } from './execs.ts';
 import { type Biz, newBiz, saleMult, mktPct, worldSales, subLvl, execSpeed, execRP, execResCost, dcPower, apiIncome, modelRP, bizTick, royalty, knowSegs, addKnow, SEG_TRACKS } from './biz.ts';
 // Carry-and-drop tycoon: stations make items, you (and hired workers) carry them to the next station or the dock.
 
-export type Item = 'mask' | 'wafer' | 'pwafer' | 'chip' | 'card' | 'cpu' | 'humanoid' | 'mcu' | 'soc' | 'mobo' | 'pc' | 'qpu' | 'glasses' | 'switch' | 'carai' | 'app' | 'gamepass';
+export type Item = 'mask' | 'wafer' | 'pwafer' | 'chip' | 'card' | 'cpu' | 'humanoid' | 'mcu' | 'soc' | 'mobo' | 'pc' | 'qpu' | 'glasses' | 'switch' | 'carai' | 'app' | 'gamepass' | 'dram' | 'tool' | 'edalic' | 'game';
 export const ITEMS: Record<Item, { name: string; price: number }> = {
   mask: { name: 'Photomask', price: 25 },          // the GPU design, written onto a quartz plate
   wafer: { name: 'Silicon wafer', price: 0 },      // raw material: not sold
@@ -23,10 +23,14 @@ export const ITEMS: Record<Item, { name: string; price: number }> = {
   carai: { name: 'Self-driving car computer', price: 1500 }, // the AI brain of a self-driving car: an AI chip plus a safety CPU
   app: { name: 'AI software licence', price: 400 },     // enterprise AI software (agents, copilots), sold as a yearly licence
   gamepass: { name: 'Cloud gaming subscriptions', price: 150 }, // a year of game streaming, played on your racked gaming PCs
+  dram: { name: 'Memory chips (DRAM & HBM)', price: 40 },  // DRAM dies, and HBM stacks of them for AI GPUs
+  tool: { name: 'Chip-making tool', price: 30000 },     // an etch, deposition or lithography tool sold to other fabs
+  edalic: { name: 'Chip design software (EDA)', price: 1500 }, // synthesis, place-and-route and sign-off tools, licensed per seat
+  game: { name: 'Video game', price: 60 },              // a game that shows off your GPUs
 };
-export const SELLABLE: Item[] = ['mask', 'pwafer', 'chip', 'card', 'cpu', 'humanoid', 'mcu', 'soc', 'mobo', 'pc', 'qpu', 'glasses', 'switch', 'carai', 'app', 'gamepass'];
+export const SELLABLE: Item[] = ['mask', 'pwafer', 'chip', 'card', 'cpu', 'humanoid', 'mcu', 'soc', 'mobo', 'pc', 'qpu', 'glasses', 'switch', 'carai', 'app', 'gamepass', 'dram', 'tool', 'edalic', 'game'];
 
-export type Key = 'arch' | 'wafers' | 'litho' | 'dicer' | 'assembly' | 'dc' | 'cpufab' | 'mcufab' | 'socfab' | 'mobo' | 'pcline' | 'robots' | 'lab' | 'qfab' | 'xr' | 'net' | 'auto' | 'soft' | 'stream';
+export type Key = 'arch' | 'wafers' | 'litho' | 'dicer' | 'assembly' | 'dc' | 'cpufab' | 'mcufab' | 'socfab' | 'mobo' | 'pcline' | 'robots' | 'lab' | 'qfab' | 'xr' | 'net' | 'auto' | 'soft' | 'stream' | 'memfab' | 'equip' | 'eda' | 'games';
 export interface StationDef { name: string; zone: number; needs: Partial<Record<Item, number>>; makes: Item | null; n: number; time: number }
 export const STATIONS: Record<Key, StationDef> = {
   arch: { name: 'Architecture lab', zone: 0, needs: {}, makes: 'mask', n: 1, time: 2.2 },
@@ -48,6 +52,10 @@ export const STATIONS: Record<Key, StationDef> = {
   auto: { name: 'Self-driving computer line', zone: 12, needs: { chip: 1, cpu: 1 }, makes: 'carai', n: 2, time: 4 },
   soft: { name: 'AI software studio', zone: 13, needs: {}, makes: 'app', n: 2, time: 3 },
   stream: { name: 'Cloud gaming streaming', zone: 13, needs: { pc: 1 }, makes: 'gamepass', n: 20, time: 4 },
+  memfab: { name: 'Memory fab (DRAM & HBM)', zone: 14, needs: { pwafer: 1 }, makes: 'dram', n: 12, time: 3.5 },
+  equip: { name: 'Chip-making equipment', zone: 14, needs: { cpu: 1, mcu: 2 }, makes: 'tool', n: 1, time: 8 },
+  eda: { name: 'Chip design software (EDA)', zone: 15, needs: {}, makes: 'edalic', n: 1, time: 3 },
+  games: { name: 'Game studio', zone: 15, needs: {}, makes: 'game', n: 10, time: 3 },
 };
 export const KEYS = Object.keys(STATIONS) as Key[];
 
@@ -66,6 +74,8 @@ export const ZONES = [
   { name: 'Future Devices', cost: 120000000 },
   { name: 'Networking & Self-Driving', cost: 250000000 },
   { name: 'Software & Streaming', cost: 500000000 },
+  { name: 'Memory & Chip Tools', cost: 1000000000 },
+  { name: 'Design Software & Games', cost: 2000000000 },
 ];
 export const DC_INCOME = 6; // $/s rent for each GPU card rented out as cloud compute
 export const DC_SLOTS = 64; // cards that light every rack; the data centre holds any number (denser racks, same floor)
@@ -92,6 +102,10 @@ export const UPGRADES: Record<Up, { name: string; base: number; max: number; gro
   auto: { name: 'Self-driving computer line', base: 2500000, max: 10 },
   soft: { name: 'AI software studio', base: 4000000, max: 10 },
   stream: { name: 'Cloud gaming streaming', base: 5000000, max: 10 },
+  memfab: { name: 'Memory fab (DRAM & HBM)', base: 8000000, max: 10 },
+  equip: { name: 'Chip-making equipment', base: 10000000, max: 10 },
+  eda: { name: 'Chip design software (EDA)', base: 15000000, max: 10 },
+  games: { name: 'Game studio', base: 20000000, max: 10 },
   carry: { name: 'Carry capacity', base: 80, max: 10 },
   speed: { name: 'Walk speed', base: 100, max: 10 },
   workers: { name: 'Hire worker', base: 250, max: 6 },
@@ -180,7 +194,9 @@ export const dcIncome = (g: Game) => dcGross(g) - dcPower(g).cost;
 /** Research points a second from GPUs training models in the lab. */
 export const labRP = (g: Game) => g.lab * (1 + g.up.lab * 0.2) * (1 + g.res.model * 0.5) * (1 + 0.1 * subLvl(g, 'lab', 'team'));
 export const DC_RP = 0.1; // research points a second per rented-out data centre GPU (customers' workloads teach you what to build next)
-export const rpRate = (g: Game) => (labRP(g) + g.dc * DC_RP) * execRP(g) * modelRP(g) * resMult(g, 'quantum');
+export const rpRate = (g: Game) => (labRP(g) + g.dc * DC_RP) * execRP(g) * modelRP(g) * resMult(g, 'quantum') * (1 + 0.3 * synergy(g, 'eda'));
+/** Subsidiary synergy (as in CPU vs GPU): 0 while a section is locked, then 0.5 rising to 1 at upgrade level 10. */
+export const synergy = (g: Game, k: Key) => unlocked(g, k) ? 0.5 + g.up[k] / 20 : 0;
 // UPGRADE_SCALE: upgrades cost 3x their table price and climb 1.85x a level, so they take real saving
 const UPGRADE_SCALE = 3;
 export const upCost = (g: Game, u: Up) => Math.round(UPGRADE_SCALE * UPGRADES[u].base * (UPGRADES[u].grow ?? 1.85) ** g.up[u]);
@@ -194,7 +210,7 @@ export const LITHO_TIERS = [
 export const lithoTier = (g: Game) => LITHO_TIERS.findLastIndex(t => g.up.litho >= t.from);
 export const NODE_BONUS = 0.25; // +25% on wafers, chips and cards per lithography tier
 const nodeMult = (g: Game, it: Item) => it === 'pwafer' || it === 'chip' || it === 'card' || it === 'cpu' || it === 'soc' ? 1 + lithoTier(g) * NODE_BONUS : 1;
-const resPrice = (g: Game, it: Item) => it === 'card' ? resMult(g, 'gpu') * resMult(g, 'sw') * resMult(g, 'future') : it === 'cpu' || it === 'pc' ? resMult(g, 'cpu') : it === 'humanoid' ? resMult(g, 'robot') : it === 'qpu' ? resMult(g, 'quantum') : it === 'glasses' || it === 'switch' ? resMult(g, 'future') : it === 'carai' ? resMult(g, 'robot') : it === 'app' ? resMult(g, 'sw') : it === 'gamepass' ? resMult(g, 'gpu') : 1;
+const resPrice = (g: Game, it: Item) => it === 'card' ? resMult(g, 'gpu') * resMult(g, 'sw') * resMult(g, 'future') : it === 'cpu' || it === 'pc' ? resMult(g, 'cpu') : it === 'humanoid' ? resMult(g, 'robot') : it === 'qpu' ? resMult(g, 'quantum') : it === 'glasses' || it === 'switch' ? resMult(g, 'future') : it === 'carai' ? resMult(g, 'robot') : it === 'app' ? resMult(g, 'sw') : it === 'gamepass' || it === 'game' ? resMult(g, 'gpu') : it === 'dram' ? resMult(g, 'hbm') : it === 'tool' ? resMult(g, 'fab') : it === 'edalic' ? resMult(g, 'sw') : 1;
 /** Base price × node × research × what the market pays you against real rivals (your price, quality, brand). */
 export const basePrice = (g: Game, it: Item) => ITEMS[it].price * nodeMult(g, it) * resPrice(g, it);
 export const price = (g: Game, it: Item) => Math.round(basePrice(g, it) * saleMult(g, it));

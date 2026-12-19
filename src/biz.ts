@@ -3,7 +3,7 @@
 import type { Game, Item, Key, Track } from './game.ts';
 import type { Decision } from './execs.ts';
 import { book, year } from './finance.ts';
-import { lithoTier, machines, outMul, STATIONS, UPGRADES, SELLABLE } from './game.ts';
+import { lithoTier, machines, outMul, STATIONS, UPGRADES, SELLABLE, synergy } from './game.ts';
 
 // ---------------------------------------------------------------- market: real companies
 export type Seg = Item | 'compute' | 'ai';
@@ -27,6 +27,10 @@ export const RIVALS: Partial<Record<Seg, Rival[]>> = {
   carai: [R('NVIDIA', 'DRIVE Thor', 92, 1.2, 1.15, 0.6), R('Mobileye', 'EyeQ6', 78, 0.8, 1, 0.6), R('Qualcomm', 'Snapdragon Ride Flex', 84, 1, 1.05, 0.7), R('Tesla', 'AI5 (in-house)', 88, 0.9, 1.1, 0.4), R('Horizon Robotics', 'Journey 6', 60, 0.6, 0.95, 0.5)],
   app: [R('Microsoft', 'Copilot & Azure AI', 97, 1.2, 1.1, 0.9), R('Salesforce', 'Agentforce', 88, 1.2, 1, 0.8), R('Palantir', 'AIP', 80, 1.4, 1.1, 0.6), R('ServiceNow', 'Now Assist', 78, 1.1, 1, 0.6)],
   gamepass: [R('NVIDIA', 'GeForce NOW', 90, 1, 1.15, 0.6), R('Microsoft', 'Xbox Cloud Gaming', 92, 0.9, 1.05, 0.8), R('Sony', 'PlayStation Plus Premium', 90, 1.1, 1, 0.7), R('Amazon', 'Luna', 75, 0.8, 0.9, 0.5), R('Boosteroid', 'Boosteroid', 50, 0.6, 0.95, 0.3)],
+  dram: [R('SK hynix', 'HBM3E 12-high', 85, 1.2, 1.2, 0.5), R('Samsung', 'HBM3E / DDR5', 90, 1, 1.05, 0.7), R('Micron', 'HBM3E', 80, 1.1, 1.1, 0.6), R('CXMT', 'DDR5', 50, 0.7, 0.85, 0.3)],
+  tool: [R('ASML', 'EUV scanners', 95, 1.5, 1.3, 0.4), R('Applied Materials', 'Deposition & etch', 88, 1, 1.1, 0.6), R('Lam Research', 'Etch tools', 85, 1, 1.1, 0.5), R('Tokyo Electron', 'Coaters & etch', 82, 0.95, 1.05, 0.5), R('KLA', 'Inspection & metrology', 84, 1.2, 1.15, 0.4)],
+  edalic: [R('Synopsys', 'Fusion Compiler, VCS', 92, 1.2, 1.2, 0.6), R('Cadence', 'Innovus, Palladium', 90, 1.2, 1.15, 0.6), R('Siemens EDA', 'Calibre, Questa', 80, 1, 1.05, 0.5)],
+  game: [R('Tencent', 'Honor of Kings', 85, 0.8, 1, 0.8), R('Sony', 'PlayStation Studios', 92, 1.2, 1.15, 0.8), R('Microsoft', 'Xbox & Activision', 90, 1.1, 1.05, 0.9), R('Nintendo', 'Switch 2 games', 94, 1.1, 1.15, 0.7), R('EA', 'EA Sports FC', 82, 1, 1, 0.8)],
   compute: [R('AWS', 'EC2 P6 (B200)', 95, 1.2, 1, 0.8), R('Microsoft Azure', 'ND GB200 v6', 90, 1.15, 1, 0.8), R('Google Cloud', 'A4 VMs + TPUs', 86, 1.1, 1.05, 0.7), R('CoreWeave', 'GB200 NVL72 cloud', 70, 0.9, 1.05, 0.5), R('Oracle', 'OCI Supercluster', 66, 0.85, 1, 0.5)],
   ai: [R('OpenAI', 'GPT-5', 97, 1.2, 1.05, 0.9), R('Google', 'Gemini 2.5 Pro', 92, 1, 1.03, 0.8), R('Anthropic', 'Claude Opus', 90, 1.2, 1.05, 0.6), R('xAI', 'Grok 4', 75, 1, 1, 0.7), R('DeepSeek', 'DeepSeek-R1 (open)', 70, 0.3, 0.95, 0.3), R('Meta', 'Llama 4 (open)', 80, 0.3, 0.92, 0.5)],
 };
@@ -158,6 +162,18 @@ export const SUBS: Record<Key, Sub[]> = {
   soft: [S('devs', 'speed', 'Engineering teams', 'More developers ship features faster.'),
     S('qa', 'yield', 'Automated testing', 'CI pipelines and AI code review catch bugs before release.'),
     S('cloud', 'cost', 'Cloud hosting deal', 'Run the software on your own data centre: cheaper hosting.')],
+  memfab: [S('tsv', 'speed', 'TSV stacking line', 'Drill and bond more HBM stacks an hour.'),
+    S('euvm', 'yield', 'EUV for DRAM', 'Finer DRAM cells print with fewer defects.'),
+    S('bulk', 'cost', 'Wafer supply deal', 'Long-term deals on DRAM wafers.')],
+  equip: [S('opt', 'speed', 'Optics shop', 'Grind and coat mirrors and lenses in-house, faster.'),
+    S('accept', 'yield', 'Factory acceptance', 'Every tool is tested on real wafers before it ships.'),
+    S('svc', 'cost', 'Service network', 'Field engineers near every fab cut warranty costs.')],
+  eda: [S('ai', 'speed', 'AI-driven design', 'Reinforcement learning places and routes chips faster.'),
+    S('sign', 'yield', 'Sign-off accuracy', 'Timing and power sign-off that foundries trust first time.'),
+    S('cloud', 'cost', 'Cloud licences', 'Run the tools on your own data centre.')],
+  games: [S('eng', 'speed', 'Game engine', 'Your own engine with path tracing ships games faster.'),
+    S('qa', 'yield', 'Playtesting', 'Thousands of testers find bugs before launch.'),
+    S('pub', 'cost', 'Publishing deals', 'Cheaper store fees and marketing for each game.')],
   stream: [S('enc', 'speed', 'Hardware video encoders', 'Each GPU streams more players at 4K.'),
     S('edge', 'yield', 'Edge data centres', 'Servers near players: low lag, fewer dropped sessions.'),
     S('lib', 'cost', 'Game library deals', 'Cheaper licences for the games in the catalogue.')],
@@ -239,17 +255,21 @@ export const quality = (g: Game, s: Seg) => techQuality(g, s) + knowOf(g, s) * K
 function techQuality(g: Game, s: Seg): number {
   const L = lithoTier(g), r = g.res;
   switch (s) {
-    case 'chip': case 'card': return 0.7 + 0.06 * (r.gpu + r.hbm) + 0.04 * L + 0.02 * r.sw + openBoost(g);
-    case 'cpu': return 0.7 + 0.08 * r.cpu + 0.05 * L;
+    case 'chip': case 'card': return 0.7 + 0.06 * (r.gpu + r.hbm) + 0.04 * L + 0.02 * r.sw + openBoost(g) + 0.1 * synergy(g, 'memfab'); // your own HBM
+    case 'dram': return 0.75 + 0.07 * r.hbm + 0.03 * L;
+    case 'tool': return 0.75 + 0.08 * r.fab + 0.03 * L;
+    case 'edalic': return 0.75 + 0.05 * r.sw + 0.03 * r.gpu;
+    case 'game': return 0.75 + 0.05 * (r.gpu + r.sw);
+    case 'cpu': return 0.7 + 0.08 * r.cpu + 0.05 * L + 0.1 * synergy(g, 'equip'); // your own fab tools
     case 'mobo': case 'pc': return 0.75 + 0.05 * r.cpu + 0.03 * r.gpu;
-    case 'soc': case 'pwafer': return 0.75 + 0.08 * L;
+    case 'soc': case 'pwafer': return 0.75 + 0.08 * L + 0.1 * synergy(g, 'equip');
     case 'mcu': return 0.9 + 0.02 * L;
     case 'humanoid': return 0.7 + 0.08 * r.robot + 0.02 * r.model;
     case 'switch': return 0.75 + 0.05 * (r.sw + r.future);
     case 'carai': return 0.7 + 0.06 * r.robot + 0.04 * r.gpu;
     case 'app': return 0.75 + 0.06 * r.sw + 0.04 * r.model;
     case 'gamepass': return 0.75 + 0.05 * (r.gpu + r.sw);
-    case 'compute': return 0.7 + 0.05 * (r.gpu + r.hbm + r.sw) + 0.02 * subLvl(g, 'dc', 'net');
+    case 'compute': return 0.7 + 0.05 * (r.gpu + r.hbm + r.sw) + 0.02 * subLvl(g, 'dc', 'net') + 0.1 * synergy(g, 'memfab');
     case 'ai': return bestClosed(g) / 90;
     default: return 0.8 + 0.02 * g.up.arch;
   }
@@ -292,6 +312,7 @@ export const SEG_TRACKS: Partial<Record<Seg, Track[]>> = {
   chip: ['gpu', 'hbm', 'sw'], card: ['gpu', 'hbm', 'future'], cpu: ['cpu'], mobo: ['cpu'], pc: ['cpu', 'gpu'], soc: ['fab', 'cpu'], pwafer: ['fab'], mask: ['fab'], mcu: ['fab'],
   humanoid: ['robot', 'model'], qpu: ['quantum'], glasses: ['future'], compute: ['gpu', 'hbm', 'sw', 'quantum'], ai: ['model'],
   switch: ['sw', 'future'], carai: ['robot', 'model', 'gpu'], app: ['sw', 'model'], gamepass: ['gpu', 'sw'],
+  dram: ['hbm'], tool: ['fab'], edalic: ['sw', 'gpu'], game: ['gpu', 'sw'],
 };
 export const knowCap = (g: Game, s: Seg) => KNOW_MAX + 10 * (SEG_TRACKS[s] ?? []).reduce((a, t) => a + g.res[t], 0);
 export const addKnow = (g: Game, it: Seg, v: number) => { (g.biz.know ??= {})[it] = Math.min(knowCap(g, it), knowOf(g, it) + v); };
@@ -338,6 +359,8 @@ export const MARKET: Partial<Record<Item, { b: number; u: number; gr: number; wh
   qpu: { b: 1.5, u: 60, gr: 0.3, who: 'labs, banks and governments' }, glasses: { b: 15, u: 1.2e7, gr: 0.3, who: 'consumers' },
   switch: { b: 45, u: 2.5e6, gr: 0.25, who: 'cloud and AI data centres' }, carai: { b: 12, u: 1.5e7, gr: 0.25, who: 'car makers' },
   app: { b: 80, u: 2e8, gr: 0.35, who: 'businesses' }, gamepass: { b: 8, u: 5e7, gr: 0.3, who: 'gamers' },
+  dram: { b: 170, u: 4e9, gr: 0.2, who: 'PC, phone and AI server makers' }, tool: { b: 115, u: 4e4, gr: 0.1, who: 'chip fabs' },
+  edalic: { b: 18, u: 1.2e6, gr: 0.1, who: 'chip designers' }, game: { b: 190, u: 3e9, gr: 0.05, who: 'players' },
 };
 /** Size of a world market this year, as a multiple of its 2025 size: real growth to 2025, then 6% a year up to 2.5x (the world has only so many buyers). */
 export const marketGrowth = (g: Game, it: Item) => { const m = MARKET[it]!, y = 2017 + g.fin.day / 365; return (1 + m.gr) ** (Math.min(y, 2025) - 2025) * Math.min(2.5, 1.06 ** Math.max(0, y - 2025)); };
@@ -349,7 +372,8 @@ export const maker = (it: Item) => (Object.keys(STATIONS) as Key[]).find(k => ST
 export function worldSales(g: Game, it: Item): number {
   const m = MARKET[it], k = maker(it);
   if (!m || STATIONS[k].zone > g.zone || !(g.st[k].t > 0)) return 0;
-  return m.b * 1e9 * marketGrowth(g, it) / 365 * shares(g, it)[0].share * priceLevel(g, it) * reach(g, k);
+  const games = it === 'card' || it === 'pc' || it === 'gamepass' ? 1 + 0.25 * synergy(g, 'games') : 1; // great games sell graphics cards and PCs
+  return m.b * 1e9 * marketGrowth(g, it) / 365 * shares(g, it)[0].share * priceLevel(g, it) * reach(g, k) * games;
 }
 
 // ---------------------------------------------------------------- data centre power

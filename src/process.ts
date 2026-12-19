@@ -182,6 +182,38 @@ export const PROCESSES: { name: string; intro: string; steps: [string, string, s
     ['Game library', 'Players bring their own games or play a catalogue licensed from publishers.', 'pc0'],
     ['Subscriptions', 'Monthly plans: more players per rack means more profit.', 'deploy'],
   ] },
+  { name: '21. Memory chips (DRAM & HBM)', intro: 'Every GPU needs memory beside it: DRAM chips, and for AI, HBM stacks of them on the same package.', steps: [
+    ['DRAM cell array', 'Billions of cells, each one transistor and one tiny capacitor that holds a bit as charge.', 'dramWafer'],
+    ['Deep trench etch', 'Tall, thin capacitors are etched so a cell keeps its charge for milliseconds.', 'sti'],
+    ['Wafer test', 'Every die is tested; spare rows and columns replace bad cells with laser fuses.', 'probe'],
+    ['TSV stacking', '12-16 dies are thinned, drilled with through-silicon vias and bonded into one HBM stack.', 'hbmStack'],
+    ['Package with the GPU', 'HBM stacks sit beside the GPU on a silicon interposer (CoWoS).', 'cowos'],
+    ['Speed binning', 'Stacks are sorted by speed: the fastest go to the newest AI GPUs.', 'binning'],
+  ] },
+  { name: '22. Chip-making equipment', intro: 'Fabs are full of machines: scanners, etchers, deposition and inspection tools, each a small factory in itself.', steps: [
+    ['Precision optics', 'Mirrors polished to a fraction of an atom for EUV light.', 'litho'],
+    ['Vacuum chambers', 'Etch and deposition happen in ultra-clean vacuum chambers with plasma.', 'epi'],
+    ['Wafer robots', 'Robots move wafers between chambers without a speck of dust.', 'robotMotors'],
+    ['Control software', 'Thousands of sensors and recipes run every step to the nanometre.', 'firmware'],
+    ['Metrology', 'Inspection tools measure every layer and catch defects.', 'metrology'],
+    ['Acceptance test', 'Each tool runs real wafers at the factory before it ships to a fab.', 'burnin'],
+  ] },
+  { name: '23. Chip design software (EDA)', intro: 'No modern chip can be designed by hand: EDA software turns code into billions of placed transistors.', steps: [
+    ['Logic synthesis', 'RTL code becomes a netlist of standard cells.', 'synthesis'],
+    ['Place & route', 'Cells are placed and wired on the floor plan, meeting timing and power.', 'placeRoute'],
+    ['Simulation & emulation', 'Billions of cycles run on emulators before any silicon exists.', 'emulator'],
+    ['Sign-off', 'Timing, power and design-rule checks the foundry trusts.', 'signoff'],
+    ['AI-assisted design', 'Machine learning explores layouts faster than engineers can.', 'rtl'],
+    ['Licences', 'Chip companies rent seats of the tools every year.', 'boxed'],
+  ] },
+  { name: '24. Video games', intro: 'Great games sell graphics cards: every new GPU generation needs games that show it off.', steps: [
+    ['Game design', 'Designers plan the world, the rules and the story.', 'desks'],
+    ['Game engine', 'The engine draws worlds with path tracing and AI upscaling on your GPUs.', 'rtl'],
+    ['3D art & animation', 'Artists build characters and worlds; AI helps animate them.', 'cuda0'],
+    ['Playtesting', 'Testers play on every kind of PC and console.', 'pc0'],
+    ['Launch', 'The game ships on stores and streaming services around the world.', 'deploy'],
+    ['Boxed & digital release', 'Players buy it, and many buy a new graphics card to play it.', 'boxed'],
+  ] },
 ];
 
 import type { Key } from './game.ts';
@@ -223,6 +255,14 @@ export const STATION_INFO: Record<Key, { does: string; real: string; proc: numbe
     real: 'Engineers build products on your models and chips; businesses pay per seat per year. Software makes hardware sticky: CUDA-style platforms are why buyers pick a vendor.' },
   stream: { proc: 19, does: 'Racks gaming PCs as cloud gaming servers and sells streaming subscriptions.',
     real: 'Each GPU renders games for several players and hardware encoders stream them as AV1 video to any screen. Edge data centres keep lag low (GeForce NOW, Xbox Cloud Gaming).' },
+  memfab: { proc: 20, does: 'Makes DRAM and HBM memory from patterned wafers. Your own HBM makes your GPU chips, cards and cloud better (quality up to +0.1).',
+    real: 'DRAM stores bits as charge in tiny capacitors. HBM stacks 12-16 DRAM dies with through-silicon vias beside the GPU: SK hynix, Samsung and Micron make it.' },
+  equip: { proc: 21, does: 'Builds chip-making tools from CPUs and microcontrollers. Your own tools make your wafers, CPUs and phone chips better (quality up to +0.1).',
+    real: 'ASML builds EUV scanners; Applied Materials, Lam Research and Tokyo Electron build deposition and etch tools; KLA builds inspection tools.' },
+  eda: { proc: 22, does: 'Writes chip design software (EDA). Your engineers design faster: up to +30% research points.',
+    real: 'Synopsys, Cadence and Siemens EDA make the software every chip is designed with: synthesis, place and route, simulation and sign-off.' },
+  games: { proc: 23, does: 'Makes video games. Great games sell your graphics cards, gaming PCs and cloud gaming (up to +25% world sales).',
+    real: 'Games drive GPU demand: each new graphics generation needs games that show off path tracing and AI upscaling.' },
   xr: { proc: 15, does: 'Makes AR smart glasses from phone chips and microcontrollers.',
     real: 'Waveguide lenses and microLED projectors make a see-through display; a phone-class chip runs AI and graphics; microcontrollers run the cameras and sensors. Each pair is optically calibrated before boxing.' },
 };

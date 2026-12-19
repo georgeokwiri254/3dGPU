@@ -236,6 +236,23 @@ function softBox(color: number) {
   return g;
 }
 
+// a memory module: green board with black DRAM packages and gold contacts
+function memStick() {
+  const g = new THREE.Group();
+  box(g, 0.133, 0.031, 0.002, plain(0x1d6b3a, 0.1, 0.6));
+  for (let i = 0; i < 8; i++) box(g, 0.012, 0.01, 0.002, plain(0x111316, 0.2, 0.4), -0.056 + i * 0.016, 0.012, 0.002);
+  box(g, 0.125, 0.004, 0.0025, plain(0xd4a630, 0.9, 0.3), 0, 0, 0);
+  return g;
+}
+// a chip-making tool in its white shipping crate, with a blue band and status light
+function toolCrate() {
+  const g = new THREE.Group();
+  box(g, 0.5, 0.42, 0.36, plain(0xeef1f4, 0.1, 0.5));
+  box(g, 0.502, 0.06, 0.362, plain(0x1e5bd8, 0.2, 0.4), 0, 0.3);
+  box(g, 0.04, 0.04, 0.005, glowMat(0xb6ff00), 0.19, 0.34, 0.182);
+  return g;
+}
+
 let templates: Record<Item, THREE.Object3D> | null = null;
 function build() {
   const card = buildCard(DESIGN);
@@ -245,7 +262,7 @@ function build() {
   const cardOnly = buildCard(DESIGN).group;
   const cpu = buildCpu().group;
   cpu.position.y = 0.0009;
-  const t: Record<Item, THREE.Object3D> = { mask: photomask(), wafer: wafer(false), pwafer: wafer(true), chip, card: cardOnly, cpu, humanoid: humanoid(), mcu: mcu(), soc: soc(), mobo: mobo(), pc: pc(), qpu: qpu(), glasses: glassesBox(), switch: netSwitch(), carai: carComputer(), app: softBox(0xff2bd6), gamepass: softBox(0xb6ff00) };
+  const t: Record<Item, THREE.Object3D> = { mask: photomask(), wafer: wafer(false), pwafer: wafer(true), chip, card: cardOnly, cpu, humanoid: humanoid(), mcu: mcu(), soc: soc(), mobo: mobo(), pc: pc(), qpu: qpu(), glasses: glassesBox(), switch: netSwitch(), carai: carComputer(), app: softBox(0xff2bd6), gamepass: softBox(0xb6ff00), dram: memStick(), tool: toolCrate(), edalic: softBox(0x00e5ff), game: softBox(0xffc857) };
   for (const k of Object.keys(t) as Item[]) { // scale each product to its real size (largest side, in game metres; people are ~1.2 m)
     const o = bake(t[k]), box = new THREE.Box3().setFromObject(o), size = box.getSize(new THREE.Vector3()), f = REAL[k] / Math.max(size.x, size.y, size.z);
     o.scale.setScalar(f); ITEM_H[k] = size.y * f + 0.002; FOOT[k] = Math.max(size.x, size.z) * f; t[k] = o;
@@ -255,7 +272,7 @@ function build() {
 
 /** Height each item adds to a stack (after enlarging). */
 /** Largest side of each product in game metres (about 0.7 × real, matching the people). */
-const REAL: Record<Item, number> = { wafer: 0.21, pwafer: 0.21, mask: 0.11, chip: 0.075, cpu: 0.05, soc: 0.035, mcu: 0.03, card: 0.22, mobo: 0.21, pc: 0.33, humanoid: 0.85, qpu: 0.6, glasses: 0.17, switch: 0.3, carai: 0.17, app: 0.13, gamepass: 0.13 };
+const REAL: Record<Item, number> = { wafer: 0.21, pwafer: 0.21, mask: 0.11, chip: 0.075, cpu: 0.05, soc: 0.035, mcu: 0.03, card: 0.22, mobo: 0.21, pc: 0.33, humanoid: 0.85, qpu: 0.6, glasses: 0.17, switch: 0.3, carai: 0.17, app: 0.13, gamepass: 0.13, dram: 0.1, tool: 0.6, edalic: 0.13, game: 0.12 };
 /** Height each item adds to a stack, and its footprint (filled in when the models are built). */
 export const ITEM_H = {} as Record<Item, number>;
 const FOOT = {} as Record<Item, number>;

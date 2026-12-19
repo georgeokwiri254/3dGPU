@@ -101,7 +101,7 @@ export const opIncome = (b: Books) => revenueOf(b) - sum(b, OPEX);
 export const netIncome = (b: Books) => opIncome(b) - (b.interest ?? 0) - (b.minority ?? 0);
 
 // ---------------------------------------------------------------- divisions: spin off and list them on their own
-export type Div = 'gpu' | 'cpu' | 'mobile' | 'pc' | 'robots' | 'cloud' | 'ai' | 'quantum' | 'xr' | 'net' | 'soft';
+export type Div = 'gpu' | 'cpu' | 'mobile' | 'pc' | 'robots' | 'cloud' | 'ai' | 'quantum' | 'xr' | 'net' | 'soft' | 'mem' | 'eda';
 export const DIVS: Record<Div, { name: string; items: Item[]; zone: number }> = {
   gpu: { name: 'GPUs & graphics cards', items: ['mask', 'pwafer', 'chip', 'card'], zone: 0 },
   cloud: { name: 'Cloud (data centre)', items: [], zone: 4 },
@@ -114,6 +114,8 @@ export const DIVS: Record<Div, { name: string; items: Item[]; zone: number }> = 
   xr: { name: 'Future devices (AR)', items: ['glasses'], zone: 11 },
   net: { name: 'Networking & self-driving', items: ['switch', 'carai'], zone: 12 },
   soft: { name: 'Software & streaming', items: ['app', 'gamepass'], zone: 13 },
+  mem: { name: 'Memory & chip tools', items: ['dram', 'tool'], zone: 14 },
+  eda: { name: 'Design software & games', items: ['edalic', 'game'], zone: 15 },
 };
 export const divOf = (it: Item): Div => (Object.keys(DIVS) as Div[]).find(d => DIVS[d].items.includes(it)) ?? 'gpu';
 /** Share of a division's money that belongs to outside shareholders after its IPO. */
