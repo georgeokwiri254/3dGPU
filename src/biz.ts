@@ -167,7 +167,7 @@ export interface Biz {
   logo?: { icon: string; color: string }; // your logo: an emoji (or your initials) on a colour
   autoTrain?: boolean; // default on: the CTO trains and releases models
   actAll?: boolean; // older saves' executives were switched to act on their own once
-  know?: Partial<Record<Item, number>>; // product knowledge points per product, 0-100
+  know?: Partial<Record<Seg, number>>; // product knowledge points per product (and cloud / AI API), 0-100
 }
 export const newBiz = (): Biz => ({ price: {}, brand: 50, mkt: 0, rivalP: {}, execs: {}, pool: [], poolT: 0, models: [], training: null, sub: {}, frac: {}, execMonth: 0, execLog: [], proposals: [], company: 'Silicon Empire', founder: 'Founder' });
 
@@ -258,15 +258,21 @@ export const mktPct = (g: Game) => MKT_LEVELS[g.biz.mkt].pct;
 
 // ---------------------------------------------------------------- product knowledge and IP licences
 export const KNOW_MAX = 100, KNOW_Q = 0.007; // quality per knowledge point
-export const knowOf = (g: Game, s: Seg) => g.biz.know?.[s as Item] ?? 0;
-const addKnow = (g: Game, it: Item, v: number) => { (g.biz.know ??= {})[it] = Math.min(KNOW_MAX, knowOf(g, it) + v); };
+export const knowOf = (g: Game, s: Seg) => g.biz.know?.[s] ?? 0;
+/** Markets with knowledge and licences: every product, plus cloud GPU rental and the AI model API. */
+export const knowSegs = (): Seg[] => [...SELLABLE, 'compute', 'ai']; // a function: SELLABLE is not ready yet when this module loads
+/** The section behind a market (the data centre for cloud, the AI lab for the API). */
+export const segSection = (s: Seg): Key => s === 'compute' ? 'dc' : s === 'ai' ? 'lab' : maker(s);
+/** Is that section producing right now (the data centre and lab work while they hold GPUs)? */
+const working = (g: Game, s: Seg) => s === 'compute' ? g.dc > 0 : s === 'ai' ? g.lab > 0 : g.st[maker(s)]?.t > 0;
+const addKnow = (g: Game, it: Seg, v: number) => { (g.biz.know ??= {})[it] = Math.min(KNOW_MAX, knowOf(g, it) + v); };
 /** The rival with the best product in a market. */
 export const bestRival = (s: Seg) => (RIVALS[s] ?? []).reduce<Rival | null>((a, r) => !a || r.q > a.q ? r : a, null);
 /** Knowledge points still needed for your quality to beat the best rival's by 0.05. */
-export const knowGap = (g: Game, it: Item) => { const r = bestRival(it); return r ? Math.max(0, Math.min(KNOW_MAX, Math.ceil((r.q + 0.05 - techQuality(g, it)) / KNOW_Q)) - knowOf(g, it)) : 0; };
-/** An IP licence from the market leader: buy the knowledge to make the best product. Priced at 0.4% of the yearly world market per 100 points. */
-export const licenceCost = (g: Game, it: Item) => MARKET[it] ? MARKET[it]!.b * 1e9 * marketGrowth(g, it) * 0.004 * knowGap(g, it) / 100 : 0;
-export function buyLicence(g: Game, it: Item): string {
+export const knowGap = (g: Game, it: Seg) => { const r = bestRival(it); return r ? Math.max(0, Math.min(KNOW_MAX, Math.ceil((r.q + 0.05 - techQuality(g, it)) / KNOW_Q)) - knowOf(g, it)) : 0; };
+/** An IP licence from the market leader: buy the knowledge to make the best product. Priced at 0.4% of the yearly world market per 100 points (cloud GPU rental ~$100B, AI APIs ~$30B a year). */
+export const licenceCost = (g: Game, it: Seg) => (it === 'compute' ? 100e9 : it === 'ai' ? 30e9 : MARKET[it] ? MARKET[it]!.b * 1e9 * marketGrowth(g, it) : 0) * 0.004 * knowGap(g, it) / 100;
+export function buyLicence(g: Game, it: Seg): string {
   const gap = knowGap(g, it), c = licenceCost(g, it);
   if (!gap) return 'You already make the best product here.';
   if (g.cash < c) return `The licence costs $${Math.round(c).toLocaleString('en-US')}.`;
@@ -274,8 +280,8 @@ export function buyLicence(g: Game, it: Item): string {
   return '';
 }
 /** Research points for 5 more knowledge points (dearer as you know more). */
-export const studyCost = (g: Game, it: Item) => Math.round(200 * (1 + knowOf(g, it) / 10));
-export function study(g: Game, it: Item): string {
+export const studyCost = (g: Game, it: Seg) => Math.round(200 * (1 + knowOf(g, it) / 10));
+export function study(g: Game, it: Seg): string {
   const c = studyCost(g, it);
   if (knowOf(g, it) >= KNOW_MAX) return 'Knowledge is maxed.';
   if (g.rp < c) return `Needs ${c} research points.`;
@@ -360,7 +366,7 @@ export function bizTick(g: Game, dt: number, rand: () => number, revenue: number
     b.models.push({ name: `${pick(MODEL_NAMES, rand)}-${b.models.length + 1}${m.suffix}`, size: t.size, open: t.open, q: Math.round(q * 10) / 10 });
     b.training = null;
   }
-  for (const it of SELLABLE) { const k = maker(it); if (g.st[k]?.t > 0) addKnow(g, it, dt * 0.01); } // learning by doing: every working section slowly gains knowledge
+  for (const s of knowSegs()) if (working(g, s)) addKnow(g, s, dt * 0.01); // learning by doing: every working section slowly gains knowledge
   const cto = b.execs.cto; // a CTO with power to act runs training; an advising one proposes it in HQ each month
   if (!b.training && b.autoTrain !== false && cto && cto.power !== 'advise') autoTrain(g);
 }

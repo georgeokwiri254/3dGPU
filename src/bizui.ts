@@ -1,7 +1,7 @@
 // HTML for the Market, Talent and station pop-ups (business layer). Buttons carry data-* attributes; main.ts handles clicks.
 import {
   RIVALS, LOGO, WORTH, SEG_NAME, MKT_LEVELS, ROLES, ROLE_NAME, ROLE_EFFECT, MODEL_SIZES, SUBS, SUB_MAX, SUB_EFFECT, GPU_WATTS,
-  shares, saleMult, activeSegs, MARKET, marketGrowth, reach, maker, worldSales, knowOf, KNOW_MAX, bestRival, knowGap, licenceCost, studyCost, quality, priceLevel, brandTarget, candidates, execFee, execSalary, maxTraitsCost, subCost, dcPower, trainTime, apiIncome, autoPlan,
+  shares, saleMult, activeSegs, MARKET, marketGrowth, reach, maker, worldSales, knowOf, KNOW_MAX, bestRival, segSection, knowGap, licenceCost, studyCost, quality, priceLevel, brandTarget, candidates, execFee, execSalary, maxTraitsCost, subCost, dcPower, trainTime, apiIncome, autoPlan,
   type Seg, type Role, type ModelSize, type Skills,
 } from './biz.ts';
 import {
@@ -43,7 +43,7 @@ export function marketHtml(g: Game): string {
 
 /** World market line: its size, your share of the buyers, and how much of that your section can supply. */
 function worldHtml(g: Game, s: Seg): string {
-  const m = MARKET[s as Item]; if (!m) return '';
+  const m = MARKET[s as Item]; if (!m) return segSection(s) && g.zone >= STATIONS[segSection(s)].zone ? knowHtml(g, s) : '';
   const it = s as Item, k = maker(it), size = m.b * 1e9 * marketGrowth(g, it), units = m.u * marketGrowth(g, it), sh = shares(g, s)[0].share, r = reach(g, k), v = worldSales(g, it);
   const n = (x: number) => x >= 1e9 ? `${(x / 1e9).toFixed(1)} billion` : x >= 1e6 ? `${(x / 1e6).toFixed(1)} million` : Math.round(x).toLocaleString('en-US');
   return `<div class="world"><small>🌍 World market <b>${money(size)}/yr</b> · ${n(units)} units a year to ${m.who}.</small>
@@ -51,7 +51,7 @@ function worldHtml(g: Game, s: Seg): string {
     <small class="muted">Upgrade the section to supply more (each level adds a lot); win buyers with price, quality, research and brand.</small></div>${knowHtml(g, it)}`;
 }
 /** Product knowledge: learn by making it, study it with research points, or license the leader's IP to make the best product. */
-function knowHtml(g: Game, it: Item): string {
+function knowHtml(g: Game, it: Seg): string {
   const kn = knowOf(g, it), r = bestRival(it), q = quality(g, it), gap = knowGap(g, it), lc = licenceCost(g, it), sc = studyCost(g, it);
   return `<div class="world know"><small>🧠 Product knowledge <b>${kn.toFixed(0)}/${KNOW_MAX}</b> · your quality <b>${q.toFixed(2)}</b>${r ? ` vs best <b>${r.q.toFixed(2)}</b> (${r.co})` : ''}${gap ? '' : ' · <b class="pos">best in the market</b>'}</small>
     <span class="bar"><i style="width:${kn}%"></i></span>
