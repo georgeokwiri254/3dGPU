@@ -200,6 +200,7 @@ export interface Biz {
   autoTrain?: boolean; // default on: the CTO trains and releases models
   actAll?: boolean; // older saves' executives were switched to act on their own once
   know?: Partial<Record<Seg, number>>; // product knowledge points per product (and cloud / AI API), 0 up to knowCap
+  ev?: number; // this year's world event (index into EVENTS)
   rgen?: Partial<Record<Seg, number>>; ry?: number; // rival product generations per market, and the last year they launched
 }
 export const newBiz = (): Biz => ({ price: {}, brand: 50, mkt: 0, rivalP: {}, execs: {}, pool: [], poolT: 0, models: [], training: null, sub: {}, frac: {}, execMonth: 0, execLog: [], proposals: [], company: 'Silicon Empire', founder: 'Founder' });
@@ -366,6 +367,20 @@ export const MARKET: Partial<Record<Item, { b: number; u: number; gr: number; wh
 export const marketGrowth = (g: Game, it: Item) => { const m = MARKET[it]!, y = 2017 + g.fin.day / 365; return (1 + m.gr) ** (Math.min(y, 2025) - 2025) * Math.min(2.5, 1.06 ** Math.max(0, y - 2025)); };
 /** How much of the demand you win you can actually supply: grows steeply with the section's upgrade level. */
 export const reach = (g: Game, k: Key) => 2e-6 * (1 + g.up[k as keyof typeof g.up]) ** 3 * machines(g, k) * outMul(g, k);
+/** World events (like Capitalism Lab's economy): one may happen each new year and changes demand in some markets for that year. */
+export const EVENTS: { t: string; m: Partial<Record<Item | 'all', number>> }[] = [
+  { t: '📉 Recession: buyers cut spending everywhere', m: { all: 0.8 } },
+  { t: '🚀 AI boom: every company wants AI chips, servers and networks', m: { chip: 1.4, switch: 1.3, dram: 1.3, app: 1.2 } },
+  { t: '⛏️ Crypto mining boom: graphics cards sell out', m: { card: 1.6, pc: 1.2 } },
+  { t: '🚫 Export controls: AI chips can no longer go to some countries', m: { chip: 0.8, tool: 0.75 } },
+  { t: '🌊 Chip shortage: buyers pay more for any chip they can get', m: { cpu: 1.25, mcu: 1.4, soc: 1.2, carai: 1.3 } },
+  { t: '📱 Phone upgrade cycle: everyone buys a new phone', m: { soc: 1.35, glasses: 1.2 } },
+  { t: '🎮 Blockbuster game launch: gamers upgrade', m: { game: 1.4, card: 1.2, pc: 1.2, gamepass: 1.3 } },
+  { t: '🏭 Fab building wave: governments pay for new fabs', m: { tool: 1.4, mask: 1.3, pwafer: 1.2 } },
+  { t: '💥 Memory price crash: too many DRAM fabs', m: { dram: 0.6 } },
+  { t: '🤖 Robots in every warehouse: humanoid orders jump', m: { humanoid: 1.6, carai: 1.2 } },
+];
+export const evMul = (g: Game, it: Item) => { const e = EVENTS[g.biz.ev ?? -1]; return e ? (e.m[it] ?? 1) * (e.m.all ?? 1) : 1; };
 /** The section that makes an item. */
 export const maker = (it: Item) => (Object.keys(STATIONS) as Key[]).find(k => STATIONS[k].makes === it)!;
 /** Sales a second to the world market: its size × your share × your price × your reach. Only while the section is working. */
@@ -373,7 +388,7 @@ export function worldSales(g: Game, it: Item): number {
   const m = MARKET[it], k = maker(it);
   if (!m || STATIONS[k].zone > g.zone || !(g.st[k].t > 0)) return 0;
   const games = it === 'card' || it === 'pc' || it === 'gamepass' ? 1 + 0.25 * synergy(g, 'games') : 1; // great games sell graphics cards and PCs
-  return m.b * 1e9 * marketGrowth(g, it) / 365 * shares(g, it)[0].share * priceLevel(g, it) * reach(g, k) * games;
+  return m.b * 1e9 * marketGrowth(g, it) / 365 * shares(g, it)[0].share * priceLevel(g, it) * reach(g, k) * games * evMul(g, it);
 }
 
 // ---------------------------------------------------------------- data centre power
@@ -428,6 +443,8 @@ export function bizTick(g: Game, dt: number, rand: () => number, revenue: number
   if (y > b.ry) {
     b.ry = y; const who: string[] = [];
     for (const s of Object.keys(RIVALS) as Seg[]) if (rand() < 0.5 && (b.rgen?.[s] ?? 0) < RGEN_MAX) { (b.rgen ??= {})[s] = (b.rgen[s] ?? 0) + 1; who.push(bestRival(g, s)!.co); }
+    b.ev = rand() < 0.6 ? Math.floor(rand() * EVENTS.length) : undefined; // most years bring news
+    if (b.ev !== undefined) b.execLog = [`🌍 ${y}: ${EVENTS[b.ev].t}`, ...b.execLog].slice(0, 12);
     if (who.length) b.execLog = [`📰 ${y}: new launches from ${[...new Set(who)].slice(0, 5).join(', ')}: rivals' quality +4% in ${who.length} markets`, ...b.execLog].slice(0, 12);
   }
   const t = b.training;

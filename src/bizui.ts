@@ -1,6 +1,6 @@
 // HTML for the Market, Talent and station pop-ups (business layer). Buttons carry data-* attributes; main.ts handles clicks.
 import {
-  RIVALS, LOGO, WORTH, SEG_NAME, MKT_LEVELS, ROLES, ROLE_NAME, ROLE_EFFECT, MODEL_SIZES, SUBS, SUB_MAX, SUB_EFFECT, GPU_WATTS,
+  RIVALS, EVENTS, LOGO, WORTH, SEG_NAME, MKT_LEVELS, ROLES, ROLE_NAME, ROLE_EFFECT, MODEL_SIZES, SUBS, SUB_MAX, SUB_EFFECT, GPU_WATTS,
   shares, saleMult, activeSegs, MARKET, marketGrowth, reach, maker, worldSales, knowOf, knowCap, royalty, rivalQ, SEG_TRACKS, bestRival, segSection, knowGap, licenceCost, studyCost, quality, priceLevel, brandTarget, candidates, execFee, execSalary, maxTraitsCost, subCost, dcPower, trainTime, apiIncome, autoPlan,
   type Seg, type Role, type ModelSize, type Skills,
 } from './biz.ts';
@@ -27,7 +27,7 @@ const unitPrice = (g: Game, s: Seg, level: number) => s === 'compute' ? `${money
 
 export function marketHtml(g: Game): string {
   const b = g.biz;
-  const top = `<div class="biz-top"><div><b>Your brand</b> ${b.brand.toFixed(0)}/100 <small class="muted">(heading to ${brandTarget(g).toFixed(0)})</small><span class="bar"><i style="width:${b.brand}%"></i></span></div>
+  const ev = EVENTS[b.ev ?? -1], top = `${ev ? `<div class="seg-card"><b>🌍 This year</b> ${ev.t}<br><small class="muted">${Object.entries(ev.m).map(([k, v]) => `${k === 'all' ? 'all markets' : ITEMS[k as Item].name} ${v! > 1 ? '+' : ''}${Math.round((v! - 1) * 100)}%`).join(' · ')} demand until next year</small></div>` : ''}<div class="biz-top"><div><b>Your brand</b> ${b.brand.toFixed(0)}/100 <small class="muted">(heading to ${brandTarget(g).toFixed(0)})</small><span class="bar"><i style="width:${b.brand}%"></i></span></div>
     <div><b>Marketing budget</b> <small class="muted">share of every sale: builds brand, wins buyers</small><div class="seg">${MKT_LEVELS.map((m, i) => `<button data-mkt="${i}" class="${i === b.mkt ? 'on' : ''}">${m.name}${m.pct ? ` ${m.pct * 100}%` : ''}</button>`).join('')}</div></div>
     <small class="muted">Buyers choose by <b>price</b>, <b>quality</b> (research, lithography node), <b>brand</b> and <b>marketing</b>. Win more than a fair share and every sale earns more.${b.execs.cmo ? ` CMO ${b.execs.cmo.name} boosts your marketing.` : ' Hire a CMO in Talent to boost marketing.'}</small></div>`;
   return top + activeSegs(g).map(s => {

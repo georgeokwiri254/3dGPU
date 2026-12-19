@@ -282,3 +282,7 @@ assert.ok(financeHtml(bk).includes('Income statement') && financeHtml(bk).includ
 console.log('finance screen renders');
 // your listed company appears in the stocks table
 { const { financeHtml } = await import('./bizui.ts'); const ip3 = newGame(); ip3.cash = 2e9; goPublic(ip3); assert.ok(financeHtml(ip3).includes('data-fin="buyback"') && /<tr class="me">/.test(financeHtml(ip3)), 'own stock listed'); }
+// world events change demand for a year
+{ const { evMul, EVENTS } = await import('./biz.ts'); const { marketHtml } = await import('./bizui.ts'); const e = newGame();
+  assert.equal(evMul(e, 'card'), 1); e.biz.ev = EVENTS.findIndex(x => x.m.card === 1.6); assert.equal(evMul(e, 'card'), 1.6);
+  e.biz.ev = 0; assert.equal(evMul(e, 'chip'), 0.8); assert.ok(marketHtml(e).includes('Recession')); }
