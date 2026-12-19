@@ -4,7 +4,7 @@ import { execTick } from './execs.ts';
 import { type Biz, newBiz, saleMult, mktPct, worldSales, subLvl, execSpeed, execRP, execResCost, dcPower, apiIncome, modelRP, bizTick, royalty, knowSegs, addKnow, SEG_TRACKS } from './biz.ts';
 // Carry-and-drop tycoon: stations make items, you (and hired workers) carry them to the next station or the dock.
 
-export type Item = 'mask' | 'wafer' | 'pwafer' | 'chip' | 'card' | 'cpu' | 'humanoid' | 'mcu' | 'soc' | 'mobo' | 'pc' | 'qpu' | 'glasses';
+export type Item = 'mask' | 'wafer' | 'pwafer' | 'chip' | 'card' | 'cpu' | 'humanoid' | 'mcu' | 'soc' | 'mobo' | 'pc' | 'qpu' | 'glasses' | 'switch' | 'carai' | 'app' | 'gamepass';
 export const ITEMS: Record<Item, { name: string; price: number }> = {
   mask: { name: 'Photomask', price: 25 },          // the GPU design, written onto a quartz plate
   wafer: { name: 'Silicon wafer', price: 0 },      // raw material: not sold
@@ -19,10 +19,14 @@ export const ITEMS: Record<Item, { name: string; price: number }> = {
   pc: { name: 'Gaming PC', price: 2600 },             // motherboard + CPU + graphics card in a case
   qpu: { name: 'Quantum computer', price: 60000 },    // superconducting qubit chip in a dilution refrigerator, run by classical control CPUs
   glasses: { name: 'AR smart glasses', price: 3500 },  // waveguide displays driven by a phone chip, sensors on microcontrollers
+  switch: { name: 'AI network switch', price: 20000 },  // a 51.2 Tb/s Ethernet / InfiniBand switch that joins GPU racks
+  carai: { name: 'Self-driving car computer', price: 1500 }, // the AI brain of a self-driving car: an AI chip plus a safety CPU
+  app: { name: 'AI software licence', price: 400 },     // enterprise AI software (agents, copilots), sold as a yearly licence
+  gamepass: { name: 'Cloud gaming subscriptions', price: 150 }, // a year of game streaming, played on your racked gaming PCs
 };
-export const SELLABLE: Item[] = ['mask', 'pwafer', 'chip', 'card', 'cpu', 'humanoid', 'mcu', 'soc', 'mobo', 'pc', 'qpu', 'glasses'];
+export const SELLABLE: Item[] = ['mask', 'pwafer', 'chip', 'card', 'cpu', 'humanoid', 'mcu', 'soc', 'mobo', 'pc', 'qpu', 'glasses', 'switch', 'carai', 'app', 'gamepass'];
 
-export type Key = 'arch' | 'wafers' | 'litho' | 'dicer' | 'assembly' | 'dc' | 'cpufab' | 'mcufab' | 'socfab' | 'mobo' | 'pcline' | 'robots' | 'lab' | 'qfab' | 'xr';
+export type Key = 'arch' | 'wafers' | 'litho' | 'dicer' | 'assembly' | 'dc' | 'cpufab' | 'mcufab' | 'socfab' | 'mobo' | 'pcline' | 'robots' | 'lab' | 'qfab' | 'xr' | 'net' | 'auto' | 'soft' | 'stream';
 export interface StationDef { name: string; zone: number; needs: Partial<Record<Item, number>>; makes: Item | null; n: number; time: number }
 export const STATIONS: Record<Key, StationDef> = {
   arch: { name: 'Architecture lab', zone: 0, needs: {}, makes: 'mask', n: 1, time: 2.2 },
@@ -40,6 +44,10 @@ export const STATIONS: Record<Key, StationDef> = {
   lab: { name: 'Frontier AI lab', zone: 9, needs: { card: 1 }, makes: null, n: 0, time: 0 }, // GPUs here train models: research points
   qfab: { name: 'Quantum computer fab', zone: 10, needs: { pwafer: 2, cpu: 1 }, makes: 'qpu', n: 1, time: 9 },
   xr: { name: 'AR glasses line', zone: 11, needs: { soc: 1, mcu: 2 }, makes: 'glasses', n: 2, time: 4 },
+  net: { name: 'Network switch line', zone: 12, needs: { chip: 1, mcu: 1 }, makes: 'switch', n: 1, time: 4 },
+  auto: { name: 'Self-driving computer line', zone: 12, needs: { chip: 1, cpu: 1 }, makes: 'carai', n: 2, time: 4 },
+  soft: { name: 'AI software studio', zone: 13, needs: {}, makes: 'app', n: 2, time: 3 },
+  stream: { name: 'Cloud gaming streaming', zone: 13, needs: { pc: 1 }, makes: 'gamepass', n: 20, time: 4 },
 };
 export const KEYS = Object.keys(STATIONS) as Key[];
 
@@ -56,6 +64,8 @@ export const ZONES = [
   { name: 'Frontier AI Lab', cost: 25000000 },
   { name: 'Quantum Computing', cost: 60000000 },
   { name: 'Future Devices', cost: 120000000 },
+  { name: 'Networking & Self-Driving', cost: 250000000 },
+  { name: 'Software & Streaming', cost: 500000000 },
 ];
 export const DC_INCOME = 6; // $/s rent for each GPU card rented out as cloud compute
 export const DC_SLOTS = 64; // cards that light every rack; the data centre holds any number (denser racks, same floor)
@@ -78,6 +88,10 @@ export const UPGRADES: Record<Up, { name: string; base: number; max: number; gro
   lab: { name: 'Lab training cluster', base: 250000, max: 10 },
   qfab: { name: 'Quantum computer fab', base: 600000, max: 10 },
   xr: { name: 'AR glasses line', base: 1000000, max: 10 },
+  net: { name: 'Network switch line', base: 2000000, max: 10 },
+  auto: { name: 'Self-driving computer line', base: 2500000, max: 10 },
+  soft: { name: 'AI software studio', base: 4000000, max: 10 },
+  stream: { name: 'Cloud gaming streaming', base: 5000000, max: 10 },
   carry: { name: 'Carry capacity', base: 80, max: 10 },
   speed: { name: 'Walk speed', base: 100, max: 10 },
   workers: { name: 'Hire worker', base: 250, max: 6 },
@@ -180,7 +194,7 @@ export const LITHO_TIERS = [
 export const lithoTier = (g: Game) => LITHO_TIERS.findLastIndex(t => g.up.litho >= t.from);
 export const NODE_BONUS = 0.25; // +25% on wafers, chips and cards per lithography tier
 const nodeMult = (g: Game, it: Item) => it === 'pwafer' || it === 'chip' || it === 'card' || it === 'cpu' || it === 'soc' ? 1 + lithoTier(g) * NODE_BONUS : 1;
-const resPrice = (g: Game, it: Item) => it === 'card' ? resMult(g, 'gpu') * resMult(g, 'sw') * resMult(g, 'future') : it === 'cpu' || it === 'pc' ? resMult(g, 'cpu') : it === 'humanoid' ? resMult(g, 'robot') : it === 'qpu' ? resMult(g, 'quantum') : it === 'glasses' ? resMult(g, 'future') : 1;
+const resPrice = (g: Game, it: Item) => it === 'card' ? resMult(g, 'gpu') * resMult(g, 'sw') * resMult(g, 'future') : it === 'cpu' || it === 'pc' ? resMult(g, 'cpu') : it === 'humanoid' ? resMult(g, 'robot') : it === 'qpu' ? resMult(g, 'quantum') : it === 'glasses' || it === 'switch' ? resMult(g, 'future') : it === 'carai' ? resMult(g, 'robot') : it === 'app' ? resMult(g, 'sw') : it === 'gamepass' ? resMult(g, 'gpu') : 1;
 /** Base price × node × research × what the market pays you against real rivals (your price, quality, brand). */
 export const basePrice = (g: Game, it: Item) => ITEMS[it].price * nodeMult(g, it) * resPrice(g, it);
 export const price = (g: Game, it: Item) => Math.round(basePrice(g, it) * saleMult(g, it));

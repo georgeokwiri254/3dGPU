@@ -150,6 +150,38 @@ export const PROCESSES: { name: string; intro: string; steps: [string, string, s
     ['Frame assembly', 'Optics, display, board and battery are fitted into the frame and sealed.', 'glassesAssembly'],
     ['Optical calibration', 'Cameras check image sharpness, colour and alignment of both eyes; each pair is tuned before boxing.', 'opticCal'],
   ] },
+  { name: '17. AI network switches', intro: 'Switches join thousands of GPUs into one AI factory; the network decides how fast a cluster trains.', steps: [
+    ['Switch ASIC', 'One chip with 512 SerDes lanes moves 51.2-102 Tb/s, packet by packet, with congestion control for AI traffic.', 'gpuDie'],
+    ['Board assembly', 'The ASIC, a control CPU and power stages are soldered onto a thick, low-loss board.', 'smt'],
+    ['Optics', 'Pluggable or co-packaged optical transceivers turn electrical signals into light for links between racks.', 'waveguide'],
+    ['Network OS', 'Firmware and a network operating system (SONiC, Cumulus) are loaded; routing tables come from the fabric manager.', 'firmware'],
+    ['Rack & cable test', 'Switches are racked in a leaf-spine fabric and every port is tested at line rate.', 'rack'],
+    ['Burn-in', 'Days at full load and high temperature weed out weak parts before shipping.', 'burnin'],
+  ] },
+  { name: '18. Self-driving car computer', intro: 'A self-driving car sees with cameras, radar and lidar, and a car-grade AI computer decides how to drive.', steps: [
+    ['Automotive AI chip', 'A GPU-based chip runs the driving neural networks: about 1,000 TOPS in a car-safe package.', 'gpuDie'],
+    ['Safety CPU', 'A CPU with lock-step safety cores checks every decision and can bring the car to a safe stop.', 'cpuDie'],
+    ['Board & enclosure', 'Chips go on a board in a sealed, liquid-cooled aluminium case built for -40 °C to 105 °C and vibration.', 'smtMobo'],
+    ['Sensor fusion', 'Camera, radar and lidar data are merged into one 3D view of the road.', 'robotSensors'],
+    ['Simulation', 'The driving model is tested over billions of simulated miles and rare, dangerous situations.', 'robotSim'],
+    ['Road testing', 'Test fleets drive real roads; every disengagement becomes new training data.', 'robotTest'],
+  ] },
+  { name: '19. AI software', intro: 'Software sells the chips: platforms, copilots and AI agents that businesses pay for every year.', steps: [
+    ['Product design', 'Designers and product managers decide what the software does for customers.', 'desks'],
+    ['Coding', 'Engineers (helped by AI coding agents) write the product, the APIs and the integrations.', 'rtl'],
+    ['Model integration', 'Your own AI models are fine-tuned for the product: agents that read, write and act.', 'finetune'],
+    ['Testing & evals', 'Automated tests and model evaluations check quality, safety and speed.', 'evals'],
+    ['Cloud deployment', 'The software runs as a service on your data centre, updated many times a day.', 'deploy'],
+    ['Licences', 'Businesses sign yearly licences per seat; renewals bring steady revenue.', 'boxed'],
+  ] },
+  { name: '20. Cloud gaming streaming', intro: 'Games run on racks of gaming PCs in the data centre and stream to phones, TVs and laptops as video.', steps: [
+    ['Server racks', 'Gaming PCs are rebuilt as rack servers: each GPU runs several players\' games at once.', 'rack'],
+    ['GPU slicing', 'Virtual GPUs split one card between players; the CUDA stack shares memory and compute.', 'sxm'],
+    ['Video encoding', 'Hardware encoders turn every frame into AV1 video within a few milliseconds.', 'gpuPkg'],
+    ['Edge network', 'Servers near players keep the round trip under 30 ms.', 'cluster'],
+    ['Game library', 'Players bring their own games or play a catalogue licensed from publishers.', 'pc0'],
+    ['Subscriptions', 'Monthly plans: more players per rack means more profit.', 'deploy'],
+  ] },
 ];
 
 import type { Key } from './game.ts';
@@ -183,6 +215,14 @@ export const STATION_INFO: Record<Key, { does: string; real: string; proc: numbe
     real: 'Frontier labs run clusters of tens of thousands of GPUs to pre-train models on trillions of tokens, then fine-tune them with reinforcement learning. The CUDA software stack (cuDNN, NCCL, TensorRT) makes it possible.' },
   qfab: { proc: 14, does: 'Builds quantum computers from qubit wafers and control CPUs.',
     real: 'Transmon qubits are patterned on a wafer with e-beam Josephson junctions, packaged in a gold sample holder and cooled to ~10 mK in a dilution refrigerator. Racks of classical electronics and CPUs pulse and read every qubit.' },
+  net: { proc: 16, does: 'Builds AI network switches from GPU chips (switch silicon) and microcontrollers.',
+    real: 'A switch ASIC with 512 high-speed lanes, a control CPU and optics in a 1U or 2U box. Thousands of them join GPU racks into one AI factory over Ethernet (Spectrum-X, Tomahawk) or InfiniBand.' },
+  auto: { proc: 17, does: 'Builds self-driving car computers from a GPU chip and a CPU.',
+    real: 'An automotive AI chip runs the driving networks and a lock-step safety CPU checks it, in a sealed liquid-cooled case. Car makers buy them for driver assistance and robotaxis (DRIVE Thor, EyeQ, Snapdragon Ride).' },
+  soft: { proc: 18, does: 'Writes AI software: copilots and agents sold as yearly licences.',
+    real: 'Engineers build products on your models and chips; businesses pay per seat per year. Software makes hardware sticky: CUDA-style platforms are why buyers pick a vendor.' },
+  stream: { proc: 19, does: 'Racks gaming PCs as cloud gaming servers and sells streaming subscriptions.',
+    real: 'Each GPU renders games for several players and hardware encoders stream them as AV1 video to any screen. Edge data centres keep lag low (GeForce NOW, Xbox Cloud Gaming).' },
   xr: { proc: 15, does: 'Makes AR smart glasses from phone chips and microcontrollers.',
     real: 'Waveguide lenses and microLED projectors make a see-through display; a phone-class chip runs AI and graphics; microcontrollers run the cameras and sensors. Each pair is optically calibrated before boxing.' },
 };

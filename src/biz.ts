@@ -23,6 +23,10 @@ export const RIVALS: Partial<Record<Seg, Rival[]>> = {
   humanoid: [R('Tesla', 'Optimus Gen 3', 86, 1, 1, 0.9), R('Figure', 'Figure 03', 70, 1.2, 1.05, 0.6), R('Boston Dynamics', 'Atlas (electric)', 80, 1.5, 1.15, 0.5), R('Unitree', 'G1', 60, 0.5, 0.8, 0.4), R('Agility', 'Digit', 62, 1.1, 0.95, 0.4)],
   qpu: [R('IBM', 'Quantum System Two (Heron)', 88, 1.1, 1.05, 0.7), R('Google Quantum AI', 'Willow', 86, 1.3, 1.15, 0.4), R('IonQ', 'Tempo (trapped ions)', 66, 0.9, 1, 0.6), R('Quantinuum', 'Helios (trapped ions)', 72, 1.2, 1.1, 0.5), R('Rigetti', 'Ankaa-3', 50, 0.7, 0.85, 0.4)],
   glasses: [R('Meta', 'Ray-Ban Display', 88, 0.9, 1, 0.9), R('Apple', 'Vision Pro', 95, 1.6, 1.15, 0.8), R('XREAL', 'One Pro', 60, 0.6, 0.85, 0.5), R('Snap', 'Spectacles', 58, 1, 0.9, 0.5)],
+  switch: [R('NVIDIA', 'Spectrum-X / Quantum InfiniBand', 95, 1.3, 1.2, 0.7), R('Broadcom', 'Tomahawk 6 switches', 85, 1, 1.15, 0.5), R('Cisco', 'Nexus 9000', 88, 1.2, 1.05, 0.8), R('Arista', '7800R4', 82, 1.1, 1.1, 0.6)],
+  carai: [R('NVIDIA', 'DRIVE Thor', 92, 1.2, 1.15, 0.6), R('Mobileye', 'EyeQ6', 78, 0.8, 1, 0.6), R('Qualcomm', 'Snapdragon Ride Flex', 84, 1, 1.05, 0.7), R('Tesla', 'AI5 (in-house)', 88, 0.9, 1.1, 0.4), R('Horizon Robotics', 'Journey 6', 60, 0.6, 0.95, 0.5)],
+  app: [R('Microsoft', 'Copilot & Azure AI', 97, 1.2, 1.1, 0.9), R('Salesforce', 'Agentforce', 88, 1.2, 1, 0.8), R('Palantir', 'AIP', 80, 1.4, 1.1, 0.6), R('ServiceNow', 'Now Assist', 78, 1.1, 1, 0.6)],
+  gamepass: [R('NVIDIA', 'GeForce NOW', 90, 1, 1.15, 0.6), R('Microsoft', 'Xbox Cloud Gaming', 92, 0.9, 1.05, 0.8), R('Sony', 'PlayStation Plus Premium', 90, 1.1, 1, 0.7), R('Amazon', 'Luna', 75, 0.8, 0.9, 0.5), R('Boosteroid', 'Boosteroid', 50, 0.6, 0.95, 0.3)],
   compute: [R('AWS', 'EC2 P6 (B200)', 95, 1.2, 1, 0.8), R('Microsoft Azure', 'ND GB200 v6', 90, 1.15, 1, 0.8), R('Google Cloud', 'A4 VMs + TPUs', 86, 1.1, 1.05, 0.7), R('CoreWeave', 'GB200 NVL72 cloud', 70, 0.9, 1.05, 0.5), R('Oracle', 'OCI Supercluster', 66, 0.85, 1, 0.5)],
   ai: [R('OpenAI', 'GPT-5', 97, 1.2, 1.05, 0.9), R('Google', 'Gemini 2.5 Pro', 92, 1, 1.03, 0.8), R('Anthropic', 'Claude Opus', 90, 1.2, 1.05, 0.6), R('xAI', 'Grok 4', 75, 1, 1, 0.7), R('DeepSeek', 'DeepSeek-R1 (open)', 70, 0.3, 0.95, 0.3), R('Meta', 'Llama 4 (open)', 80, 0.3, 0.92, 0.5)],
 };
@@ -145,6 +149,18 @@ export const SUBS: Record<Key, Sub[]> = {
   xr: [S('wg', 'speed', 'Waveguide nanoimprint', 'Imprint gratings in one stamp instead of e-beam writing each lens.'),
     S('led', 'yield', 'MicroLED mass transfer', 'Move millions of tiny LEDs at once with fewer dead pixels.'),
     S('frame', 'cost', 'Frame supply chain', 'Volume deals on frames, batteries and hinges.')],
+  net: [S('serdes', 'speed', '224G SerDes lanes', 'Faster lanes per port: more switch bandwidth built per hour.'),
+    S('cpo', 'yield', 'Co-packaged optics', 'Lasers inside the package: fewer failed optical links.'),
+    S('nos', 'cost', 'Network OS', 'One open network OS for every switch: cheaper to build and support.')],
+  auto: [S('safety', 'yield', 'ISO 26262 safety', 'Lock-step safety cores and redundancy pass car makers\' audits first time.'),
+    S('sim', 'speed', 'Driving simulation', 'Billions of simulated miles validate each computer faster.'),
+    S('tier1', 'cost', 'Tier-1 supplier deals', 'Volume enclosure, connector and board deals with car suppliers.')],
+  soft: [S('devs', 'speed', 'Engineering teams', 'More developers ship features faster.'),
+    S('qa', 'yield', 'Automated testing', 'CI pipelines and AI code review catch bugs before release.'),
+    S('cloud', 'cost', 'Cloud hosting deal', 'Run the software on your own data centre: cheaper hosting.')],
+  stream: [S('enc', 'speed', 'Hardware video encoders', 'Each GPU streams more players at 4K.'),
+    S('edge', 'yield', 'Edge data centres', 'Servers near players: low lag, fewer dropped sessions.'),
+    S('lib', 'cost', 'Game library deals', 'Cheaper licences for the games in the catalogue.')],
 };
 export const SUB_MAX = 10;
 export const subLvl = (g: Game, k: Key, kind: SubKind) => SUBS[k].filter(s => s.kind === kind).reduce((a, s) => a + (g.biz.sub[`${k}.${s.id}`] ?? 0), 0);
@@ -229,6 +245,10 @@ function techQuality(g: Game, s: Seg): number {
     case 'soc': case 'pwafer': return 0.75 + 0.08 * L;
     case 'mcu': return 0.9 + 0.02 * L;
     case 'humanoid': return 0.7 + 0.08 * r.robot + 0.02 * r.model;
+    case 'switch': return 0.75 + 0.05 * (r.sw + r.future);
+    case 'carai': return 0.7 + 0.06 * r.robot + 0.04 * r.gpu;
+    case 'app': return 0.75 + 0.06 * r.sw + 0.04 * r.model;
+    case 'gamepass': return 0.75 + 0.05 * (r.gpu + r.sw);
     case 'compute': return 0.7 + 0.05 * (r.gpu + r.hbm + r.sw) + 0.02 * subLvl(g, 'dc', 'net');
     case 'ai': return bestClosed(g) / 90;
     default: return 0.8 + 0.02 * g.up.arch;
@@ -271,6 +291,7 @@ const working = (g: Game, s: Seg) => s === 'compute' ? g.dc > 0 : s === 'ai' ? g
 export const SEG_TRACKS: Partial<Record<Seg, Track[]>> = {
   chip: ['gpu', 'hbm', 'sw'], card: ['gpu', 'hbm', 'future'], cpu: ['cpu'], mobo: ['cpu'], pc: ['cpu', 'gpu'], soc: ['fab', 'cpu'], pwafer: ['fab'], mask: ['fab'], mcu: ['fab'],
   humanoid: ['robot', 'model'], qpu: ['quantum'], glasses: ['future'], compute: ['gpu', 'hbm', 'sw', 'quantum'], ai: ['model'],
+  switch: ['sw', 'future'], carai: ['robot', 'model', 'gpu'], app: ['sw', 'model'], gamepass: ['gpu', 'sw'],
 };
 export const knowCap = (g: Game, s: Seg) => KNOW_MAX + 10 * (SEG_TRACKS[s] ?? []).reduce((a, t) => a + g.res[t], 0);
 export const addKnow = (g: Game, it: Seg, v: number) => { (g.biz.know ??= {})[it] = Math.min(knowCap(g, it), knowOf(g, it) + v); };
@@ -315,6 +336,8 @@ export const MARKET: Partial<Record<Item, { b: number; u: number; gr: number; wh
   mcu: { b: 28, u: 3e10, gr: 0.07, who: 'car, appliance and device makers' }, mobo: { b: 15, u: 5e7, gr: 0.02, who: 'PC builders' },
   pc: { b: 50, u: 2.5e7, gr: 0.05, who: 'gamers' }, humanoid: { b: 2, u: 1.5e4, gr: 0.6, who: 'factories and warehouses' },
   qpu: { b: 1.5, u: 60, gr: 0.3, who: 'labs, banks and governments' }, glasses: { b: 15, u: 1.2e7, gr: 0.3, who: 'consumers' },
+  switch: { b: 45, u: 2.5e6, gr: 0.25, who: 'cloud and AI data centres' }, carai: { b: 12, u: 1.5e7, gr: 0.25, who: 'car makers' },
+  app: { b: 80, u: 2e8, gr: 0.35, who: 'businesses' }, gamepass: { b: 8, u: 5e7, gr: 0.3, who: 'gamers' },
 };
 /** Size of a world market this year, as a multiple of its 2025 size: real growth to 2025, then 6% a year up to 2.5x (the world has only so many buyers). */
 export const marketGrowth = (g: Game, it: Item) => { const m = MARKET[it]!, y = 2017 + g.fin.day / 365; return (1 + m.gr) ** (Math.min(y, 2025) - 2025) * Math.min(2.5, 1.06 ** Math.max(0, y - 2025)); };

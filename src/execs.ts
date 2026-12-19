@@ -3,7 +3,7 @@
 // CEO: stock portfolio. CTO: research, section upgrades and AI model training. CMO: prices, marketing level and brand campaigns.
 import type { Game, Track, Key, Item } from './game.ts';
 import { TRACKS, RESEARCH, resCost, buyResearch, resYear, KEYS, unlocked, SELLABLE } from './game.ts';
-import { SUBS, SUB_MAX, SUB_EFFECT, subCost, buySub, autoPlan, nextOpen, train, buyLicence, knowGap, licenceCost, bestRival, knowSegs, segSection, MODEL_SIZES, type ModelSize, saleMult, priceLevel, activeSegs, MKT_LEVELS, SEG_NAME, type Role, type Seg } from './biz.ts';
+import { SUBS, SUB_MAX, SUB_EFFECT, subCost, buySub, autoPlan, nextOpen, train, buyLicence, knowGap, licenceCost, bestRival, knowSegs, segSection, MODEL_SIZES, type ModelSize, saleMult, priceLevel, activeSegs, shares, MKT_LEVELS, SEG_NAME, type Role, type Seg } from './biz.ts';
 import { ITEMS } from './game.ts';
 import { STOCKS, stockPx, portfolio, buyStock, sellStock, year, companyValue } from './finance.ts';
 
@@ -33,6 +33,21 @@ function bestPrice(g: Game, s: Seg) {
   return Math.round(best * 100) / 100;
 }
 
+/**
+ * The CEO's price strategy for a market: revenue there is your share × your price, so try every price from ×0.50 to ×2.00
+ * and take the most profitable one that keeps you the market leader. If no price makes you #1, take the most profitable one.
+ */
+export function ceoPrice(g: Game, s: Seg): { p: number; top: boolean; share: number } {
+  const cur = priceLevel(g, s); let best = { p: cur, top: false, share: 0, v: -1 };
+  for (let i = 0; i <= 30; i++) {
+    const p = Math.round((0.5 + i * 0.05) * 100) / 100; g.biz.price[s] = p;
+    const sh = shares(g, s), me = sh[0].share, top = sh.every((x, j) => !j || x.share < me), v = me * p;
+    if ((top && !best.top) || (top === best.top && v > best.v)) best = { p, top, share: me, v };
+  }
+  g.biz.price[s] = cur;
+  return best;
+}
+
 /** The decisions an executive wants this month, within their budget (a share of cash). */
 export function plan(g: Game, r: Role): Decision[] {
   const e = g.biz.execs[r]; if (!e) return [];
@@ -43,6 +58,11 @@ export function plan(g: Game, r: Role): Decision[] {
     for (const p of picks) {
       const have = (g.fin.stocks[p.sym]?.sh ?? 0) * stockPx(g, p.sym), want = target / picks.length;
       if (want > have * 1.05 && want - have > 100) out.push({ role: r, text: `Buy ${$(want - have)} of ${p.co} (${p.sym})`, why: `Expected growth about ${(p.v * 100).toFixed(0)}% a year.`, act: ['buy', p.sym, want - have] });
+    }
+    // pricing strategy: stay #1 in every market at the highest price that still keeps the lead
+    for (const s of activeSegs(g)) {
+      const c = ceoPrice(g, s), cur = priceLevel(g, s);
+      if (Math.abs(c.p - cur) > 0.001) out.push({ role: r, text: `${c.p > cur ? 'Raise' : 'Cut'} the ${segName(s)} price to ×${c.p.toFixed(2)}`, why: c.top ? `Keeps us #1 with ${(c.share * 100).toFixed(0)}% of buyers at the most profitable price.` : `We cannot lead this market yet, so price for profit (${(c.share * 100).toFixed(0)}% of buyers): improve quality to take the lead.`, act: ['price', s, c.p] });
     }
   } else if (r === 'cto') {
     let left = g.cash * budget;
@@ -56,7 +76,7 @@ export function plan(g: Game, r: Role): Decision[] {
     const m = g.biz.training || g.biz.autoTrain === false ? '' : autoPlan(g), open = nextOpen(g);
     if (m in MODEL_SIZES) out.push({ role: r, text: `Train and release a ${MODEL_SIZES[m as ModelSize].name} (${open ? 'open weights' : 'closed API'})`, why: `Costs ${$(MODEL_SIZES[m as ModelSize].cost)}. ${open ? 'Open weights grow chip demand, brand and research.' : 'A closed API model earns money every second.'}`, act: ['train', m as ModelSize, open] });
   } else {
-    for (const s of activeSegs(g)) { const p = bestPrice(g, s), cur = priceLevel(g, s); if (p !== cur) out.push({ role: r, text: `${p > cur ? 'Raise' : 'Cut'} the ${segName(s)} price to ×${p.toFixed(2)}`, why: p > cur ? 'Buyers will still come: each sale earns more.' : 'Win more buyers from the rivals.', act: ['price', s, p] }); }
+    if (!g.biz.execs.ceo) for (const s of activeSegs(g)) { const p = bestPrice(g, s), cur = priceLevel(g, s); if (p !== cur) out.push({ role: r, text: `${p > cur ? 'Raise' : 'Cut'} the ${segName(s)} price to ×${p.toFixed(2)}`, why: p > cur ? 'Buyers will still come: each sale earns more.' : 'Win more buyers from the rivals.', act: ['price', s, p] }); }
     const lvl = budget >= 0.5 ? 4 : budget >= 0.25 ? 3 : 2;
     if (g.biz.mkt < lvl) out.push({ role: r, text: `Set marketing to ${MKT_LEVELS[lvl].name} (${MKT_LEVELS[lvl].pct * 100}% of sales)`, why: 'A stronger brand wins buyers at the same price.', act: ['mkt', lvl] });
     const spend = g.cash * budget * 0.2;
