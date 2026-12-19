@@ -280,3 +280,5 @@ assert.ok(revenueOf(bk.fin.books) > 0 && opIncome(bk.fin.books) <= revenueOf(bk.
 bk.fin.day = 95; tick(bk, 0.01); assert.equal(bk.fin.stmts.length, 1);
 assert.ok(financeHtml(bk).includes('Income statement') && financeHtml(bk).includes('Balance sheet'));
 console.log('finance screen renders');
+// your listed company appears in the stocks table
+{ const { financeHtml } = await import('./bizui.ts'); const ip3 = newGame(); ip3.cash = 2e9; goPublic(ip3); assert.ok(financeHtml(ip3).includes('data-fin="buyback"') && /<tr class="me">/.test(financeHtml(ip3)), 'own stock listed'); }

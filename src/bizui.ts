@@ -206,13 +206,16 @@ export const stockSort = { key: 'cap' as StockCol, desc: true };
 type StockCol = 'sym' | 'px' | 'pe' | 'cap' | 'held';
 function stockTable(g: Game): string {
   const f = g.fin, rows = STOCKS.map(st => { const sh = f.stocks[st.sym]?.sh ?? 0, px = stockPx(g, st.sym);
-    return { st, sh, px, pe: stockPE(g, st.sym), cap: stockCap(g, st.sym), held: sh * px }; });
+    return { st, sh, px, pe: stockPE(g, st.sym), cap: stockCap(g, st.sym), held: sh * px, me: false }; });
+  if (f.ipo) { const cap = marketCap(g), yr = f.opPS * 365 / f.speed; // your own listed company, among the others
+    rows.push({ st: { sym: g.biz.company.replace(/[^A-Za-z]/g, '').slice(0, 4).toUpperCase() || 'YOU', co: g.biz.company } as typeof STOCKS[number], sh: 0, px: f.ipo.px, pe: yr > 0 ? cap / yr : 0, cap, held: cap * f.stake, me: true }); }
   const k = stockSort.key, dir = stockSort.desc ? -1 : 1;
   rows.sort((a, b) => dir * (k === 'sym' ? a.st.sym.localeCompare(b.st.sym) : a[k] - b[k]));
   const th = (c: StockCol, t: string) => `<th><button data-ssort="${c}" class="${k === c ? 'on' : ''}">${t}${k === c ? (stockSort.desc ? ' ▼' : ' ▲') : ''}</button></th>`;
   return `<div class="stkw"><table class="stk"><thead><tr>${th('sym', 'Stock')}${th('px', 'Price')}${th('pe', 'P/E')}${th('cap', 'Worth')}${th('held', 'Yours')}<th></th></tr></thead><tbody>
-    ${rows.map(r => `<tr><td>${logo(r.st.co)}<b>${r.st.sym}</b></td><td>$${r.px < 1000 ? r.px.toFixed(2) : fmt(r.px)}</td><td>${r.pe.toFixed(1)}</td><td>${money(r.cap)}</td><td>${r.held ? money(r.held) : '·'}</td>
-      <td><button class="buy sm" data-fin="buy:${r.st.sym}" ${g.cash < r.px ? 'disabled' : ''}>Buy</button><button class="buy sm ghost" data-fin="sell:${r.st.sym}" ${r.sh ? '' : 'disabled'}>Sell</button></td></tr>`).join('')}
+    ${rows.map(r => `<tr${r.me ? ' class="me"' : ''}><td>${logo(r.st.co, r.me && (g.biz.logo ?? true))}<b>${esc(r.st.sym)}</b></td><td>$${r.px < 1000 ? r.px.toFixed(2) : fmt(r.px)}</td><td>${r.pe.toFixed(1)}</td><td>${money(r.cap)}</td><td>${r.held ? money(r.held) : '·'}</td>
+      <td>${r.me ? `<button class="buy sm" data-fin="buyback" ${g.cash < r.cap * 0.02 ? 'disabled' : ''}>Buy 2%</button><button class="buy sm ghost" data-fin="offer">Sell 5%</button>`
+        : `<button class="buy sm" data-fin="buy:${r.st.sym}" ${g.cash < r.px ? 'disabled' : ''}>Buy</button><button class="buy sm ghost" data-fin="sell:${r.st.sym}" ${r.sh ? '' : 'disabled'}>Sell</button>`}</td></tr>`).join('')}
   </tbody></table></div><small class="muted">Tap a column to sort. Buy spends 10% of your cash. P/E = share price ÷ a year's profit per share: lower is cheaper.</small>`;
 }
 
