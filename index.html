@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#000000" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
+  <title>AI Silicon Empire · GPU Architecture Tycoon</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22><rect x=%222%22 y=%222%22 width=%2212%22 height=%2212%22 fill=%22none%22 stroke=%22%2300e5ff%22 stroke-width=%222%22/></svg>" />
+  <script type="module" crossorigin src="./assets/index-DawBa05p.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-C2BPZzFN.css">
+</head>
+<body>
+  <div id="stage"></div>
+
+  <header class="top">
+    <div class="pill cash"><b id="cash">$0</b></div>
+    <div class="pill market" id="marketPill" title="Operating income"></div>
+    <button id="update" class="pill update" title="Check for a new version and update">⟳ Update</button>
+    <button id="menuBtn" class="pill icon" aria-label="Menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10"/></svg></button>
+  </header>
+  <div class="banner"><b id="goal"></b></div>
+  <div class="zonebar"><button id="date" class="date" title="Tap to change game speed"></button><span id="zoneName"></span><span class="track"><i id="zoneFill"></i></span><span id="zoneCost"></span></div>
+  <div id="carry" class="carry"></div>
+  <div id="toasts" aria-live="polite"></div>
+  <p class="hint" id="hint">Drag anywhere (or use WASD) to walk. Stand on a pad to pick up, drop or sell. Tap a machine to learn what it does.</p>
+
+  <nav class="bottom">
+    <button data-open="upgrades"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>Upgrades</button>
+    <button data-open="market"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"/></svg>Market</button>
+    <button data-open="talent"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3 20a6 6 0 0 1 12 0M16 4.5a3 3 0 0 1 0 6M18 14a5 5 0 0 1 3 6"/></svg>HQ</button>
+    <button data-open="finance"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21h18M5 21V10M9 21V10M15 21V10M19 21V10M2 10l10-6 10 6z"/></svg>Finance</button>
+    <button data-open="plan"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M9 4v16M4 9h5M4 14h5M13 9h4M13 13h4"/></svg>Plan</button>
+    <button data-open="research"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3M7.5 15h9"/></svg>Research</button>
+    <button data-open="howto"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h6a2 2 0 0 1 2 2v13a2 2 0 0 0-2-2H4zM20 5h-6a2 2 0 0 0-2 2v13a2 2 0 0 1 2-2h6z"/></svg>How it's made</button>
+    <button id="gpuBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="1.5"/><rect x="9.5" y="9.5" width="5" height="5"/><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/></svg>Products</button>
+  </nav>
+
+  <section class="modal" id="plan" hidden>
+    <div class="sheet"><i class="grab"></i>
+      <header><h2>GPU Architecture Plan</h2><button class="x" data-close aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
+      <p class="muted">A real high-end GPU takes 3 to 4 years from first idea to tape-out. Upgrade the Architecture lab to move through the phases: each one needs more workstations and research labs.</p>
+      <div class="list" id="planList"></div>
+    </div>
+  </section>
+  <section class="viewer" id="gpuView" hidden>
+    <div id="gpuStage"></div>
+    <header><h2 id="gpuTitle">Product showroom</h2><button class="buy" id="procUp" hidden>⚙️ Upgrades</button><button class="x" id="gpuClose" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
+    <p class="specs"><span id="gpuSpecs">132 SMs · tensor cores · 50 MB L2 cache · 6 HBM3 stacks · PCIe 5.0 x16</span><br><span class="muted">Drag to turn, pinch to zoom · tap a numbered dot to learn what that part does</span></p>
+    <div class="hot-info" id="gpuInfo" hidden></div>
+    <div class="views steps" id="procSteps" hidden></div>
+    <nav class="views">
+      <button data-view="card" class="on">Graphics card</button>
+      <button data-view="board">Bare board</button>
+      <button data-view="chip">GPU chip</button>
+      <button data-view="cpu">CPU chip</button>
+      <button data-view="mobo">Motherboard</button>
+      <button data-view="pc">Gaming PC</button>
+      <button data-view="rack">Data-centre rack</button>
+      <button data-view="soc">Phone chip</button>
+      <button data-view="mcu">Microcontroller</button>
+      <button data-view="robot">Humanoid robot</button>
+      <button data-view="wafer">Wafer</button>
+    </nav>
+  </section>
+
+  <section class="modal" id="upgrades" hidden>
+    <div class="sheet"><i class="grab"></i>
+      <header><h2>Upgrades</h2><button class="x" data-close aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
+      <div class="list" id="upList"></div>
+    </div>
+  </section>
+  <section class="modal" id="market" hidden>
+    <div class="sheet"><i class="grab"></i>
+      <header><h2>Market</h2><button class="x" data-close aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
+      <div class="list" id="marketList"></div>
+    </div>
+  </section>
+  <section class="modal" id="talent" hidden>
+    <div class="sheet"><i class="grab"></i>
+      <header><h2>HQ: executives & decisions</h2><button class="x" data-close aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
+      <div class="list" id="talentList"></div>
+    </div>
+  </section>
+  <section class="modal" id="finance" hidden>
+    <div class="sheet"><i class="grab"></i>
+      <header><h2>Finance: loans, investors, stocks</h2><button class="x" data-close aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
+      <div class="list" id="financeList"></div>
+    </div>
+  </section>
+  <section class="modal" id="stInfo" hidden>
+    <div class="sheet"><i class="grab"></i>
+      <header><h2 id="stTitle"></h2><button class="x" data-close aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
+      <div class="list" id="stBody"></div>
+    </div>
+  </section>
+  <section class="modal" id="howto" hidden>
+    <div class="sheet"><i class="grab"></i>
+      <header><h2>How it's made (real world)</h2><button class="x" data-close aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
+      <p class="muted">Every step real companies use, from sand to a finished product. Tap a section to open it.</p>
+      <div class="list" id="procList"></div>
+    </div>
+  </section>
+  <section class="modal" id="research" hidden>
+    <div class="sheet"><i class="grab"></i>
+      <header><h2>Research</h2><button class="x" data-close aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
+      <p class="muted">Research costs research points plus cash. GPUs earn research points: rented-out data centre GPUs slowly, GPUs in the Frontier AI lab fast. Spend them on the next generation of GPUs, HBM, CPUs, humanoid robots, transistors, AI models, quantum computing and future tech (open "Full roadmap" to see every milestone and its year).</p>
+      <p class="muted" id="rpInfo"></p>
+      <div class="list" id="resList"></div>
+    </div>
+  </section>
+  <section class="modal" id="roadmap" hidden>
+    <div class="sheet"><i class="grab"></i>
+      <header><h2>Game Roadmap</h2><button class="x" data-close aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
+      <p class="muted">Every step a real GPU company runs, from design to the products it sells. Missing steps are planned for this game; "In Silicon Empire" means the CPU vs GPU game already models it.</p>
+      <p class="muted" id="roadmapSum"></p>
+      <div class="list" id="roadmapList"></div>
+    </div>
+  </section>
+  <section class="modal" id="menu" hidden>
+    <div class="sheet"><i class="grab"></i>
+      <header><h2>Menu</h2><button class="x" data-close aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
+      <div class="list">
+        <div id="menuPrices" style="display:grid;gap:8px"></div>
+        <button id="roadmapBtn" class="row">Game roadmap: what is built and what is missing</button>
+        <button id="checkUpdate" class="row">Check for updates</button>
+        <button id="addCash" class="row">💰 Inject cash: +$10M</button>
+        <div class="seg-card"><h3>🏢 Your company</h3>
+          <label class="namef">Company name<input id="companyName" maxlength="28" autocomplete="off"></label>
+          <label class="namef">Your name<input id="founderName" maxlength="28" autocomplete="off"></label>
+          <div class="namef">Logo <span id="logoPick"></span></div></div>
+        <div class="seg-card"><h3>💾 Save slots</h3><div id="slots"></div></div>
+        <button id="reset" class="row danger">🔄 Reset game (start over)</button>
+        <p class="muted" id="version"></p>
+        <p class="muted">The chain: GPU architecture → photomask → lithography on a silicon wafer → dicing &amp; packaging into GPU chips → card assembly → data centre (rent out compute). Patterned wafers also feed the CPU, microcontroller and phone chip fabs; microcontrollers build motherboards; motherboard + CPU + graphics card make a gaming PC; GPU chips + CPUs build humanoid robots; graphics cards in the Frontier AI lab earn research points.</p>
+      </div>
+    </div>
+  </section>
+
+</body>
+</html>
