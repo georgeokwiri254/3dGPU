@@ -31,6 +31,14 @@ export const RIVALS: Partial<Record<Seg, Rival[]>> = {
   tool: [R('ASML', 'EUV scanners', 95, 1.5, 1.3, 0.4), R('Applied Materials', 'Deposition & etch', 88, 1, 1.1, 0.6), R('Lam Research', 'Etch tools', 85, 1, 1.1, 0.5), R('Tokyo Electron', 'Coaters & etch', 82, 0.95, 1.05, 0.5), R('KLA', 'Inspection & metrology', 84, 1.2, 1.15, 0.4)],
   edalic: [R('Synopsys', 'Fusion Compiler, VCS', 92, 1.2, 1.2, 0.6), R('Cadence', 'Innovus, Palladium', 90, 1.2, 1.15, 0.6), R('Siemens EDA', 'Calibre, Questa', 80, 1, 1.05, 0.5)],
   game: [R('Tencent', 'Honor of Kings', 85, 0.8, 1, 0.8), R('Sony', 'PlayStation Studios', 92, 1.2, 1.15, 0.8), R('Microsoft', 'Xbox & Activision', 90, 1.1, 1.05, 0.9), R('Nintendo', 'Switch 2 games', 94, 1.1, 1.15, 0.7), R('EA', 'EA Sports FC', 82, 1, 1, 0.8)],
+  engine: [R('SpaceX', 'Raptor 3', 95, 0.8, 1.3, 0.6), R('Blue Origin', 'BE-4', 80, 1.1, 1.05, 0.5), R('L3Harris (Aerojet Rocketdyne)', 'RS-25 / RL10', 85, 1.5, 1, 0.5), R('Rocket Lab', 'Archimedes', 70, 0.9, 1, 0.5)],
+  booster: [R('SpaceX', 'Falcon 9 / Starship', 97, 0.7, 1.3, 0.8), R('Rocket Lab', 'Neutron', 72, 0.9, 1, 0.5), R('Blue Origin', 'New Glenn', 78, 1, 1.05, 0.5), R('ULA', 'Vulcan Centaur', 75, 1.4, 0.95, 0.5), R('Arianespace', 'Ariane 6', 70, 1.3, 0.9, 0.5), R('CASC', 'Long March', 65, 0.8, 0.9, 0.4)],
+  sat: [R('SpaceX', 'Starlink V3', 92, 0.7, 1.2, 0.5), R('Airbus Defence & Space', 'OneSat', 80, 1.2, 1, 0.5), R('Thales Alenia Space', 'Telecom satellites', 75, 1.1, 1, 0.5), R('Lockheed Martin', 'LM 2100', 82, 1.4, 1.05, 0.5), R('Planet Labs', 'Pelican imagers', 60, 0.8, 0.95, 0.4)],
+  satnet: [R('SpaceX', 'Starlink', 96, 1, 1.2, 0.8), R('Amazon', 'Project Kuiper', 82, 0.9, 1, 0.7), R('Eutelsat OneWeb', 'OneWeb', 65, 1.1, 0.95, 0.5), R('Viasat', 'ViaSat-3', 60, 1.2, 0.85, 0.5), R('AST SpaceMobile', 'Direct-to-phone', 55, 1, 0.95, 0.5)],
+  implant: [R('Neuralink', 'N1 Telepathy', 88, 1.2, 1.2, 0.7), R('Synchron', 'Stentrode', 75, 1, 1.05, 0.5), R('Blackrock Neurotech', 'Utah array', 70, 1.1, 1, 0.4), R('Precision Neuroscience', 'Layer 7', 65, 1, 1.05, 0.4)],
+  bionic: [R('Össur', 'Proprio & i-Limb', 85, 1.1, 1.1, 0.6), R('Ottobock', 'Genium & bebionic', 88, 1.2, 1.1, 0.6), R('Ekso Bionics', 'EksoNR exoskeleton', 65, 1, 1, 0.4), R('Open Bionics', 'Hero Arm', 60, 0.6, 1, 0.5), R('Sarcos', 'Guardian XO', 55, 1.3, 1, 0.3)],
+  cyber: [R('Microsoft', 'Defender & Sentinel', 92, 0.9, 1, 0.8), R('Palo Alto Networks', 'Cortex & Prisma', 90, 1.2, 1.1, 0.8), R('CrowdStrike', 'Falcon', 88, 1.2, 1.1, 0.8), R('Fortinet', 'FortiGate', 82, 0.9, 1, 0.7), R('Zscaler', 'Zero Trust Exchange', 78, 1.1, 1.05, 0.6)],
+  drug: [R('Amgen', 'Biologics', 88, 1.2, 1.05, 0.7), R('Gilead', 'Antivirals', 85, 1.2, 1, 0.7), R('Vertex', 'Cystic fibrosis drugs', 82, 1.5, 1.15, 0.5), R('Regeneron', 'Antibodies', 84, 1.3, 1.1, 0.6), R('Moderna', 'mRNA medicines', 78, 1, 1.05, 0.7), R('Isomorphic Labs', 'AlphaFold drugs', 60, 1, 1.2, 0.3)],
   compute: [R('AWS', 'EC2 P6 (B200)', 95, 1.2, 1, 0.8), R('Microsoft Azure', 'ND GB200 v6', 90, 1.15, 1, 0.8), R('Google Cloud', 'A4 VMs + TPUs', 86, 1.1, 1.05, 0.7), R('CoreWeave', 'GB200 NVL72 cloud', 70, 0.9, 1.05, 0.5), R('Oracle', 'OCI Supercluster', 66, 0.85, 1, 0.5)],
   ai: [R('OpenAI', 'GPT-5', 97, 1.2, 1.05, 0.9), R('Google', 'Gemini 2.5 Pro', 92, 1, 1.03, 0.8), R('Anthropic', 'Claude Opus', 90, 1.2, 1.05, 0.6), R('xAI', 'Grok 4', 75, 1, 1, 0.7), R('DeepSeek', 'DeepSeek-R1 (open)', 70, 0.3, 0.95, 0.3), R('Meta', 'Llama 4 (open)', 80, 0.3, 0.92, 0.5)],
 };
@@ -171,6 +179,30 @@ export const SUBS: Record<Key, Sub[]> = {
   eda: [S('ai', 'speed', 'AI-driven design', 'Reinforcement learning places and routes chips faster.'),
     S('sign', 'yield', 'Sign-off accuracy', 'Timing and power sign-off that foundries trust first time.'),
     S('cloud', 'cost', 'Cloud licences', 'Run the tools on your own data centre.')],
+  enginefab: [S('print', 'speed', '3D-printed engine parts', 'Print injectors and turbopump parts in one piece: faster builds.'),
+    S('test', 'yield', 'Engine test stand', 'Every engine is fired on a test stand before it flies.'),
+    S('alloy', 'cost', 'Own superalloys', 'Make your own heat-resistant alloys instead of buying them.')],
+  boosterfab: [S('weld', 'speed', 'Friction-stir welding', 'Robots weld the stainless tanks faster.'),
+    S('land', 'yield', 'Landing software', 'Better guidance lands more boosters, so fewer are lost.'),
+    S('reuse', 'cost', 'Rapid reuse', 'Refly boosters within days with little refurbishment.')],
+  satfab: [S('line', 'speed', 'Satellite assembly line', 'Build satellites like cars, several a day.'),
+    S('rad', 'yield', 'Radiation testing', 'Chips that survive space radiation: fewer dead satellites.'),
+    S('laser', 'cost', 'Laser links', 'Satellites talk to each other by laser: fewer ground stations.')],
+  launch: [S('pad', 'speed', 'Second launch pad', 'Launch more often from two pads.'),
+    S('ground', 'yield', 'Ground stations', 'More gateways and better user dishes: happier customers.'),
+    S('dish', 'cost', 'Cheaper user dishes', 'Mass-produce the dishes customers need at home.')],
+  neuro: [S('robot', 'speed', 'Surgical robot', 'A robot inserts the electrode threads in minutes.'),
+    S('trial', 'yield', 'Clinical trials', 'Careful trials prove the implant is safe and get approval.'),
+    S('chip', 'cost', 'Own low-power chip', 'Your own chip in the implant: cheaper and cooler.')],
+  bionics: [S('emg', 'speed', 'Muscle-signal decoding', 'AI reads muscle signals so each limb is fitted faster.'),
+    S('fit', 'yield', 'Custom fitting', '3D scans make every socket fit first time.'),
+    S('motor', 'cost', 'Motor supply chain', 'Share motors and batteries with your humanoid robots.')],
+  secops: [S('soc', 'speed', 'AI security centre', 'AI agents triage alerts around the clock.'),
+    S('intel', 'yield', 'Threat intelligence', 'Seeing attacks on millions of devices stops them everywhere.'),
+    S('cloud', 'cost', 'Own cloud', 'Run the service on your own data centre.')],
+  biotech: [S('fold', 'speed', 'Protein models', 'AI predicts protein shapes and finds drug candidates fast.'),
+    S('trials', 'yield', 'Smarter trials', 'AI picks the right patients: more drugs pass their trials.'),
+    S('mfg', 'cost', 'Contract manufacturing', 'Cheaper production of each approved medicine.')],
   games: [S('eng', 'speed', 'Game engine', 'Your own engine with path tracing ships games faster.'),
     S('qa', 'yield', 'Playtesting', 'Thousands of testers find bugs before launch.'),
     S('pub', 'cost', 'Publishing deals', 'Cheaper store fees and marketing for each game.')],
@@ -261,6 +293,12 @@ function techQuality(g: Game, s: Seg): number {
     case 'tool': return 0.75 + 0.08 * r.fab + 0.03 * L;
     case 'edalic': return 0.75 + 0.05 * r.sw + 0.03 * r.gpu;
     case 'game': return 0.75 + 0.05 * (r.gpu + r.sw);
+    case 'engine': case 'booster': return 0.7 + 0.06 * r.robot + 0.04 * r.future;
+    case 'sat': case 'satnet': return 0.75 + 0.05 * (r.sw + r.future);
+    case 'implant': return 0.7 + 0.06 * r.future + 0.04 * r.model;
+    case 'bionic': return 0.7 + 0.08 * r.robot;
+    case 'cyber': return 0.75 + 0.06 * r.sw + 0.04 * r.model;
+    case 'drug': return 0.7 + 0.06 * r.model + 0.04 * r.quantum;
     case 'cpu': return 0.7 + 0.08 * r.cpu + 0.05 * L + 0.1 * synergy(g, 'equip'); // your own fab tools
     case 'mobo': case 'pc': return 0.75 + 0.05 * r.cpu + 0.03 * r.gpu;
     case 'soc': case 'pwafer': return 0.75 + 0.08 * L + 0.1 * synergy(g, 'equip');
@@ -314,6 +352,7 @@ export const SEG_TRACKS: Partial<Record<Seg, Track[]>> = {
   humanoid: ['robot', 'model'], qpu: ['quantum'], glasses: ['future'], compute: ['gpu', 'hbm', 'sw', 'quantum'], ai: ['model'],
   switch: ['sw', 'future'], carai: ['robot', 'model', 'gpu'], app: ['sw', 'model'], gamepass: ['gpu', 'sw'],
   dram: ['hbm'], tool: ['fab'], edalic: ['sw', 'gpu'], game: ['gpu', 'sw'],
+  engine: ['robot', 'future'], booster: ['robot', 'future'], sat: ['sw', 'future'], satnet: ['sw', 'future'], implant: ['future', 'model'], bionic: ['robot'], cyber: ['sw', 'model'], drug: ['model', 'quantum'],
 };
 export const knowCap = (g: Game, s: Seg) => KNOW_MAX + 10 * (SEG_TRACKS[s] ?? []).reduce((a, t) => a + g.res[t], 0);
 export const addKnow = (g: Game, it: Seg, v: number) => { (g.biz.know ??= {})[it] = Math.min(knowCap(g, it), knowOf(g, it) + v); };
@@ -362,6 +401,10 @@ export const MARKET: Partial<Record<Item, { b: number; u: number; gr: number; wh
   app: { b: 80, u: 2e8, gr: 0.35, who: 'businesses' }, gamepass: { b: 8, u: 5e7, gr: 0.3, who: 'gamers' },
   dram: { b: 170, u: 4e9, gr: 0.2, who: 'PC, phone and AI server makers' }, tool: { b: 115, u: 4e4, gr: 0.1, who: 'chip fabs' },
   edalic: { b: 18, u: 1.2e6, gr: 0.1, who: 'chip designers' }, game: { b: 190, u: 3e9, gr: 0.05, who: 'players' },
+  engine: { b: 8, u: 2000, gr: 0.15, who: 'rocket builders' }, booster: { b: 15, u: 300, gr: 0.2, who: 'satellite operators and space agencies' },
+  sat: { b: 20, u: 3000, gr: 0.15, who: 'telecom, Earth-imaging and defence' }, satnet: { b: 15, u: 6e6, gr: 0.6, who: 'homes, ships, planes and remote areas' },
+  implant: { b: 2, u: 2e4, gr: 0.3, who: 'patients with paralysis' }, bionic: { b: 3, u: 5e5, gr: 0.12, who: 'amputees, hospitals and factories' },
+  cyber: { b: 210, u: 3e8, gr: 0.12, who: 'every business' }, drug: { b: 300, u: 1e9, gr: 0.06, who: 'patients and hospitals' },
 };
 /** Size of a world market this year, as a multiple of its 2025 size: real growth to 2025, then 6% a year up to 2.5x (the world has only so many buyers). */
 export const marketGrowth = (g: Game, it: Item) => { const m = MARKET[it]!, y = 2017 + g.fin.day / 365; return (1 + m.gr) ** (Math.min(y, 2025) - 2025) * Math.min(2.5, 1.06 ** Math.max(0, y - 2025)); };
@@ -378,6 +421,9 @@ export const EVENTS: { t: string; m: Partial<Record<Item | 'all', number>> }[] =
   { t: '🎮 Blockbuster game launch: gamers upgrade', m: { game: 1.4, card: 1.2, pc: 1.2, gamepass: 1.3 } },
   { t: '🏭 Fab building wave: governments pay for new fabs', m: { tool: 1.4, mask: 1.3, pwafer: 1.2 } },
   { t: '💥 Memory price crash: too many DRAM fabs', m: { dram: 0.6 } },
+  { t: '🛰️ Space race: governments buy launches and satellites', m: { booster: 1.4, sat: 1.3, satnet: 1.2, engine: 1.3 } },
+  { t: '🦠 Pandemic: medicine and remote work boom, factories slow', m: { drug: 1.5, cyber: 1.3, satnet: 1.2, pc: 1.2, carai: 0.8 } },
+  { t: '🔓 Huge cyber attack: every company buys security', m: { cyber: 1.6 } },
   { t: '🤖 Robots in every warehouse: humanoid orders jump', m: { humanoid: 1.6, carai: 1.2 } },
 ];
 export const evMul = (g: Game, it: Item) => { const e = EVENTS[g.biz.ev ?? -1]; return e ? (e.m[it] ?? 1) * (e.m.all ?? 1) : 1; };

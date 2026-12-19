@@ -4,7 +4,7 @@ import { execTick } from './execs.ts';
 import { type Biz, newBiz, saleMult, mktPct, worldSales, subLvl, execSpeed, execRP, execResCost, dcPower, apiIncome, modelRP, bizTick, royalty, knowSegs, addKnow, SEG_TRACKS } from './biz.ts';
 // Carry-and-drop tycoon: stations make items, you (and hired workers) carry them to the next station or the dock.
 
-export type Item = 'mask' | 'wafer' | 'pwafer' | 'chip' | 'card' | 'cpu' | 'humanoid' | 'mcu' | 'soc' | 'mobo' | 'pc' | 'qpu' | 'glasses' | 'switch' | 'carai' | 'app' | 'gamepass' | 'dram' | 'tool' | 'edalic' | 'game';
+export type Item = 'mask' | 'wafer' | 'pwafer' | 'chip' | 'card' | 'cpu' | 'humanoid' | 'mcu' | 'soc' | 'mobo' | 'pc' | 'qpu' | 'glasses' | 'switch' | 'carai' | 'app' | 'gamepass' | 'dram' | 'tool' | 'edalic' | 'game' | 'engine' | 'booster' | 'sat' | 'satnet' | 'implant' | 'bionic' | 'cyber' | 'drug';
 export const ITEMS: Record<Item, { name: string; price: number }> = {
   mask: { name: 'Photomask', price: 25 },          // the GPU design, written onto a quartz plate
   wafer: { name: 'Silicon wafer', price: 0 },      // raw material: not sold
@@ -26,11 +26,19 @@ export const ITEMS: Record<Item, { name: string; price: number }> = {
   dram: { name: 'Memory chips (DRAM & HBM)', price: 40 },  // DRAM dies, and HBM stacks of them for AI GPUs
   tool: { name: 'Chip-making tool', price: 30000 },     // an etch, deposition or lithography tool sold to other fabs
   edalic: { name: 'Chip design software (EDA)', price: 1500 }, // synthesis, place-and-route and sign-off tools, licensed per seat
-  game: { name: 'Video game', price: 60 },              // a game that shows off your GPUs
+  game: { name: 'Video game', price: 60 },
+  engine: { name: 'Rocket engine', price: 20000 },        // a methane rocket engine: turbopumps, combustion chamber and nozzle
+  booster: { name: 'Reusable rocket booster', price: 90000 }, // a first stage that lands itself and flies again
+  sat: { name: 'Satellite', price: 15000 },               // an internet satellite: phone-class chips, laser links and solar panels
+  satnet: { name: 'Satellite internet subscriptions', price: 3000 }, // a year of internet from orbit, sold after each launch
+  implant: { name: 'Brain-computer implant', price: 12000 }, // a coin-sized implant with threads of electrodes
+  bionic: { name: 'Bionic limb / exoskeleton', price: 8000 }, // a powered arm, leg or exoskeleton controlled by muscle signals
+  cyber: { name: 'Cybersecurity subscription', price: 500 }, // AI threat detection for a business, per year
+  drug: { name: 'AI-designed medicine', price: 3000 },     // a course of a drug found with AI protein models              // a game that shows off your GPUs
 };
-export const SELLABLE: Item[] = ['mask', 'pwafer', 'chip', 'card', 'cpu', 'humanoid', 'mcu', 'soc', 'mobo', 'pc', 'qpu', 'glasses', 'switch', 'carai', 'app', 'gamepass', 'dram', 'tool', 'edalic', 'game'];
+export const SELLABLE: Item[] = ['mask', 'pwafer', 'chip', 'card', 'cpu', 'humanoid', 'mcu', 'soc', 'mobo', 'pc', 'qpu', 'glasses', 'switch', 'carai', 'app', 'gamepass', 'dram', 'tool', 'edalic', 'game', 'engine', 'booster', 'sat', 'satnet', 'implant', 'bionic', 'cyber', 'drug'];
 
-export type Key = 'arch' | 'wafers' | 'litho' | 'dicer' | 'assembly' | 'dc' | 'cpufab' | 'mcufab' | 'socfab' | 'mobo' | 'pcline' | 'robots' | 'lab' | 'qfab' | 'xr' | 'net' | 'auto' | 'soft' | 'stream' | 'memfab' | 'equip' | 'eda' | 'games';
+export type Key = 'arch' | 'wafers' | 'litho' | 'dicer' | 'assembly' | 'dc' | 'cpufab' | 'mcufab' | 'socfab' | 'mobo' | 'pcline' | 'robots' | 'lab' | 'qfab' | 'xr' | 'net' | 'auto' | 'soft' | 'stream' | 'memfab' | 'equip' | 'eda' | 'games' | 'enginefab' | 'boosterfab' | 'satfab' | 'launch' | 'neuro' | 'bionics' | 'secops' | 'biotech';
 export interface StationDef { name: string; zone: number; needs: Partial<Record<Item, number>>; makes: Item | null; n: number; time: number }
 export const STATIONS: Record<Key, StationDef> = {
   arch: { name: 'Architecture lab', zone: 0, needs: {}, makes: 'mask', n: 1, time: 2.2 },
@@ -56,6 +64,14 @@ export const STATIONS: Record<Key, StationDef> = {
   equip: { name: 'Chip-making equipment', zone: 14, needs: { cpu: 1, mcu: 2 }, makes: 'tool', n: 1, time: 8 },
   eda: { name: 'Chip design software (EDA)', zone: 15, needs: {}, makes: 'edalic', n: 1, time: 3 },
   games: { name: 'Game studio', zone: 15, needs: {}, makes: 'game', n: 10, time: 3 },
+  enginefab: { name: 'Rocket engine factory', zone: 16, needs: { cpu: 1, mcu: 2 }, makes: 'engine', n: 1, time: 5 },
+  boosterfab: { name: 'Reusable booster line', zone: 16, needs: { engine: 3 }, makes: 'booster', n: 1, time: 7 },
+  satfab: { name: 'Satellite factory', zone: 16, needs: { soc: 1, switch: 1 }, makes: 'sat', n: 1, time: 5 },
+  launch: { name: 'Launch pad & satellite internet', zone: 16, needs: { booster: 1, sat: 2 }, makes: 'satnet', n: 50, time: 8 },
+  neuro: { name: 'Brain implant lab', zone: 17, needs: { chip: 1, mcu: 1 }, makes: 'implant', n: 1, time: 5 },
+  bionics: { name: 'Bionic limbs & exoskeletons', zone: 17, needs: { cpu: 1, mcu: 2 }, makes: 'bionic', n: 1, time: 4 },
+  secops: { name: 'Cybersecurity operations', zone: 18, needs: {}, makes: 'cyber', n: 3, time: 3 },
+  biotech: { name: 'AI drug discovery', zone: 18, needs: {}, makes: 'drug', n: 10, time: 6 },
 };
 export const KEYS = Object.keys(STATIONS) as Key[];
 
@@ -76,6 +92,9 @@ export const ZONES = [
   { name: 'Software & Streaming', cost: 500000000 },
   { name: 'Memory & Chip Tools', cost: 1000000000 },
   { name: 'Design Software & Games', cost: 2000000000 },
+  { name: 'Space: Rockets & Satellites', cost: 4000000000 },
+  { name: 'Body Augmentation', cost: 8000000000 },
+  { name: 'Cybersecurity & Biotech', cost: 16000000000 },
 ];
 export const DC_INCOME = 6; // $/s rent for each GPU card rented out as cloud compute
 export const DC_SLOTS = 64; // cards that light every rack; the data centre holds any number (denser racks, same floor)
@@ -106,6 +125,14 @@ export const UPGRADES: Record<Up, { name: string; base: number; max: number; gro
   equip: { name: 'Chip-making equipment', base: 10000000, max: 10 },
   eda: { name: 'Chip design software (EDA)', base: 15000000, max: 10 },
   games: { name: 'Game studio', base: 20000000, max: 10 },
+  enginefab: { name: 'Rocket engine factory', base: 30000000, max: 10 },
+  boosterfab: { name: 'Reusable booster line', base: 40000000, max: 10 },
+  satfab: { name: 'Satellite factory', base: 50000000, max: 10 },
+  launch: { name: 'Launch pad & satellite internet', base: 60000000, max: 10 },
+  neuro: { name: 'Brain implant lab', base: 80000000, max: 10 },
+  bionics: { name: 'Bionic limbs & exoskeletons', base: 100000000, max: 10 },
+  secops: { name: 'Cybersecurity operations', base: 150000000, max: 10 },
+  biotech: { name: 'AI drug discovery', base: 200000000, max: 10 },
   carry: { name: 'Carry capacity', base: 80, max: 10 },
   speed: { name: 'Walk speed', base: 100, max: 10 },
   workers: { name: 'Hire worker', base: 250, max: 6 },
@@ -210,7 +237,7 @@ export const LITHO_TIERS = [
 export const lithoTier = (g: Game) => LITHO_TIERS.findLastIndex(t => g.up.litho >= t.from);
 export const NODE_BONUS = 0.25; // +25% on wafers, chips and cards per lithography tier
 const nodeMult = (g: Game, it: Item) => it === 'pwafer' || it === 'chip' || it === 'card' || it === 'cpu' || it === 'soc' ? 1 + lithoTier(g) * NODE_BONUS : 1;
-const resPrice = (g: Game, it: Item) => it === 'card' ? resMult(g, 'gpu') * resMult(g, 'sw') * resMult(g, 'future') : it === 'cpu' || it === 'pc' ? resMult(g, 'cpu') : it === 'humanoid' ? resMult(g, 'robot') : it === 'qpu' ? resMult(g, 'quantum') : it === 'glasses' || it === 'switch' ? resMult(g, 'future') : it === 'carai' ? resMult(g, 'robot') : it === 'app' ? resMult(g, 'sw') : it === 'gamepass' || it === 'game' ? resMult(g, 'gpu') : it === 'dram' ? resMult(g, 'hbm') : it === 'tool' ? resMult(g, 'fab') : it === 'edalic' ? resMult(g, 'sw') : 1;
+const resPrice = (g: Game, it: Item) => it === 'card' ? resMult(g, 'gpu') * resMult(g, 'sw') * resMult(g, 'future') : it === 'cpu' || it === 'pc' ? resMult(g, 'cpu') : it === 'humanoid' ? resMult(g, 'robot') : it === 'qpu' ? resMult(g, 'quantum') : it === 'glasses' || it === 'switch' ? resMult(g, 'future') : it === 'carai' ? resMult(g, 'robot') : it === 'app' ? resMult(g, 'sw') : it === 'gamepass' || it === 'game' ? resMult(g, 'gpu') : it === 'dram' ? resMult(g, 'hbm') : it === 'tool' ? resMult(g, 'fab') : it === 'edalic' || it === 'cyber' ? resMult(g, 'sw') : it === 'engine' || it === 'booster' || it === 'sat' || it === 'satnet' || it === 'implant' ? resMult(g, 'future') : it === 'bionic' ? resMult(g, 'robot') : it === 'drug' ? resMult(g, 'model') : 1;
 /** Base price × node × research × what the market pays you against real rivals (your price, quality, brand). */
 export const basePrice = (g: Game, it: Item) => ITEMS[it].price * nodeMult(g, it) * resPrice(g, it);
 export const price = (g: Game, it: Item) => Math.round(basePrice(g, it) * saleMult(g, it));

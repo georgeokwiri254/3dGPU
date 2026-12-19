@@ -49,9 +49,17 @@ const SPOTS: Record<Key, Spot> = {
   equip: { pos: V(0.5, 63.5), size: [4, 2], inPad: V(-1, 66), outPad: V(2, 66) },
   eda: { pos: V(10, 63.5), size: [4, 2], outPad: V(10, 66) },
   games: { pos: V(18.5, 63.5), size: [4, 2], outPad: V(20, 66) },
+  enginefab: { pos: V(-7.5, 74.5), size: [4, 2], inPad: V(-9, 77), outPad: V(-6, 77) },
+  boosterfab: { pos: V(0.5, 74.5), size: [4, 2], inPad: V(-1, 77), outPad: V(2, 77) },
+  satfab: { pos: V(10, 74.5), size: [4, 2], inPad: V(8.5, 77), outPad: V(11.5, 77) },
+  launch: { pos: V(18.5, 74.5), size: [4, 2], inPad: V(17, 77), outPad: V(20, 77) },
+  neuro: { pos: V(-7.5, 85.5), size: [4, 2], inPad: V(-9, 88), outPad: V(-6, 88) },
+  bionics: { pos: V(0.5, 85.5), size: [4, 2], inPad: V(-1, 88), outPad: V(2, 88) },
+  secops: { pos: V(10, 85.5), size: [4, 2], outPad: V(10, 88) },
+  biotech: { pos: V(18.5, 85.5), size: [4, 2], outPad: V(20, 88) },
 };
 const DOCK = { pos: V(-1, -8.1), pad: V(-1, -6) }; // against the north wall, so it never blocks the camera
-const UNLOCK_AT = [V(0, 0), V(7.5, -2), V(18.5, 4.6), V(12, 11.6), V(-7, 6.8), V(-6, 15.6), V(-4, 26.6), V(14, 26.6), V(5.5, 15.6), V(17, 15.6), V(-3, 37.6), V(14, 37.6), V(-3, 48.6), V(14, 48.6), V(-3, 59.6), V(14, 59.6)]; // pad for zone i
+const UNLOCK_AT = [V(0, 0), V(7.5, -2), V(18.5, 4.6), V(12, 11.6), V(-7, 6.8), V(-6, 15.6), V(-4, 26.6), V(14, 26.6), V(5.5, 15.6), V(17, 15.6), V(-3, 37.6), V(14, 37.6), V(-3, 48.6), V(14, 48.6), V(-3, 59.6), V(14, 59.6), V(-3, 70.6), V(-3, 81.6), V(14, 81.6)]; // pad for zone i
 const ZONE_FLOOR: [number, number, number, number, number][] = [ // x0, z0, x1, z1, colour per zone
   [-12, -8, 2, 3, 0x0c1418], [2, -9, 15, -0.5, 0x10121a], [15, -3, 23, 5, 0x15101a], [6, 5, 17, 13, 0x0e160f], [-12, 5, -1, 14, 0x170d14],
   [-12, 14, 0, 25, 0x0d1220],                               // 5 CPU fab
@@ -60,8 +68,10 @@ const ZONE_FLOOR: [number, number, number, number, number][] = [ // x0, z0, x1, 
   [-12, 36, 5, 47, 0x1a1608], [5, 36, 23, 47, 0x081a1a],    // 10 quantum computing, 11 future devices
   [-12, 47, 5, 58, 0x0a1220], [5, 47, 23, 58, 0x1a0a16],    // 12 networking & self-driving, 13 software & streaming
   [-12, 58, 5, 69, 0x16100a], [5, 58, 23, 69, 0x0a1610],    // 14 memory & chip tools, 15 design software & games
+  [-12, 69, 23, 80, 0x0a0e1c],                               // 16 space: rockets & satellites
+  [-12, 80, 5, 91, 0x180c12], [5, 80, 23, 91, 0x0c1612],    // 17 body augmentation, 18 cybersecurity & biotech
 ];
-const BOUNDS = { x0: -12, x1: 23, z0: -9, z1: 69 };
+const BOUNDS = { x0: -12, x1: 23, z0: -9, z1: 91 };
 // Every production station IS its real process: a U-shaped cell of machines in order (product enters at the
 // south-west, flows east along the front row, turns, comes back along the back row and leaves at the north-west).
 // [station, PROCESSES index, cell centre x, z]. Pads sit at the cell's entrance and exit.
@@ -70,6 +80,8 @@ const CELLS: [Key, number, number, number][] = [
   ['cpufab', 6, -6, 19.5], ['mcufab', 8, -7.5, 30.5], ['socfab', 7, 0.5, 30.5], ['mobo', 9, 10, 30.5], ['pcline', 10, 19, 30.5], ['robots', 12, 6, 19.5], ['qfab', 14, -3, 41.5], ['xr', 15, 14, 41.5],
   ['net', 16, -7.5, 52.5], ['auto', 17, 0.5, 52.5], ['soft', 18, 10, 52.5], ['stream', 19, 18.5, 52.5],
   ['memfab', 20, -7.5, 63.5], ['equip', 21, 0.5, 63.5], ['eda', 22, 10, 63.5], ['games', 23, 18.5, 63.5],
+  ['enginefab', 24, -7.5, 74.5], ['boosterfab', 25, 0.5, 74.5], ['satfab', 26, 10, 74.5], ['launch', 27, 18.5, 74.5],
+  ['neuro', 28, -7.5, 85.5], ['bionics', 29, 0.5, 85.5], ['secops', 30, 10, 85.5], ['biotech', 31, 18.5, 85.5],
 ];
 const CELL_STEP = 1.45, CELL_ROW = 1.15; // machine spacing along a row; rows sit this far either side of the centre
 /** Step j of a cell, relative to its centre. */
@@ -164,14 +176,14 @@ export function createWorld(container: HTMLElement, game: Game, hooks: WorldHook
     if (srgb) t.colorSpace = THREE.SRGBColorSpace;
     return t;
   };
-  const floor = add(new THREE.PlaneGeometry(80, 100), new THREE.MeshStandardMaterial({ map: ft('floor_diff.jpg', true), normalMap: ft('floor_nor.jpg', false), color: 0x5d646d, roughness: 0.45, metalness: 0.1 }), 5.5, 0, 28);
+  const floor = add(new THREE.PlaneGeometry(80, 120), new THREE.MeshStandardMaterial({ map: ft('floor_diff.jpg', true), normalMap: ft('floor_nor.jpg', false), color: 0x5d646d, roughness: 0.45, metalness: 0.1 }), 5.5, 0, 39);
   floor.rotation.x = -Math.PI / 2;
   // each zone gets its own floor tint and neon border; locked zones show a dim outline
   const zoneFloors = ZONE_FLOOR.map(([x0, z0, x1, z1, c], i) => {
     const g = new THREE.Group();
     const f = add(new THREE.PlaneGeometry(x1 - x0, z1 - z0), new THREE.MeshStandardMaterial({ color: c, roughness: 0.55, metalness: 0.2, transparent: true, opacity: 0.9 }), (x0 + x1) / 2, 0.005, (z0 + z1) / 2, g);
     f.rotation.x = -Math.PI / 2;
-    const edge = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.PlaneGeometry(x1 - x0, z1 - z0)), new THREE.LineBasicMaterial({ color: [CYAN, ACID, MAG, GOLD, MAG, CYAN, ACID, GOLD, ACID, MAG, GOLD, CYAN, ACID, MAG, GOLD, CYAN][i] }));
+    const edge = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.PlaneGeometry(x1 - x0, z1 - z0)), new THREE.LineBasicMaterial({ color: [CYAN, ACID, MAG, GOLD, MAG, CYAN, ACID, GOLD, ACID, MAG, GOLD, CYAN, ACID, MAG, GOLD, CYAN, ACID, MAG, CYAN][i] }));
     edge.rotation.x = -Math.PI / 2;
     edge.position.set((x0 + x1) / 2, 0.012, (z0 + z1) / 2);
     g.add(edge);
@@ -701,8 +713,8 @@ export function createWorld(container: HTMLElement, game: Game, hooks: WorldHook
   document.body.append(joyEl);
   const knob = joyEl.firstElementChild as HTMLElement;
   // mini map, shown while the joystick is held: an emoji per section, the dock, and you as an arrow pointing where you walk
-  const MAP_EMOJI: Record<Key, string> = { arch: '📐', wafers: '💿', litho: '🔦', dicer: '✂️', assembly: '🎴', dc: '🗄️', cpufab: '🔲', mcufab: '🔌', socfab: '📱', mobo: '🟩', pcline: '🎮', robots: '🤖', lab: '🧪', qfab: '⚛️', xr: '🥽', net: '🔀', auto: '🚗', soft: '💾', stream: '📺', memfab: '🧠', equip: '🔭', eda: '📐', games: '🕹️' };
-  const MAP = { x0: -12, x1: 24, z0: -9, z1: 69 }, mapAt = (x: number, z: number) => `left:${(x - MAP.x0) / (MAP.x1 - MAP.x0) * 100}%;top:${(z - MAP.z0) / (MAP.z1 - MAP.z0) * 100}%`;
+  const MAP_EMOJI: Record<Key, string> = { arch: '📐', wafers: '💿', litho: '🔦', dicer: '✂️', assembly: '🎴', dc: '🗄️', cpufab: '🔲', mcufab: '🔌', socfab: '📱', mobo: '🟩', pcline: '🎮', robots: '🤖', lab: '🧪', qfab: '⚛️', xr: '🥽', net: '🔀', auto: '🚗', soft: '💾', stream: '📺', memfab: '🧠', equip: '🔭', eda: '📐', games: '🕹️', enginefab: '🔥', boosterfab: '🚀', satfab: '🛰️', launch: '📡', neuro: '⚡', bionics: '🦾', secops: '🛡️', biotech: '💊' };
+  const MAP = { x0: -12, x1: 24, z0: -9, z1: 91 }, mapAt = (x: number, z: number) => `left:${(x - MAP.x0) / (MAP.x1 - MAP.x0) * 100}%;top:${(z - MAP.z0) / (MAP.z1 - MAP.z0) * 100}%`;
   const mapEl = document.createElement('div');
   mapEl.className = 'minimap';
   document.body.append(mapEl);

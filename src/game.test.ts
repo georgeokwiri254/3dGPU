@@ -286,3 +286,7 @@ console.log('finance screen renders');
 { const { evMul, EVENTS } = await import('./biz.ts'); const { marketHtml } = await import('./bizui.ts'); const e = newGame();
   assert.equal(evMul(e, 'card'), 1); e.biz.ev = EVENTS.findIndex(x => x.m.card === 1.6); assert.equal(evMul(e, 'card'), 1.6);
   e.biz.ev = 0; assert.equal(evMul(e, 'chip'), 0.8); assert.ok(marketHtml(e).includes('Recession')); }
+// space, body augmentation, cybersecurity and biotech sections have markets, rivals and quality
+{ const { quality, shares, MARKET } = await import('./biz.ts'); const sp = newGame(); sp.zone = 18;
+  for (const it of ['engine', 'booster', 'sat', 'satnet', 'implant', 'bionic', 'cyber', 'drug'] as const) {
+    assert.ok(MARKET[it] && quality(sp, it) > 0.5 && shares(sp, it).length > 2 && Number.isFinite(shares(sp, it)[0].share), it); } }
