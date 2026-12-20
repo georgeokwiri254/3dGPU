@@ -68,6 +68,9 @@ const SPOTS: Record<Key, Spot> = {
   warehouse: { pos: V(2.5, 9.5), size: [4.2, 1.6], inPad: V(-0.6, 9.5) }, // in the open floor between the data centre and card assembly
 };
 const DOCK = { pos: V(-1, -8.1), pad: V(-1, -6) }; // against the north wall, so it never blocks the camera
+/** Every shipping dock: the main one, plus one on each side wall between rows of sections, so robots sell close by. */
+const DOCKS = [DOCK.pad, ...[14, 25, 36, 47, 58, 69, 80, 91, 102].flatMap(z => [V(-10.7, z), V(21.7, z)])];
+const nearestDock = (p: THREE.Vector3) => DOCKS.reduce((a, b) => Math.hypot(a.x - p.x, a.z - p.z) <= Math.hypot(b.x - p.x, b.z - p.z) ? a : b);
 const UNLOCK_AT = [V(0, 0), V(7.5, -2), V(18.5, 4.6), V(12, 11.6), V(-7, 6.8), V(-6, 15.6), V(-4, 26.6), V(14, 26.6), V(5.5, 15.6), V(17, 15.6), V(-3, 37.6), V(14, 37.6), V(-3, 48.6), V(14, 48.6), V(-3, 59.6), V(14, 59.6), V(-3, 70.6), V(-3, 81.6), V(14, 81.6), V(-3, 92.6), V(-3, 103.6)]; // pad for zone i
 const ZONE_FLOOR: [number, number, number, number, number][] = [ // x0, z0, x1, z1, colour per zone
   [-12, -8, 2, 3, 0x0c1418], [2, -9, 15, -0.5, 0x10121a], [15, -3, 23, 5, 0x15101a], [6, 5, 17, 13, 0x0e160f], [-12, 5, -1, 14, 0x170d14],
@@ -471,6 +474,13 @@ export function createWorld(container: HTMLElement, game: Game, hooks: WorldHook
   padMesh(GOLD, DOCK.pad, scene);
   padLabel('$ Shipping dock: sell', GOLD, DOCK.pad, scene);
   label('SHIPPING DOCK', 'st-tag', dock, 0, 3.4, 1);
+// local docks: a cash pad and a small loading bay against the side wall
+for (const d of DOCKS.slice(1)) {
+  padMesh(GOLD, d, scene);
+  const bay = new THREE.Group(); bay.position.set(d.x < 0 ? d.x - 0.9 : d.x + 0.9, 0, d.z); scene.add(bay);
+  add(new THREE.BoxGeometry(0.25, 2, 2.4), M.black, 0, 1, 0, bay);
+  add(new THREE.BoxGeometry(0.06, 0.06, 2.4), neon(GOLD, 2), d.x < 0 ? 0.14 : -0.14, 1.9, 0, bay);
+}
 
   // unlock pad for the next zone (moves as zones open)
   const unlock = new THREE.Group();
@@ -744,7 +754,7 @@ export function createWorld(container: HTMLElement, game: Game, hooks: WorldHook
   let mapMe: HTMLElement | null = null;
   const drawMap = () => {
     mapEl.innerHTML = KEYS.map(k => `<span data-k="${k}" class="${unlocked(game, k) ? '' : 'locked'}" style="${mapAt(SPOTS[k].pos.x, SPOTS[k].pos.z)}" title="${STATIONS[k].name}">${MAP_EMOJI[k]}<i>${STATIONS[k].name[0]}</i></span>`).join('')
-      + `<span style="${mapAt(DOCK.pos.x, DOCK.pos.z)}">🚚</span><b class="me">▲</b>`;
+      + DOCKS.map((d, i) => `<span style="${mapAt(i ? d.x : DOCK.pos.x, i ? d.z : DOCK.pos.z)}">${i ? '$' : '🚚'}</span>`).join('') + `<b class="me">▲</b>`;
     mapMe = mapEl.querySelector('.me');
   };
   // PC (mouse): the map stays up and clicking a section walks you there
@@ -869,7 +879,7 @@ export function createWorld(container: HTMLElement, game: Game, hooks: WorldHook
   type PadHit = { kind: 'take' | 'drop'; key: Key } | { kind: 'sell' } | { kind: 'unlock' } | null;
   function padAt(p: THREE.Vector3): PadHit {
     const near = (q: THREE.Vector3) => Math.hypot(p.x - q.x, p.z - q.z) < PAD_R;
-    if (near(DOCK.pad)) return { kind: 'sell' };
+    if (DOCKS.some(near)) return { kind: 'sell' };
     if (unlock.visible && near(unlock.position)) return { kind: 'unlock' };
     for (const k of KEYS) {
       if (!unlocked(game, k)) continue;
@@ -914,7 +924,7 @@ export function createWorld(container: HTMLElement, game: Game, hooks: WorldHook
     const spot = SPOTS[w.route], cap = w.bot ? botCap(game) : workerCap(game);
     const item = STATIONS[w.route].makes!;
     const dest = w.dest;
-    const goal = w.state === 'toPick' || w.state === 'picking' ? spot.outPad! : w.state === 'toDock' || w.state === 'selling' ? DOCK.pad : SPOTS[dest ?? 'arch'].inPad ?? DOCK.pad;
+    const goal = w.state === 'toPick' || w.state === 'picking' ? spot.outPad! : w.state === 'toDock' || w.state === 'selling' ? nearestDock(w.root.position) : SPOTS[dest ?? 'arch'].inPad ?? DOCK.pad;
     const to = tmp.copy(goal).sub(w.root.position).setY(0);
     const dist = to.length();
     if (dist > 0.35) {
