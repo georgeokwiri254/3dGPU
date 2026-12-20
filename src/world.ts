@@ -732,7 +732,7 @@ export function createWorld(container: HTMLElement, game: Game, hooks: WorldHook
   if (FINE) {
     mapEl.classList.add('pin');
     const hint = document.getElementById('hint');
-    if (hint) hint.textContent = 'Click a section on the map, or anywhere on the floor, to walk there (or use WASD). Click a machine next to you to learn what it does.';
+    if (hint) hint.textContent = 'Click a section on the map, or anywhere on the floor, to walk there (or use WASD). Click a machine to learn what it does.';
     mapEl.addEventListener('click', e => { const k = (e.target as Element).closest<HTMLElement>('[data-k]')?.dataset.k as Key | undefined; if (k && unlocked(game, k)) walkTo(stationSpot(k)); });
   }
   const JOY_R = 55;
@@ -762,12 +762,8 @@ export function createWorld(container: HTMLElement, game: Game, hooks: WorldHook
     const hits = KEYS.filter(k => unlocked(game, k)).map(k => ({ k, hit: ray.intersectObject(views[k].body, true)[0] }))
       .concat(ray.intersectObjects(hallSteps, true).slice(0, 1).map(hit => ({ k: 'dc' as Key, hit })))
       .filter(h => h.hit).sort((a, b) => a.hit!.distance - b.hit!.distance);
-    // PC: clicking a far section (or the floor) walks there; clicking it again once there explains it
-    if (FINE) {
-      const to = hits[0] ? stationSpot(hits[0].k) : ray.ray.intersectPlane(FLOOR, new THREE.Vector3());
-      if (to && (!hits[0] || Math.hypot(to.x - playerPos.x, to.z - playerPos.z) > 3)) { walkTo(to); return; }
-    }
-    if (!hits[0]) return;
+    // PC: clicking empty floor walks there; clicking a machine or station always opens it
+    if (!hits[0]) { const to = FINE && ray.ray.intersectPlane(FLOOR, new THREE.Vector3()); if (to) walkTo(to); return; }
     // a process machine explains its step; the rest of a station opens the station
     for (let o: THREE.Object3D | null = hits[0].hit!.object; o; o = o.parent) if (o.userData.step && hooks.onProcess) { hooks.onProcess(...o.userData.step as [number, number, Key]); return; }
     hooks.onStation(hits[0].k);
