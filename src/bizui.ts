@@ -224,7 +224,7 @@ type StockCol = 'sym' | 'px' | 'pe' | 'cap' | 'held';
 function stockTable(g: Game): string {
   const f = g.fin, rows = STOCKS.map(st => { const sh = f.stocks[st.sym]?.sh ?? 0, px = stockPx(g, st.sym);
     return { st, sh, px, pe: stockPE(g, st.sym), cap: stockCap(g, st.sym), held: sh * px, me: false }; });
-  if (f.ipo) { const cap = marketCap(g), yr = f.opPS * 365 / f.speed; // your own listed company, among the others
+  if (f.ipo) { const cap = marketCap(g), yr = f.opPS * 365 / SPEEDS[f.speed]; // your own listed company; f.speed is an index into SPEEDS
     rows.push({ st: { sym: g.biz.company.replace(/[^A-Za-z]/g, '').slice(0, 4).toUpperCase() || 'YOU', co: g.biz.company } as typeof STOCKS[number], sh: 0, px: f.ipo.px, pe: yr > 0 ? cap / yr : 0, cap, held: cap * f.stake, me: true }); }
   const k = stockSort.key, dir = stockSort.desc ? -1 : 1;
   rows.sort((a, b) => dir * (k === 'sym' ? a.st.sym.localeCompare(b.st.sym) : a[k] - b[k]));
