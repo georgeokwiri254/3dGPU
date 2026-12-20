@@ -258,7 +258,8 @@ export const machines = (g: Game, k: Key) => k === 'litho' ? 1 + g.up.lithoN : 1
 /** Every production section makes 1 more batch's worth per run at each level (as the GPU lines always did): the same inputs give more products. */
 export const outMul = (g: Game, k: Key) => STATIONS[k].makes ? 1 + g.up[k] + bwLvl(g, k) : 1;
 export const outCap = (g: Game, k: Key) => (12 + g.up[k] * 4) * machines(g, k) * outMul(g, k);
-export const inCap = (g: Game, k: Key) => (8 + g.up[k] * 2) * machines(g, k);
+/** Input bins grow with the output multiplier, so a section that makes x27 per run can stock enough inputs to keep running. */
+export const inCap = (g: Game, k: Key) => (8 + g.up[k] * 2) * machines(g, k) * outMul(g, k);
 export const carryCap = (g: Game) => 4 + g.up.carry * 2;
 export const walkSpeed = (g: Game) => 3.2 * (1 + g.up.speed * 0.08);
 export const workerSpeed = (g: Game) => 2.2 * (1 + g.up.wspeed * 0.1);
