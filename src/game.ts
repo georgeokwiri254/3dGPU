@@ -257,7 +257,7 @@ export const consumer = (g: Game, it: Item): Key | null => KEYS.find(k => unlock
 /** Every unlocked station that uses this item: carriers take turns between them (cards go to the data centre, the AI lab and the PC line). */
 export const consumers = (g: Game, it: Item): Key[] => KEYS.filter(k => k !== 'warehouse' && unlocked(g, k) && STATIONS[k].needs[it]);
 /** Warehouse: holds surplus finished products until online orders take them. */
-export const whCap = (g: Game) => 40 + 30 * g.up.warehouse;
+export const whCap = (g: Game) => 250 + 200 * g.up.warehouse;
 export const whStock = (g: Game) => Object.values(g.st.warehouse.inbox).reduce((a, n) => a + (n ?? 0), 0);
 /** How short a station is of an item: 1 = empty inbox, 0 = full. The data centre and lab always want cards: whichever has fewer is shorter. */
 export const shortage = (g: Game, k: Key, it: Item) => k === 'warehouse' ? 1 - Math.min(1, whStock(g) / whCap(g)) : !STATIONS[k].makes ? 0.25 + 0.8 * (1 - (k === 'lab' ? g.lab : g.dc) / (g.dc + g.lab + 1)) : 1 - Math.min(1, (g.st[k].inbox[it] ?? 0) / inCap(g, k));

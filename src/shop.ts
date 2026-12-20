@@ -1,6 +1,6 @@
 // Online store: sell finished products straight to customers. Orders pull stock from the section that makes the item,
 // at a direct-to-consumer premium (no retailer cut), minus shipping for physical goods. No hauling to the dock needed.
-import { ITEMS, STATIONS, KEYS, UPGRADES, unlocked, price, sellItem, fmt, consumers, inCap, outCap, upCost, buyUpgrade, type Game, type Item, type Key } from './game.ts';
+import { ITEMS, STATIONS, KEYS, UPGRADES, unlocked, price, sellItem, fmt, consumers, inCap, outCap, upCost, buyUpgrade, whCap, whStock, type Game, type Item, type Key } from './game.ts';
 import { book } from './finance.ts';
 import { SUBS, SUB_MAX, subCost, buySub, subLvl } from './biz.ts';
 
@@ -93,6 +93,10 @@ export function storePlan(g: Game, left: number): { text: string; why: string; a
       if (m > MARKUP + 0.001) out.push({ text: `Cut the online ${name} price to ×${Math.max(MARKUP, m - 0.1).toFixed(2)}`, why: 'Stock is piling up: a lower price brings back buyers.', act: ['price', it, Math.round(Math.max(MARKUP, m - 0.1) * 100) / 100] });
       else piling ||= name;
     }
+  }
+  if (unlocked(g, 'warehouse') && whStock(g) >= whCap(g) * 0.9 && g.up.warehouse < UPGRADES.warehouse.max && upCost(g, 'warehouse') <= left) {
+    left -= upCost(g, 'warehouse');
+    out.push({ text: `Add warehouse racking (${whCap(g) + 200} slots)`, why: `The warehouse is ${Math.round(whStock(g) / whCap(g) * 100)}% full: surplus would go to the dock at a lower price. Costs $${fmt(upCost(g, 'warehouse'))}.`, act: ['up', 'warehouse'] });
   }
   if (piling && s.lvl < MAX_LVL && siteCost(s) <= left) out.push({ text: `Upgrade the online store to ${LEVELS[s.lvl + 1]}`, why: `${piling} is piling up unsold: a bigger store takes more orders. Costs $${fmt(siteCost(s))}.`, act: ['site'] });
   else if (piling && s.ads < MAX_LVL && adsCost(s) <= left) out.push({ text: `Run online ads (level ${s.ads + 1})`, why: `${piling} is piling up unsold: ads bring more orders. Costs $${fmt(adsCost(s))}.`, act: ['ads'] });
