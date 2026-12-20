@@ -193,12 +193,12 @@ document.querySelector('#gpuView .views')!.addEventListener('click', e => {
   document.querySelectorAll('#gpuView [data-view]').forEach(x => x.classList.toggle('on', x === b));
 });
 
-const GENERAL: Up[] = ['carry', 'speed', 'workers', 'wspeed', 'wcarry'], ROBOTICS: Up[] = ['bots', 'botsw'];
+const GENERAL: Up[] = ['carry', 'speed'], ROBOTICS: Up[] = ['bots', 'botsw'];
 const DESC: Record<Up, string> = {
   arch: 'Faster photomasks, more engineers', wafers: 'Faster wafer deliveries', litho: '+1x wafers per exposure, faster', lithoN: 'Another scanner beside the first: one more wafer every cycle',
   dicer: '+1x GPU chips per wafer, and faster', assembly: '+1x graphics cards per run, and faster', dc: '+15% data centre income', cpufab: 'Faster CPU production', mcufab: 'Faster microcontroller production', socfab: 'Faster phone chip production', mobo: 'Faster motherboard production', pcline: 'Faster gaming PC assembly', robots: 'Faster humanoid assembly', lab: '+20% research points', qfab: 'Faster quantum computer builds', xr: 'Faster AR glasses assembly', net: 'Faster network switch builds', auto: 'Faster self-driving computer builds', soft: 'More software licences, faster', stream: 'More streaming subscribers per rack', memfab: 'More memory chips, and a bigger boost to your GPUs', equip: 'More tools, and a bigger boost to your fabs', eda: 'More licences, and more research points', games: 'More games, and more graphics card and PC sales', enginefab: 'Faster rocket engine production', boosterfab: 'Faster booster production', satfab: 'Faster satellite production', launch: 'More launches and subscribers', neuro: 'Faster brain implant production', bionics: 'Faster bionic limb production', secops: 'More cybersecurity customers', biotech: 'More medicines found', phonefab: 'More smartphones', laptopline: 'More laptops', dronefab: 'More drones', serverfab: 'More AI server racks', solarfab: 'More solar panels', batteryfab: 'More battery packs', reactor: 'More reactors', robotaxi: 'More robotaxi rides', warehouse: '+200 storage slots for products waiting for online orders',
   carry: 'Carry more items', speed: 'Walk faster', workers: 'Workers carry items for you', wspeed: 'Workers walk faster and carry more', wcarry: 'Each worker carries 2 more items',
-  bots: 'Autonomous floor robots that carry items between stations', botsw: 'Fleet software: robots drive faster and carry 2 more items',
+  bots: 'Autonomous floor robots that carry up to ' + 20 + ' items between stations (the only haulers on the floor)', botsw: 'Fleet software: robots drive 10% faster and carry 5 more items',
 };
 function lithoNote() {
   const t = lithoTier(game), next = LITHO_TIERS[t + 1];

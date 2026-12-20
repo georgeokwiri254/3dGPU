@@ -214,8 +214,9 @@ export function newGame(): Game {
 }
 /** Fill in anything a save from an older version lacks. */
 export const loadGame = (saved: Partial<Game>): Game => {
-  const g = newGame();
-  return { ...g, ...saved, st: { ...g.st, ...saved.st }, res: { ...g.res, ...saved.res }, up: { ...g.up, ...saved.up }, biz: actOnOwn({ ...g.biz, ...saved.biz }), shop: { ...g.shop, ...saved.shop }, fin: { ...g.fin, ...saved.fin, lastEarned: saved.earned ?? 0 } };
+  const g = newGame(), up = { ...g.up, ...saved.up };
+  if (up.workers) { up.bots = Math.min(UPGRADES.bots.max, up.bots + 2 * up.workers); up.workers = 0; } // human haulers retired: each becomes two robots
+  return { ...g, ...saved, up, st: { ...g.st, ...saved.st }, res: { ...g.res, ...saved.res }, biz: actOnOwn({ ...g.biz, ...saved.biz }), shop: { ...g.shop, ...saved.shop }, fin: { ...g.fin, ...saved.fin, lastEarned: saved.earned ?? 0 } };
 };
 
 /** Real GPU design phases. The Architecture lab upgrade level moves the project through them (2 levels a phase). */
@@ -290,10 +291,11 @@ const resPrice = (g: Game, it: Item) => (PRICE_TRACKS[it] ?? []).reduce((m, t) =
 export const basePrice = (g: Game, it: Item) => ITEMS[it].price * nodeMult(g, it) * resPrice(g, it);
 export const price = (g: Game, it: Item) => Math.round(basePrice(g, it) * saleMult(g, it));
 export const botSpeed = (g: Game) => 3.4 * (1 + g.up.botsw * 0.1);
-export const botCap = (g: Game) => 8 + g.up.botsw * 3;
+/** Items a robot carries: 20, plus 5 a fleet-control level (120 at the top). */
+export const botCap = (g: Game) => 20 + g.up.botsw * 5;
 /** Upgrades for stations in locked zones are hidden; hiring is capped by how many stations there are to staff. */
-export const upAvailable = (g: Game, u: Up) => u in STATIONS ? unlocked(g, u as Key) : u === 'lithoN' ? unlocked(g, 'litho') : u === 'workers' ? g.up.workers < Math.min(UPGRADES.workers.max, g.zone + 2)
-  : u === 'bots' ? g.zone >= 1 && g.up.bots < Math.min(UPGRADES.bots.max, BOTS_PER * KEYS.filter(k => unlocked(g, k)).length) : u === 'botsw' ? g.up.bots > 0 : u === 'wcarry' ? g.up.workers > 0 : true;
+export const upAvailable = (g: Game, u: Up) => u in STATIONS ? unlocked(g, u as Key) : u === 'lithoN' ? unlocked(g, 'litho') : u === 'workers' || u === 'wspeed' || u === 'wcarry' ? false // only robots on the floor now
+  : u === 'bots' ? g.up.bots < Math.min(UPGRADES.bots.max, BOTS_PER * KEYS.filter(k => unlocked(g, k)).length) : u === 'botsw' ? g.up.bots > 0 : true;
 
 /** The unlocked station that uses this item (the next step in the chain), if any. */
 export const consumer = (g: Game, it: Item): Key | null => KEYS.find(k => unlocked(g, k) && STATIONS[k].needs[it]) ?? null;

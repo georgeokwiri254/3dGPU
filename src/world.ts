@@ -658,7 +658,7 @@ export function createWorld(container: HTMLElement, game: Game, hooks: WorldHook
   const engineers: Person[] = [];
   const ENGINEER_SPOTS = [V(-8.6, -2.1)];
   function syncEngineers() {
-    const want = 1;
+    const want = 0; // only robots on the floor
     while (model && engineers.length < want) {
       const p = makePerson(staffLook(engineers.length + 3, CYAN));
       if (!p) break;
@@ -710,7 +710,7 @@ export function createWorld(container: HTMLElement, game: Game, hooks: WorldHook
   }
   function syncWorkers() {
     const count = (bot: boolean) => workers.filter(w => !!w.bot === bot).length;
-    while (model && count(false) < game.up.workers) {
+    while (model && count(false) < 0) { // shortcut: human haulers retired; the code stays for the worker model
       const p = makePerson(staffLook(count(false) + 11, [ACID, GOLD, MAG, CYAN][count(false) % 4]));
       if (!p) break;
       addCarrier(p, false, count(false));

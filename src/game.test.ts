@@ -82,9 +82,9 @@ assert.equal(loadGame({ cash: 5 }).st.dc.out, 0);
 // architecture phases follow the lab level
 const p = newGame();
 assert.equal(archPhase(p), 0); p.up.arch = 5; assert.equal(archPhase(p), 2); p.up.arch = 10; assert.equal(archPhase(p), 4);
-// robots unlock with chip manufacturing; lithography tiers raise chip prices
+// robots from the start (no human haulers); lithography tiers raise chip prices
 const r = newGame(); r.cash = 1e9;
-assert.ok(!buyUpgrade(r, 'bots')); r.zone = 1; assert.ok(buyUpgrade(r, 'bots')); assert.ok(buyUpgrade(r, 'botsw'));
+assert.ok(!buyUpgrade(r, 'botsw')); assert.ok(!buyUpgrade(r, 'workers')); assert.ok(buyUpgrade(r, 'bots')); assert.ok(buyUpgrade(r, 'botsw')); r.zone = 1;
 assert.equal(lithoTier(r), 0); const chip0 = basePrice(r, 'chip');
 r.up.litho = 6; assert.equal(lithoTier(r), 2); assert.equal(basePrice(r, 'chip'), chip0 * 1.5); assert.ok(price(r, 'chip') > chip0);
 r.up.litho = 11; assert.equal(lithoTier(r), 3); assert.equal(price(r, 'mask'), Math.round(25 * saleMult(r, 'mask')));
@@ -96,12 +96,10 @@ const steps = ROADMAP.flatMap(r => r.steps);
 assert.ok(steps.every(x => ['in', 'part', 'todo'].includes(x.s)));
 assert.equal(steps.find(x => x.name.startsWith('HBM research'))?.s, 'in');
 
-// worker carry capacity: needs a hired worker, then adds 2 items a level
-import { workerCap, dcIncome } from './game.ts';
-const wc = newGame(); wc.cash = 1e6; wc.zone = 1;
-assert.ok(!buyUpgrade(wc, 'wcarry'));
-assert.ok(buyUpgrade(wc, 'workers'));
-const cap0 = workerCap(wc); assert.ok(buyUpgrade(wc, 'wcarry')); assert.equal(workerCap(wc), cap0 + 2);
+// robots carry 20 items, +5 a fleet-control level; old saves turn each hired worker into two robots
+import { dcIncome } from './game.ts';
+const wc = newGame(); wc.cash = 1e6; wc.up.bots = 1; assert.equal(botCap(wc), 20); assert.ok(buyUpgrade(wc, 'botsw')); assert.equal(botCap(wc), 25);
+{ const old = loadGame({ up: { workers: 6, bots: 10 } } as never); assert.equal(old.up.bots, 22); assert.equal(old.up.workers, 0); }
 
 // the data centre has no card limit, and its rent follows the compute rental price
 const dcg = newGame(); dcg.zone = 4;
@@ -145,11 +143,11 @@ lg.st.litho.inbox = { mask: 5, wafer: 5 }; tick(lg, 3.01);
 assert.equal(lg.st.litho.out, 3); assert.deepEqual(lg.st.litho.inbox, { mask: 2, wafer: 2 });
 lg.st.litho.inbox = { mask: 1, wafer: 4 }; tick(lg, 3.01); assert.equal(lg.st.litho.out, 4); // limited by masks
 
-// robot fleet: up to 5 robots per open section (at least 2 each), fleet control adds 3 carry per level
+// robot fleet: up to 5 robots per open section (at least 2 each), fleet control adds 5 carry per level
 const rb = newGame(); rb.zone = 8; rb.cash = 1e12;
 while (buyUpgrade(rb, 'bots'));
 assert.equal(rb.up.bots, 5 * KEYS.filter(k => STATIONS[k].zone <= 8).length);
-const bc0 = botCap(rb); assert.ok(buyUpgrade(rb, 'botsw')); assert.equal(botCap(rb), bc0 + 3);
+const bc0 = botCap(rb); assert.ok(buyUpgrade(rb, 'botsw')); assert.equal(botCap(rb), bc0 + 5);
 
 // market: shares add up to 1; a lower price wins more buyers; a better brand earns more per sale
 import { bestJob, neediest, dcGross } from './game.ts';
