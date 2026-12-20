@@ -1,4 +1,4 @@
-/** Real-world manufacturing processes, step by step, shown in the "How it's made" screen. Data only. */
+﻿/** Real-world manufacturing processes, step by step, shown in the "How it's made" screen. Data only. */
 export const PROCESSES: { name: string; intro: string; steps: [string, string, string][] }[] = [
   { name: '1. Silicon wafer', intro: 'Every chip starts as sand. The wafer must be 99.999999999% pure silicon in one perfect crystal.', steps: [
     ['Quartz to silicon', 'Quartz (SiO₂) is melted with carbon in an arc furnace at ~2,000 °C: metallurgical silicon, about 98% pure.', 'arcFurnace'],
@@ -278,6 +278,70 @@ export const PROCESSES: { name: string; intro: string; steps: [string, string, s
     ['Approval', 'Regulators approve it for patients.', 'signoff'],
     ['Manufacture', 'Factories make it by the million and ship it to pharmacies.', 'boxed'],
   ] },
+  { name: '33. Smartphone assembly', intro: 'A phone is a phone chip, memory and a dozen microcontrollers on a tiny board, sealed in glass and aluminium.', steps: [
+    ['Logic board', 'Phone chip and memory are stacked package-on-package and soldered on.', 'phoneBoard'],
+    ['Reflow', 'The board passes through a reflow oven.', 'reflow'],
+    ['Display and cameras', 'OLED screen, camera modules and battery are fitted.', 'smt'],
+    ['Seal', 'The glass back is glued on: water resistant.', 'lamination'],
+    ['Test', 'Radios, cameras, screen and water seal are tested.', 'tempChamber'],
+    ['Box', 'Flashed with software, boxed and shipped.', 'boxed'],
+  ] },
+  { name: '34. AI laptop line', intro: 'Laptops pack a CPU with a neural engine, memory and a battery into a thin case.', steps: [
+    ['Mainboard', 'CPU and memory go onto the motherboard.', 'smtMobo'],
+    ['Case', 'The aluminium case is machined from a block.', 'drill'],
+    ['Assemble', 'Board, battery, screen and keyboard are fitted.', 'pc3'],
+    ['Burn-in', 'Every laptop runs stress tests for hours.', 'burnin'],
+    ['Software', 'The operating system and AI features are installed.', 'firmware'],
+    ['Box', 'Packed and shipped to shops.', 'boxed'],
+  ] },
+  { name: '35. Drone factory', intro: 'Drones fly on a phone chip with cameras, GPS and a microcontroller for each motor.', steps: [
+    ['Flight board', 'Phone chip and motor controllers are soldered on.', 'smt'],
+    ['Frame', 'Carbon frame and arms are assembled.', 'robotAssembly'],
+    ['Motors', 'Brushless motors and propellers are fitted.', 'robotMotors'],
+    ['Sensors', 'Cameras, GPS and obstacle sensors are calibrated.', 'robotSensors'],
+    ['Test flight', 'Each drone flies a test pattern.', 'robotTest'],
+    ['Ship', 'Boxed with batteries and controller.', 'boxed'],
+  ] },
+  { name: '36. AI server racks', intro: 'An AI rack joins dozens of GPUs, CPUs and network switches into one liquid-cooled machine.', steps: [
+    ['GPU trays', 'Graphics cards and CPUs go into compute trays.', 'sxm'],
+    ['Cold plates', 'Liquid cooling plates are fitted on every chip.', 'coolerExploded'],
+    ['Rack', 'Trays slide into the rack with power shelves.', 'rack'],
+    ['Network', 'Switches and cables join every GPU.', 'cluster'],
+    ['Burn-in', 'The whole rack runs at full power for days.', 'burnin'],
+    ['Ship', 'The rack ships in a crate, ready to plug in.', 'deploy'],
+  ] },
+  { name: '37. Solar panel factory', intro: 'Solar cells are made from silicon wafers, wired together and sealed under glass.', steps: [
+    ['Texture', 'Wafers are etched to trap more light.', 'epi'],
+    ['Diffuse', 'Phosphorus makes the junction that turns light into current.', 'wells'],
+    ['Print contacts', 'Silver lines are screen-printed on each cell.', 'pads'],
+    ['String', 'Cells are soldered into strings.', 'reflow'],
+    ['Laminate', 'Strings are sealed between glass and backsheet.', 'lamination'],
+    ['Flash test', 'A light flash measures each panel.', 'metrology'],
+  ] },
+  { name: '38. Battery gigafactory', intro: 'Battery cells are coated, rolled, filled and charged, then packed with a management chip.', steps: [
+    ['Coat electrodes', 'Cathode and anode paste is coated onto metal foil.', 'epi'],
+    ['Wind cells', 'Electrodes and separators are rolled into cells.', 'wireSaw'],
+    ['Fill and seal', 'Electrolyte goes in and the cell is sealed.', 'underfill'],
+    ['Formation', 'Each cell is charged for the first time and aged.', 'tempChamber'],
+    ['Pack', 'Cells, cooling and a management microcontroller go into a pack.', 'robotBattery'],
+    ['Test', 'Every pack is charged and checked.', 'probe'],
+  ] },
+  { name: '39. Small modular reactors', intro: 'Small reactors are built in a factory and shipped to power AI data centres.', steps: [
+    ['Pressure vessel', 'The steel vessel is forged and welded.', 'arcFurnace'],
+    ['Core', 'Fuel assemblies and control rods are made.', 'czochralski'],
+    ['Control systems', 'CPUs and microcontrollers run the safety systems.', 'qControl'],
+    ['Assemble module', 'The reactor module is assembled in the factory.', 'robotAssembly'],
+    ['Safety tests', 'Regulators check every system.', 'signoff'],
+    ['Ship', 'The module ships by truck or barge.', 'deploy'],
+  ] },
+  { name: '40. Robotaxi fleet', intro: 'Driverless cars carry riders: a self-driving computer, a battery and a fleet control room.', steps: [
+    ['Fit computer', 'The self-driving computer and sensors go into each car.', 'sd'],
+    ['Fit battery', 'The battery pack goes in the floor.', 'robotBattery'],
+    ['Map the city', 'Cars map every street in detail.', 'dataPipeline'],
+    ['Safety driving', 'Millions of test miles before riders board.', 'robotSim'],
+    ['Launch rides', 'Riders book in an app and the car arrives.', 'deploy'],
+    ['Fleet control', 'A control room watches every car.', 'desks'],
+  ] },
 ];
 
 import type { Key } from './game.ts';
@@ -335,6 +399,14 @@ export const STATION_INFO: Record<Key, { does: string; real: string; proc: numbe
   neuro: { proc: 28, does: 'Makes brain-computer implants from AI chips and microcontrollers.', real: 'Neuralink, Synchron and Blackrock Neurotech implants let paralysed people control computers by thought.' },
   bionics: { proc: 29, does: 'Makes bionic limbs and exoskeletons from CPUs and microcontrollers.', real: 'Össur and Ottobock powered limbs read muscle signals; Ekso exoskeletons help people walk again.' },
   secops: { proc: 30, does: 'Sells cybersecurity subscriptions to businesses.', real: 'CrowdStrike, Palo Alto Networks, Fortinet and Zscaler protect companies with AI-driven threat detection.' },
+  phonefab: { proc: 32, does: 'Builds smartphones from phone chips, memory and microcontrollers.', real: 'Apple, Samsung and Xiaomi sell over a billion phones a year; Foxconn assembles most iPhones.' },
+  laptopline: { proc: 33, does: 'Builds AI laptops from CPUs, motherboards and memory.', real: 'Lenovo, HP, Dell and Apple sell about 180 million laptops a year; new ones run AI on a built-in neural engine.' },
+  dronefab: { proc: 34, does: 'Builds drones from phone chips and microcontrollers.', real: 'DJI makes most of the world’s drones; farms, film crews, delivery firms and armies all use them.' },
+  serverfab: { proc: 35, does: 'Builds AI server racks from graphics cards, CPUs and network switches.', real: 'NVIDIA GB300 NVL72 racks join 72 GPUs with liquid cooling; Dell, Supermicro and Foxconn build them for the clouds.' },
+  solarfab: { proc: 36, does: 'Turns silicon wafers into solar panels.', real: 'LONGi, Jinko and Trina make most of the world’s panels from the same silicon wafers chips use.' },
+  batteryfab: { proc: 37, does: 'Makes battery packs for cars and power grids.', real: 'CATL and BYD make most of the world’s batteries; Tesla Megapacks store power for data centres.' },
+  reactor: { proc: 38, does: 'Builds small nuclear reactors from CPUs, microcontrollers and chip-making tools.', real: 'GE Vernova Hitachi, NuScale and TerraPower are building small reactors; tech giants have signed deals to power AI data centres with them.' },
+  robotaxi: { proc: 39, does: 'Runs a driverless taxi fleet from self-driving computers and batteries.', real: 'Waymo gives hundreds of thousands of paid rides a week; Tesla, Baidu and Zoox run robotaxis too.' },
   biotech: { proc: 31, does: 'Finds medicines with AI and sells them.', real: 'Amgen, Gilead, Vertex and Regeneron are big Nasdaq biotechs; AlphaFold-style models now speed up finding drugs.' },
   xr: { proc: 15, does: 'Makes AR smart glasses from phone chips and microcontrollers.',
     real: 'Waveguide lenses and microLED projectors make a see-through display; a phone-class chip runs AI and graphics; microcontrollers run the cameras and sensors. Each pair is optically calibrated before boxing.' },

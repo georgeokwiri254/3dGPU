@@ -39,6 +39,14 @@ export const RIVALS: Partial<Record<Seg, Rival[]>> = {
   bionic: [R('Össur', 'Proprio & i-Limb', 85, 1.1, 1.1, 0.6), R('Ottobock', 'Genium & bebionic', 88, 1.2, 1.1, 0.6), R('Ekso Bionics', 'EksoNR exoskeleton', 65, 1, 1, 0.4), R('Open Bionics', 'Hero Arm', 60, 0.6, 1, 0.5), R('Sarcos', 'Guardian XO', 55, 1.3, 1, 0.3)],
   cyber: [R('Microsoft', 'Defender & Sentinel', 92, 0.9, 1, 0.8), R('Palo Alto Networks', 'Cortex & Prisma', 90, 1.2, 1.1, 0.8), R('CrowdStrike', 'Falcon', 88, 1.2, 1.1, 0.8), R('Fortinet', 'FortiGate', 82, 0.9, 1, 0.7), R('Zscaler', 'Zero Trust Exchange', 78, 1.1, 1.05, 0.6)],
   drug: [R('Amgen', 'Biologics', 88, 1.2, 1.05, 0.7), R('Gilead', 'Antivirals', 85, 1.2, 1, 0.7), R('Vertex', 'Cystic fibrosis drugs', 82, 1.5, 1.15, 0.5), R('Regeneron', 'Antibodies', 84, 1.3, 1.1, 0.6), R('Moderna', 'mRNA medicines', 78, 1, 1.05, 0.7), R('Isomorphic Labs', 'AlphaFold drugs', 60, 1, 1.2, 0.3)],
+  phone: [R('Apple', 'iPhone 17 Pro', 97, 1.4, 1.2, 0.9), R('Samsung', 'Galaxy S25 Ultra', 90, 1.1, 1.1, 0.9), R('Google', 'Pixel 10', 78, 1, 1.05, 0.6), R('Xiaomi', 'Xiaomi 15', 75, 0.6, 0.95, 0.7), R('Huawei', 'Pura 80', 72, 0.9, 1, 0.6)],
+  laptop: [R('Apple', 'MacBook Pro M5', 95, 1.5, 1.2, 0.8), R('Lenovo', 'ThinkPad & Legion', 85, 1, 1, 0.8), R('HP', 'OmniBook & OMEN', 80, 0.95, 0.95, 0.8), R('Dell', 'XPS & Alienware', 82, 1.1, 1, 0.7), R('ASUS', 'ROG Zephyrus', 75, 1.05, 1.05, 0.6)],
+  drone: [R('DJI', 'Mavic 4 & Agras', 95, 1, 1.2, 0.8), R('Skydio', 'X10', 70, 1.5, 1.1, 0.5), R('Autel Robotics', 'EVO Max', 60, 0.8, 1, 0.5), R('Parrot', 'Anafi', 55, 1.1, 0.95, 0.4), R('Zipline', 'Delivery drones', 65, 1.2, 1.05, 0.4)],
+  rack: [R('NVIDIA', 'GB300 NVL72', 98, 1.3, 1.25, 0.8), R('Dell', 'PowerEdge XE', 85, 1, 1.05, 0.8), R('HPE', 'Cray supercomputers', 82, 1.1, 1.05, 0.6), R('Supermicro', 'AI SuperClusters', 78, 0.9, 1, 0.7), R('Foxconn', 'Rack assembly', 60, 0.75, 0.95, 0.3)],
+  solar: [R('LONGi', 'Hi-MO 9', 85, 0.9, 1.1, 0.6), R('JinkoSolar', 'Tiger Neo', 84, 0.85, 1.05, 0.6), R('Trina Solar', 'Vertex N', 80, 0.85, 1, 0.6), R('First Solar', 'Series 7 thin film', 75, 1.1, 1, 0.5), R('Canadian Solar', 'TOPBiHiKu', 70, 0.9, 0.95, 0.5)],
+  battery: [R('CATL', 'Qilin & Shenxing', 95, 0.95, 1.15, 0.6), R('BYD', 'Blade battery', 90, 0.9, 1.1, 0.7), R('Tesla', 'Megapack & 4680', 88, 1.1, 1.05, 0.7), R('LG Energy Solution', 'EV cells', 82, 1, 1, 0.6), R('Panasonic', 'Cylindrical cells', 80, 1.05, 1.05, 0.5)],
+  smr: [R('GE Vernova Hitachi', 'BWRX-300', 80, 1, 1.05, 0.5), R('NuScale', 'VOYGR', 70, 1.2, 1, 0.5), R('TerraPower', 'Natrium', 75, 1.2, 1.1, 0.5), R('Rolls-Royce SMR', 'SMR 470 MW', 72, 1.1, 1, 0.4), R('X-energy', 'Xe-100', 62, 1.1, 1, 0.3), R('Kairos Power', 'Hermes', 60, 1, 1.05, 0.3)],
+  ride: [R('Waymo', 'Waymo One', 92, 1.1, 1.2, 0.7), R('Tesla', 'Robotaxi', 85, 0.8, 1, 0.9), R('Baidu', 'Apollo Go', 80, 0.6, 1, 0.6), R('Zoox', 'Zoox robotaxi', 65, 1, 1, 0.4), R('Pony.ai', 'PonyPilot', 62, 0.7, 0.95, 0.4)],
   compute: [R('AWS', 'EC2 P6 (B200)', 95, 1.2, 1, 0.8), R('Microsoft Azure', 'ND GB200 v6', 90, 1.15, 1, 0.8), R('Google Cloud', 'A4 VMs + TPUs', 86, 1.1, 1.05, 0.7), R('CoreWeave', 'GB200 NVL72 cloud', 70, 0.9, 1.05, 0.5), R('Oracle', 'OCI Supercluster', 66, 0.85, 1, 0.5)],
   ai: [R('OpenAI', 'GPT-5', 97, 1.2, 1.05, 0.9), R('Google', 'Gemini 2.5 Pro', 92, 1, 1.03, 0.8), R('Anthropic', 'Claude Opus', 90, 1.2, 1.05, 0.6), R('xAI', 'Grok 4', 75, 1, 1, 0.7), R('DeepSeek', 'DeepSeek-R1 (open)', 70, 0.3, 0.95, 0.3), R('Meta', 'Llama 4 (open)', 80, 0.3, 0.92, 0.5)],
 };
@@ -206,6 +214,30 @@ export const SUBS: Record<Key, Sub[]> = {
   biotech: [S('fold', 'speed', 'Protein models', 'AI predicts protein shapes and finds drug candidates fast.'),
     S('trials', 'yield', 'Smarter trials', 'AI picks the right patients: more drugs pass their trials.'),
     S('mfg', 'cost', 'Contract manufacturing', 'Cheaper production of each approved medicine.')],
+  phonefab: [S('line', 'speed', 'Automated assembly', 'Robots fit screens and cameras: more phones an hour.'),
+    S('qa', 'yield', 'Drop and water testing', 'Every phone is tested before it ships: fewer returns.'),
+    S('oled', 'cost', 'Own OLED displays', 'Make your own screens instead of buying them.')],
+  laptopline: [S('cnc', 'speed', 'CNC unibody cases', 'Machine each aluminium case from one block: faster builds.'),
+    S('burn', 'yield', 'Battery and burn-in tests', 'Catch weak batteries and boards before customers do.'),
+    S('odm', 'cost', 'Contract manufacturers', 'Partners in Taiwan and China build the volume models for less.')],
+  dronefab: [S('arms', 'speed', 'Automated arm assembly', 'Robots fit motors and propellers.'),
+    S('fly', 'yield', 'Flight testing', 'Every drone flies a test pattern before it ships.'),
+    S('carbon', 'cost', 'Own carbon frames', 'Mould your own carbon-fibre frames.')],
+  serverfab: [S('rackline', 'speed', 'Rack integration line', 'Build and cable whole racks on a moving line.'),
+    S('liquid', 'yield', 'Liquid cooling tests', 'Every rack is pressure-tested and burned in at full power.'),
+    S('shelf', 'cost', 'Own power shelves', 'Design your own power supplies and busbars.')],
+  solarfab: [S('cells', 'speed', 'Faster cell lines', 'More cells a minute from each line.'),
+    S('el', 'yield', 'EL inspection', 'Electroluminescence cameras spot cracked cells.'),
+    S('poly', 'cost', 'Own polysilicon', 'Refine your own silicon instead of buying it.')],
+  batteryfab: [S('dry', 'speed', 'Dry electrode coating', 'Coat electrodes without slow drying ovens.'),
+    S('form', 'yield', 'Formation and ageing', 'Charge and age every cell to weed out bad ones.'),
+    S('lfp', 'cost', 'LFP chemistry', 'Iron-phosphate cells need no costly nickel or cobalt.')],
+  reactor: [S('module', 'speed', 'Factory-built modules', 'Build reactor modules on a line and ship them by truck.'),
+    S('passive', 'yield', 'Passive safety tests', 'Prove the reactor cools itself with no power: faster approval.'),
+    S('fuel', 'cost', 'Fuel supply deals', 'Long contracts for enriched uranium fuel.')],
+  robotaxi: [S('depot', 'speed', 'Charging depots', 'Cars charge and get cleaned automatically between rides.'),
+    S('remote', 'yield', 'Remote assistance', 'People help stuck cars from a control room: fewer cancelled rides.'),
+    S('maint', 'cost', 'Fleet maintenance AI', 'Predict repairs before cars break down.')],
   games: [S('eng', 'speed', 'Game engine', 'Your own engine with path tracing ships games faster.'),
     S('qa', 'yield', 'Playtesting', 'Thousands of testers find bugs before launch.'),
     S('pub', 'cost', 'Publishing deals', 'Cheaper store fees and marketing for each game.')],
@@ -302,6 +334,14 @@ function techQuality(g: Game, s: Seg): number {
     case 'bionic': return 0.7 + 0.08 * r.robot;
     case 'cyber': return 0.75 + 0.06 * r.sw + 0.04 * r.model;
     case 'drug': return 0.7 + 0.06 * r.model + 0.04 * r.quantum;
+    case 'phone': return 0.7 + 0.06 * r.mobile + 0.04 * r.os;
+    case 'laptop': return 0.75 + 0.05 * r.cpu + 0.04 * r.systems;
+    case 'drone': return 0.7 + 0.06 * r.auto + 0.04 * r.mobile;
+    case 'rack': return 0.7 + 0.05 * (r.gpu + r.systems) + 0.03 * r.net;
+    case 'solar': return 0.75 + 0.05 * r.energy + 0.03 * r.fab;
+    case 'battery': return 0.7 + 0.07 * r.energy;
+    case 'smr': return 0.7 + 0.07 * r.energy + 0.02 * r.future;
+    case 'ride': return 0.7 + 0.06 * r.auto + 0.04 * r.model;
     case 'cpu': return 0.7 + 0.08 * r.cpu + 0.05 * L + 0.1 * synergy(g, 'equip'); // your own fab tools
     case 'mobo': case 'pc': return 0.75 + 0.05 * r.cpu + 0.03 * r.gpu;
     case 'soc': case 'pwafer': return 0.75 + 0.08 * L + 0.1 * synergy(g, 'equip');
@@ -356,6 +396,8 @@ export const SEG_TRACKS: Partial<Record<Seg, Track[]>> = {
   switch: ['sw', 'future', 'net', 'asic'], carai: ['robot', 'model', 'gpu', 'auto', 'asic'], app: ['sw', 'model', 'os', 'apps', 'data', 'devtools'], gamepass: ['gpu', 'sw', 'games', 'apps'],
   dram: ['hbm', 'mem'], tool: ['fab', 'equip'], edalic: ['sw', 'gpu', 'eda', 'devtools'], game: ['gpu', 'sw', 'games', 'devtools'],
   engine: ['robot', 'future', 'space'], booster: ['robot', 'future', 'space'], sat: ['sw', 'future', 'space'], satnet: ['sw', 'future', 'space'], implant: ['future', 'model', 'bio'], bionic: ['robot', 'bio'], cyber: ['sw', 'model', 'security'], drug: ['model', 'quantum', 'bio'],
+  phone: ['mobile', 'os', 'fab'], laptop: ['cpu', 'systems', 'os'], drone: ['auto', 'mobile', 'robot'], rack: ['gpu', 'systems', 'net', 'hbm'],
+  solar: ['energy', 'fab'], battery: ['energy'], smr: ['energy', 'future'], ride: ['auto', 'model', 'robot'],
 };
 export const knowCap = (g: Game, s: Seg) => KNOW_MAX + 10 * (SEG_TRACKS[s] ?? []).reduce((a, t) => a + g.res[t], 0);
 export const addKnow = (g: Game, it: Seg, v: number) => { (g.biz.know ??= {})[it] = Math.min(knowCap(g, it), knowOf(g, it) + v); };
@@ -408,6 +450,10 @@ export const MARKET: Partial<Record<Item, { b: number; u: number; gr: number; wh
   sat: { b: 20, u: 3000, gr: 0.15, who: 'telecom, Earth-imaging and defence' }, satnet: { b: 15, u: 6e6, gr: 0.6, who: 'homes, ships, planes and remote areas' },
   implant: { b: 2, u: 2e4, gr: 0.3, who: 'patients with paralysis' }, bionic: { b: 3, u: 5e5, gr: 0.12, who: 'amputees, hospitals and factories' },
   cyber: { b: 210, u: 3e8, gr: 0.12, who: 'every business' }, drug: { b: 300, u: 1e9, gr: 0.06, who: 'patients and hospitals' },
+  phone: { b: 500, u: 1.2e9, gr: 0.03, who: 'nearly everyone' }, laptop: { b: 150, u: 1.8e8, gr: 0.03, who: 'students, workers and gamers' },
+  drone: { b: 40, u: 1e7, gr: 0.15, who: 'farmers, filmmakers, delivery and defence' }, rack: { b: 250, u: 8e5, gr: 0.6, who: 'cloud and AI companies' },
+  solar: { b: 120, u: 8e8, gr: 0.2, who: 'utilities, homes and data centres' }, battery: { b: 140, u: 2e7, gr: 0.25, who: 'car makers and power grids' },
+  smr: { b: 5, u: 20, gr: 0.4, who: 'utilities and AI data centres' }, ride: { b: 3, u: 2e6, gr: 0.9, who: 'city riders' },
 };
 /** Size of a world market this year, as a multiple of its 2025 size: real growth to 2025, then 6% a year up to 2.5x (the world has only so many buyers). */
 export const marketGrowth = (g: Game, it: Item) => { const m = MARKET[it]!, y = 2017 + g.fin.day / 365; return (1 + m.gr) ** (Math.min(y, 2025) - 2025) * Math.min(2.5, 1.06 ** Math.max(0, y - 2025)); };
@@ -427,6 +473,8 @@ export const EVENTS: { t: string; m: Partial<Record<Item | 'all', number>> }[] =
   { t: '🛰️ Space race: governments buy launches and satellites', m: { booster: 1.4, sat: 1.3, satnet: 1.2, engine: 1.3 } },
   { t: '🦠 Pandemic: medicine and remote work boom, factories slow', m: { drug: 1.5, cyber: 1.3, satnet: 1.2, pc: 1.2, carai: 0.8 } },
   { t: '🔓 Huge cyber attack: every company buys security', m: { cyber: 1.6 } },
+  { t: '⚡ Power crunch: AI data centres buy every reactor, battery and solar panel', m: { smr: 1.6, battery: 1.3, solar: 1.3, rack: 0.9 } },
+  { t: '📱 AI upgrade cycle: everyone buys a new phone and laptop', m: { phone: 1.3, laptop: 1.3, soc: 1.2 } },
   { t: '🤖 Robots in every warehouse: humanoid orders jump', m: { humanoid: 1.6, carai: 1.2 } },
 ];
 export const evMul = (g: Game, it: Item) => { const e = EVENTS[g.biz.ev ?? -1]; return e ? (e.m[it] ?? 1) * (e.m.all ?? 1) : 1; };

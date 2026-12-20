@@ -9,7 +9,7 @@ type Per = Partial<Record<Item, number>>;
 export interface Shop { lvl: number; ads: number; list: Partial<Record<Item, boolean>>; acc: Per; sold: number; rev: number; revPS: number; reserve: Per; asked: Per; lost: Per; mark: Per }
 export const newShop = (): Shop => ({ lvl: 0, ads: 0, list: {}, acc: {}, sold: 0, rev: 0, revPS: 0, reserve: {}, asked: {}, lost: {}, mark: {} });
 
-export const ONLINE: Item[] = ['pc', 'card', 'cpu', 'mobo', 'glasses', 'game', 'gamepass', 'app'];
+export const ONLINE: Item[] = ['pc', 'card', 'cpu', 'mobo', 'glasses', 'phone', 'laptop', 'drone', 'game', 'gamepass', 'app'];
 const DIGITAL: Item[] = ['game', 'gamepass', 'app'];
 export const MARKUP = 1.25, SHIPPING = 0.1, MAX_LVL = 8;
 const LEVELS = ['Closed', 'Basic web shop', 'Own domain + checkout', 'Mobile app', 'Same-day delivery', 'Regional warehouses', 'Global marketplace', 'Subscription & bundles', 'Superstore'];

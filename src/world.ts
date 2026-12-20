@@ -57,10 +57,18 @@ const SPOTS: Record<Key, Spot> = {
   bionics: { pos: V(0.5, 85.5), size: [4, 2], inPad: V(-1, 88), outPad: V(2, 88) },
   secops: { pos: V(10, 85.5), size: [4, 2], outPad: V(10, 88) },
   biotech: { pos: V(18.5, 85.5), size: [4, 2], outPad: V(20, 88) },
+  phonefab: { pos: V(-7.5, 96.5), size: [4, 2], inPad: V(-9, 99), outPad: V(-6, 99) },
+  laptopline: { pos: V(0.5, 96.5), size: [4, 2], inPad: V(-1, 99), outPad: V(2, 99) },
+  dronefab: { pos: V(10, 96.5), size: [4, 2], inPad: V(8.5, 99), outPad: V(11.5, 99) },
+  serverfab: { pos: V(18.5, 96.5), size: [4, 2], inPad: V(17, 99), outPad: V(20, 99) },
+  solarfab: { pos: V(-7.5, 107.5), size: [4, 2], inPad: V(-9, 110), outPad: V(-6, 110) },
+  batteryfab: { pos: V(0.5, 107.5), size: [4, 2], inPad: V(-1, 110), outPad: V(2, 110) },
+  reactor: { pos: V(10, 107.5), size: [4, 2], inPad: V(8.5, 110), outPad: V(11.5, 110) },
+  robotaxi: { pos: V(18.5, 107.5), size: [4, 2], inPad: V(17, 110), outPad: V(20, 110) },
   warehouse: { pos: V(2.5, 9.5), size: [4.2, 1.6], inPad: V(-0.6, 9.5) }, // in the open floor between the data centre and card assembly
 };
 const DOCK = { pos: V(-1, -8.1), pad: V(-1, -6) }; // against the north wall, so it never blocks the camera
-const UNLOCK_AT = [V(0, 0), V(7.5, -2), V(18.5, 4.6), V(12, 11.6), V(-7, 6.8), V(-6, 15.6), V(-4, 26.6), V(14, 26.6), V(5.5, 15.6), V(17, 15.6), V(-3, 37.6), V(14, 37.6), V(-3, 48.6), V(14, 48.6), V(-3, 59.6), V(14, 59.6), V(-3, 70.6), V(-3, 81.6), V(14, 81.6)]; // pad for zone i
+const UNLOCK_AT = [V(0, 0), V(7.5, -2), V(18.5, 4.6), V(12, 11.6), V(-7, 6.8), V(-6, 15.6), V(-4, 26.6), V(14, 26.6), V(5.5, 15.6), V(17, 15.6), V(-3, 37.6), V(14, 37.6), V(-3, 48.6), V(14, 48.6), V(-3, 59.6), V(14, 59.6), V(-3, 70.6), V(-3, 81.6), V(14, 81.6), V(-3, 92.6), V(-3, 103.6)]; // pad for zone i
 const ZONE_FLOOR: [number, number, number, number, number][] = [ // x0, z0, x1, z1, colour per zone
   [-12, -8, 2, 3, 0x0c1418], [2, -9, 15, -0.5, 0x10121a], [15, -3, 23, 5, 0x15101a], [6, 5, 17, 13, 0x0e160f], [-12, 5, -1, 14, 0x170d14],
   [-12, 14, 0, 25, 0x0d1220],                               // 5 CPU fab
@@ -71,8 +79,9 @@ const ZONE_FLOOR: [number, number, number, number, number][] = [ // x0, z0, x1, 
   [-12, 58, 5, 69, 0x16100a], [5, 58, 23, 69, 0x0a1610],    // 14 memory & chip tools, 15 design software & games
   [-12, 69, 23, 80, 0x0a0e1c],                               // 16 space: rockets & satellites
   [-12, 80, 5, 91, 0x180c12], [5, 80, 23, 91, 0x0c1612],    // 17 body augmentation, 18 cybersecurity & biotech
+  [-12, 91, 23, 102, 0x0c1020], [-12, 102, 23, 113, 0x14120a], // 19 devices & AI servers, 20 energy & robotaxis
 ];
-const BOUNDS = { x0: -12, x1: 23, z0: -9, z1: 91 };
+const BOUNDS = { x0: -12, x1: 23, z0: -9, z1: 113 };
 // Every production station IS its real process: a U-shaped cell of machines in order (product enters at the
 // south-west, flows east along the front row, turns, comes back along the back row and leaves at the north-west).
 // [station, PROCESSES index, cell centre x, z]. Pads sit at the cell's entrance and exit.
@@ -83,6 +92,7 @@ const CELLS: [Key, number, number, number][] = [
   ['memfab', 20, -7.5, 63.5], ['equip', 21, 0.5, 63.5], ['eda', 22, 10, 63.5], ['games', 23, 18.5, 63.5],
   ['enginefab', 24, -7.5, 74.5], ['boosterfab', 25, 0.5, 74.5], ['satfab', 26, 10, 74.5], ['launch', 27, 18.5, 74.5],
   ['neuro', 28, -7.5, 85.5], ['bionics', 29, 0.5, 85.5], ['secops', 30, 10, 85.5], ['biotech', 31, 18.5, 85.5],
+  ['phonefab', 32, -7.5, 96.5], ['laptopline', 33, 0.5, 96.5], ['dronefab', 34, 10, 96.5], ['serverfab', 35, 18.5, 96.5], ['solarfab', 36, -7.5, 107.5], ['batteryfab', 37, 0.5, 107.5], ['reactor', 38, 10, 107.5], ['robotaxi', 39, 18.5, 107.5],
 ];
 const CELL_STEP = 1.45, CELL_ROW = 1.15; // machine spacing along a row; rows sit this far either side of the centre
 /** Step j of a cell, relative to its centre. */
@@ -177,14 +187,14 @@ export function createWorld(container: HTMLElement, game: Game, hooks: WorldHook
     if (srgb) t.colorSpace = THREE.SRGBColorSpace;
     return t;
   };
-  const floor = add(new THREE.PlaneGeometry(80, 120), new THREE.MeshStandardMaterial({ map: ft('floor_diff.jpg', true), normalMap: ft('floor_nor.jpg', false), color: 0x5d646d, roughness: 0.45, metalness: 0.1 }), 5.5, 0, 39);
+  const floor = add(new THREE.PlaneGeometry(80, 150), new THREE.MeshStandardMaterial({ map: ft('floor_diff.jpg', true), normalMap: ft('floor_nor.jpg', false), color: 0x5d646d, roughness: 0.45, metalness: 0.1 }), 5.5, 0, 52);
   floor.rotation.x = -Math.PI / 2;
   // each zone gets its own floor tint and neon border; locked zones show a dim outline
   const zoneFloors = ZONE_FLOOR.map(([x0, z0, x1, z1, c], i) => {
     const g = new THREE.Group();
     const f = add(new THREE.PlaneGeometry(x1 - x0, z1 - z0), new THREE.MeshStandardMaterial({ color: c, roughness: 0.55, metalness: 0.2, transparent: true, opacity: 0.9 }), (x0 + x1) / 2, 0.005, (z0 + z1) / 2, g);
     f.rotation.x = -Math.PI / 2;
-    const edge = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.PlaneGeometry(x1 - x0, z1 - z0)), new THREE.LineBasicMaterial({ color: [CYAN, ACID, MAG, GOLD, MAG, CYAN, ACID, GOLD, ACID, MAG, GOLD, CYAN, ACID, MAG, GOLD, CYAN, ACID, MAG, CYAN][i] }));
+    const edge = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.PlaneGeometry(x1 - x0, z1 - z0)), new THREE.LineBasicMaterial({ color: [CYAN, ACID, MAG, GOLD, MAG, CYAN, ACID, GOLD, ACID, MAG, GOLD, CYAN, ACID, MAG, GOLD, CYAN, ACID, MAG, CYAN, GOLD, ACID][i] }));
     edge.rotation.x = -Math.PI / 2;
     edge.position.set((x0 + x1) / 2, 0.012, (z0 + z1) / 2);
     g.add(edge);
@@ -725,8 +735,8 @@ export function createWorld(container: HTMLElement, game: Game, hooks: WorldHook
   document.body.append(joyEl);
   const knob = joyEl.firstElementChild as HTMLElement;
   // mini map, shown while the joystick is held: an emoji per section, the dock, and you as an arrow pointing where you walk
-  const MAP_EMOJI: Record<Key, string> = { arch: '📐', wafers: '💿', litho: '🔦', dicer: '✂️', assembly: '🎴', dc: '🗄️', cpufab: '🔲', mcufab: '🔌', socfab: '📱', mobo: '🟩', pcline: '🎮', robots: '🤖', lab: '🧪', qfab: '⚛️', xr: '🥽', net: '🔀', auto: '🚗', soft: '💾', stream: '📺', memfab: '🧠', equip: '🔭', eda: '📐', games: '🕹️', enginefab: '🔥', boosterfab: '🚀', satfab: '🛰️', launch: '📡', neuro: '⚡', bionics: '🦾', secops: '🛡️', biotech: '💊', warehouse: '📦' };
-  const MAP = { x0: -12, x1: 24, z0: -9, z1: 91 }, mapAt = (x: number, z: number) => `left:${8 + (x - MAP.x0) / (MAP.x1 - MAP.x0) * 84}%;top:${4 + (z - MAP.z0) / (MAP.z1 - MAP.z0) * 92}%`; // inset so edge icons stay inside the frame
+  const MAP_EMOJI: Record<Key, string> = { arch: '📐', wafers: '💿', litho: '🔦', dicer: '✂️', assembly: '🎴', dc: '🗄️', cpufab: '🔲', mcufab: '🔌', socfab: '📱', mobo: '🟩', pcline: '🎮', robots: '🤖', lab: '🧪', qfab: '⚛️', xr: '🥽', net: '🔀', auto: '🚗', soft: '💾', stream: '📺', memfab: '🧠', equip: '🔭', eda: '📐', games: '🕹️', enginefab: '🔥', boosterfab: '🚀', satfab: '🛰️', launch: '📡', neuro: '⚡', bionics: '🦾', secops: '🛡️', biotech: '💊', warehouse: '📦', phonefab: '📲', laptopline: '💻', dronefab: '🚁', serverfab: '🖥️', solarfab: '☀️', batteryfab: '🔋', reactor: '☢️', robotaxi: '🚕' };
+  const MAP = { x0: -12, x1: 24, z0: -9, z1: 113 }, mapAt = (x: number, z: number) => `left:${8 + (x - MAP.x0) / (MAP.x1 - MAP.x0) * 84}%;top:${4 + (z - MAP.z0) / (MAP.z1 - MAP.z0) * 92}%`; // inset so edge icons stay inside the frame
   const mapEl = document.createElement('div');
   mapEl.className = 'minimap';
   document.body.append(mapEl);
@@ -1032,7 +1042,7 @@ export function createWorld(container: HTMLElement, game: Game, hooks: WorldHook
   const thumbCache = new Map<string, string>();
   const bestItem = (): Item => (['card', 'chip', 'pwafer', 'mask'] as Item[]).find(it => consumer(game, it) || KEYS.some(k => unlocked(game, k) && STATIONS[k].makes === it))!;
   // research tracks: one 3D subject each (an item, or a station's machine)
-  const RES_SUBJECT: Record<Track, Item | Key> = { gpu: 'card', hbm: 'chip', sw: 'arch', cpu: 'cpu', robot: 'humanoid', fab: 'pwafer', model: 'lab', quantum: 'dc', future: 'dc', mobile: 'soc', net: 'switch', auto: 'carai', space: 'booster', bio: 'drug', logistics: 'warehouse', pack: 'chip', mem: 'dram', equip: 'equip', eda: 'eda', cloud: 'dc', games: 'game', security: 'cyber', os: 'pc', apps: 'app', data: 'dc', asic: 'switch', devtools: 'eda', systems: 'pc' };
+  const RES_SUBJECT: Record<Track, Item | Key> = { gpu: 'card', hbm: 'chip', sw: 'arch', cpu: 'cpu', robot: 'humanoid', fab: 'pwafer', model: 'lab', quantum: 'dc', future: 'dc', mobile: 'soc', net: 'switch', auto: 'carai', space: 'booster', bio: 'drug', logistics: 'warehouse', pack: 'chip', mem: 'dram', equip: 'equip', eda: 'eda', cloud: 'dc', games: 'game', security: 'cyber', os: 'pc', apps: 'app', data: 'dc', asic: 'switch', devtools: 'eda', systems: 'pc', energy: 'solarfab' };
   // a picture for each section system: the process machine it improves (or the section's own machine)
   const SUB_PIC: Record<string, string> = {
     'arch.eda': 'synthesis', 'arch.emu': 'emulator', 'arch.ip': 'rtl', 'wafers.puller': 'czochralski', 'wafers.epi': 'epi', 'wafers.contract': 'siemens',

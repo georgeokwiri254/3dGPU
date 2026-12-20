@@ -293,6 +293,62 @@ function bionicArm() {
   box(g, 0.02, 0.008, 0.008, glowMat(0x00e5ff), -0.02, 0.07);
   return g;
 }
+// a smartphone: black glass slab with a lit screen and a camera bump
+function phone() {
+  const g = new THREE.Group();
+  box(g, 0.075, 0.008, 0.155, plain(0x16181c, 0.6, 0.2)); box(g, 0.069, 0.001, 0.148, glowMat(0x1a3cff), 0, 0.008);
+  box(g, 0.025, 0.003, 0.025, plain(0x30343a, 0.8, 0.3), -0.02, -0.003, -0.055);
+  return g;
+}
+// an open laptop: aluminium base, keyboard and a lit screen lid
+function laptop() {
+  const g = new THREE.Group(), alu = plain(0xb8bec6, 0.85, 0.3);
+  box(g, 0.32, 0.015, 0.22, alu); box(g, 0.28, 0.002, 0.1, plain(0x1c1f24, 0.2, 0.6), 0, 0.015, -0.03);
+  const lid = box(g, 0.32, 0.21, 0.008, alu, 0, 0.015, 0.11); lid.rotation.x = -0.25;
+  box(g, 0.3, 0.19, 0.002, glowMat(0x00b8ff), 0, 0.025, 0.104).rotation.x = -0.25;
+  return g;
+}
+// a quadcopter: white body, four arms with propellers and a camera
+function drone() {
+  const g = new THREE.Group(), white = plain(0xe8eaee, 0.2, 0.4), dark = plain(0x1c1f24, 0.3, 0.5);
+  box(g, 0.08, 0.04, 0.12, white, 0, 0.03);
+  for (const [x, z] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+    const arm = box(g, 0.012, 0.012, 0.16, dark, x * 0.06, 0.05, z * 0.06); arm.rotation.y = Math.atan2(x, z);
+    box(g, 0.12, 0.002, 0.012, dark, x * 0.11, 0.065, z * 0.11).rotation.y = x * z * 0.6;
+  }
+  box(g, 0.03, 0.03, 0.03, dark, 0, 0, -0.06); box(g, 0.012, 0.012, 0.004, glowMat(0x00e5ff), 0, 0.01, -0.077);
+  return g;
+}
+// an AI server rack: tall black cabinet full of trays with green status lights
+function serverRack() {
+  const g = new THREE.Group();
+  box(g, 0.6, 2, 1.1, plain(0x0e1014, 0.5, 0.4));
+  for (let i = 0; i < 18; i++) { box(g, 0.56, 0.08, 0.005, plain(0x262a30, 0.7, 0.3), 0, 0.1 + i * 0.1, -0.552); box(g, 0.04, 0.01, 0.006, glowMat(0x76b900), 0.22, 0.13 + i * 0.1, -0.555); }
+  return g;
+}
+// a solar panel: blue cells in an aluminium frame
+function solarPanel() {
+  const g = new THREE.Group();
+  box(g, 0.4, 0.02, 0.24, plain(0xb8bec6, 0.8, 0.3));
+  for (let i = 0; i < 6; i++) for (let j = 0; j < 4; j++) box(g, 0.06, 0.003, 0.05, plain(0x14286b, 0.6, 0.2), -0.165 + i * 0.066, 0.02, -0.084 + j * 0.056);
+  return g;
+}
+// a battery pack: dark slab with orange high-voltage connectors
+function batteryPack() {
+  const g = new THREE.Group();
+  box(g, 0.25, 0.05, 0.16, plain(0x2a2f36, 0.6, 0.4)); box(g, 0.25, 0.006, 0.02, glowMat(0x76ff03), 0, 0.05, 0.05);
+  box(g, 0.03, 0.025, 0.02, plain(0xff7a1a, 0.2, 0.5), 0.09, 0.05, -0.05); box(g, 0.03, 0.025, 0.02, plain(0xff7a1a, 0.2, 0.5), 0.05, 0.05, -0.05);
+  return g;
+}
+// a small modular reactor: a tall steel vessel with a domed top and a blue glow ring
+function reactorModule() {
+  const g = new THREE.Group(), steel = plain(0xa9b0b8, 0.85, 0.3);
+  const v = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.9, 24), steel); v.position.y = 0.45; g.add(v);
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(0.22, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), steel); dome.position.y = 0.9; g.add(dome);
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.225, 0.01, 8, 32), glowMat(0x1aa3ff)); ring.rotation.x = Math.PI / 2; ring.position.y = 0.6; g.add(ring);
+  return g;
+}
+
 // a medicine box with a blister of pills on top
 function medicineBox() {
   const g = new THREE.Group();
@@ -301,8 +357,8 @@ function medicineBox() {
   return g;
 }
 // big items travel in wooden shipping crates sized to the item, with a coloured band
-const BIG = new Set<Item>(['humanoid', 'qpu', 'tool', 'pc', 'switch', 'engine', 'booster', 'sat', 'bionic']);
-const CRATE_COLOR: Partial<Record<Item, number>> = { humanoid: 0xb6ff00, qpu: 0x00e5ff, tool: 0x1e5bd8, pc: 0xff2bd6, switch: 0x00e5ff, engine: 0xff7a1a, booster: 0xffffff, sat: 0x3d6bff, bionic: 0xffc857 };
+const BIG = new Set<Item>(['humanoid', 'qpu', 'tool', 'pc', 'switch', 'engine', 'booster', 'sat', 'bionic', 'rack', 'smr', 'drone']);
+const CRATE_COLOR: Partial<Record<Item, number>> = { humanoid: 0xb6ff00, qpu: 0x00e5ff, tool: 0x1e5bd8, pc: 0xff2bd6, switch: 0x00e5ff, engine: 0xff7a1a, booster: 0xffffff, sat: 0x3d6bff, bionic: 0xffc857, rack: 0x76b900, smr: 0x1aa3ff, drone: 0xe8eaee };
 const crates = {} as Record<Item, THREE.Object3D>;
 function shipCrate(it: Item) {
   if (!crates[it]) {
@@ -324,7 +380,7 @@ function build() {
   const cardOnly = buildCard(DESIGN).group;
   const cpu = buildCpu().group;
   cpu.position.y = 0.0009;
-  const t: Record<Item, THREE.Object3D> = { mask: photomask(), wafer: wafer(false), pwafer: wafer(true), chip, card: cardOnly, cpu, humanoid: humanoid(), mcu: mcu(), soc: soc(), mobo: mobo(), pc: pc(), qpu: qpu(), glasses: glassesBox(), switch: netSwitch(), carai: carComputer(), app: softBox(0xff2bd6), gamepass: softBox(0xb6ff00), dram: memStick(), tool: toolCrate(), edalic: softBox(0x00e5ff), game: softBox(0xffc857), engine: rocketEngine(), booster: rocketBooster(), sat: satellite(), satnet: softBox(0x3d6bff), implant: brainImplant(), bionic: bionicArm(), cyber: softBox(0xff3b3b), drug: medicineBox() };
+  const t: Record<Item, THREE.Object3D> = { mask: photomask(), wafer: wafer(false), pwafer: wafer(true), chip, card: cardOnly, cpu, humanoid: humanoid(), mcu: mcu(), soc: soc(), mobo: mobo(), pc: pc(), qpu: qpu(), glasses: glassesBox(), switch: netSwitch(), carai: carComputer(), app: softBox(0xff2bd6), gamepass: softBox(0xb6ff00), dram: memStick(), tool: toolCrate(), edalic: softBox(0x00e5ff), game: softBox(0xffc857), engine: rocketEngine(), booster: rocketBooster(), sat: satellite(), satnet: softBox(0x3d6bff), implant: brainImplant(), bionic: bionicArm(), cyber: softBox(0xff3b3b), drug: medicineBox(), phone: phone(), laptop: laptop(), drone: drone(), rack: serverRack(), solar: solarPanel(), battery: batteryPack(), smr: reactorModule(), ride: softBox(0xffc400) };
   for (const k of Object.keys(t) as Item[]) { // scale each product to its real size (largest side, in game metres; people are ~1.2 m)
     const o = bake(t[k]), box = new THREE.Box3().setFromObject(o), size = box.getSize(new THREE.Vector3()), f = REAL[k] / Math.max(size.x, size.y, size.z);
     o.scale.setScalar(f); ITEM_H[k] = size.y * f + 0.002; FOOT[k] = Math.max(size.x, size.z) * f; t[k] = o;
@@ -334,7 +390,7 @@ function build() {
 
 /** Height each item adds to a stack (after enlarging). */
 /** Largest side of each product in game metres (about 0.7 × real, matching the people). */
-const REAL: Record<Item, number> = { wafer: 0.21, pwafer: 0.21, mask: 0.11, chip: 0.075, cpu: 0.05, soc: 0.035, mcu: 0.03, card: 0.22, mobo: 0.21, pc: 0.33, humanoid: 0.85, qpu: 0.6, glasses: 0.17, switch: 0.3, carai: 0.17, app: 0.13, gamepass: 0.13, dram: 0.1, tool: 0.6, edalic: 0.13, game: 0.12, engine: 0.45, booster: 1.0, sat: 0.5, satnet: 0.13, implant: 0.03, bionic: 0.35, cyber: 0.13, drug: 0.1 };
+const REAL: Record<Item, number> = { wafer: 0.21, pwafer: 0.21, mask: 0.11, chip: 0.075, cpu: 0.05, soc: 0.035, mcu: 0.03, card: 0.22, mobo: 0.21, pc: 0.33, humanoid: 0.85, qpu: 0.6, glasses: 0.17, switch: 0.3, carai: 0.17, app: 0.13, gamepass: 0.13, dram: 0.1, tool: 0.6, edalic: 0.13, game: 0.12, engine: 0.45, booster: 1.0, sat: 0.5, satnet: 0.13, implant: 0.03, bionic: 0.35, cyber: 0.13, phone: 0.11, laptop: 0.25, drone: 0.3, rack: 0.95, solar: 0.4, battery: 0.25, smr: 0.9, ride: 0.13, drug: 0.1 };
 /** Height each item adds to a stack, and its footprint (filled in when the models are built). */
 export const ITEM_H = {} as Record<Item, number>;
 const FOOT = {} as Record<Item, number>;

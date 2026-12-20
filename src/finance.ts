@@ -101,7 +101,7 @@ export const opIncome = (b: Books) => revenueOf(b) - sum(b, OPEX);
 export const netIncome = (b: Books) => opIncome(b) - (b.interest ?? 0) - (b.minority ?? 0);
 
 // ---------------------------------------------------------------- divisions: spin off and list them on their own
-export type Div = 'gpu' | 'cpu' | 'mobile' | 'pc' | 'robots' | 'cloud' | 'ai' | 'quantum' | 'xr' | 'net' | 'soft' | 'mem' | 'eda' | 'space' | 'body' | 'secbio';
+export type Div = 'gpu' | 'cpu' | 'mobile' | 'pc' | 'robots' | 'cloud' | 'ai' | 'quantum' | 'xr' | 'net' | 'soft' | 'mem' | 'eda' | 'space' | 'body' | 'secbio' | 'devices' | 'energy';
 export const DIVS: Record<Div, { name: string; items: Item[]; zone: number }> = {
   gpu: { name: 'GPUs & graphics cards', items: ['mask', 'pwafer', 'chip', 'card'], zone: 0 },
   cloud: { name: 'Cloud (data centre)', items: [], zone: 4 },
@@ -119,6 +119,8 @@ export const DIVS: Record<Div, { name: string; items: Item[]; zone: number }> = 
   space: { name: 'Space (rockets & satellites)', items: ['engine', 'booster', 'sat', 'satnet'], zone: 16 },
   body: { name: 'Body augmentation', items: ['implant', 'bionic'], zone: 17 },
   secbio: { name: 'Cybersecurity & biotech', items: ['cyber', 'drug'], zone: 18 },
+  devices: { name: 'Devices & AI servers', items: ['phone', 'laptop', 'drone', 'rack'], zone: 19 },
+  energy: { name: 'Energy & robotaxis', items: ['solar', 'battery', 'smr', 'ride'], zone: 20 },
 };
 export const divOf = (it: Item): Div => (Object.keys(DIVS) as Div[]).find(d => DIVS[d].items.includes(it)) ?? 'gpu';
 /** Share of a division's money that belongs to outside shareholders after its IPO. */

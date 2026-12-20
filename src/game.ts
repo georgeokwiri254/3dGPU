@@ -5,7 +5,7 @@ import { type Shop, newShop, shopTick } from './shop.ts';
 import { type Biz, newBiz, saleMult, mktPct, worldSales, subLvl, execSpeed, execRP, execResCost, dcPower, apiIncome, modelRP, bizTick, royalty, knowSegs, addKnow, SEG_TRACKS } from './biz.ts';
 // Carry-and-drop tycoon: stations make items, you (and hired workers) carry them to the next station or the dock.
 
-export type Item = 'mask' | 'wafer' | 'pwafer' | 'chip' | 'card' | 'cpu' | 'humanoid' | 'mcu' | 'soc' | 'mobo' | 'pc' | 'qpu' | 'glasses' | 'switch' | 'carai' | 'app' | 'gamepass' | 'dram' | 'tool' | 'edalic' | 'game' | 'engine' | 'booster' | 'sat' | 'satnet' | 'implant' | 'bionic' | 'cyber' | 'drug';
+export type Item = 'mask' | 'wafer' | 'pwafer' | 'chip' | 'card' | 'cpu' | 'humanoid' | 'mcu' | 'soc' | 'mobo' | 'pc' | 'qpu' | 'glasses' | 'switch' | 'carai' | 'app' | 'gamepass' | 'dram' | 'tool' | 'edalic' | 'game' | 'engine' | 'booster' | 'sat' | 'satnet' | 'implant' | 'bionic' | 'cyber' | 'drug' | 'phone' | 'laptop' | 'drone' | 'rack' | 'solar' | 'battery' | 'smr' | 'ride';
 export const ITEMS: Record<Item, { name: string; price: number }> = {
   mask: { name: 'Photomask', price: 25 },          // the GPU design, written onto a quartz plate
   wafer: { name: 'Silicon wafer', price: 0 },      // raw material: not sold
@@ -35,11 +35,19 @@ export const ITEMS: Record<Item, { name: string; price: number }> = {
   implant: { name: 'Brain-computer implant', price: 12000 }, // a coin-sized implant with threads of electrodes
   bionic: { name: 'Bionic limb / exoskeleton', price: 8000 }, // a powered arm, leg or exoskeleton controlled by muscle signals
   cyber: { name: 'Cybersecurity subscription', price: 500 }, // AI threat detection for a business, per year
-  drug: { name: 'AI-designed medicine', price: 3000 },     // a course of a drug found with AI protein models              // a game that shows off your GPUs
+  drug: { name: 'AI-designed medicine', price: 3000 },     // a course of a drug found with AI protein models
+  phone: { name: 'Smartphone', price: 900 },               // phone chip + memory + microcontrollers in a glass slab
+  laptop: { name: 'AI laptop', price: 1600 },              // CPU, motherboard and memory in a thin aluminium case
+  drone: { name: 'Drone', price: 2000 },                   // camera, delivery and farm drones flown by a phone chip
+  rack: { name: 'AI server rack', price: 300000 },         // 8 graphics cards, 2 CPUs and a network switch in a liquid-cooled rack
+  solar: { name: 'Solar panel', price: 250 },              // silicon cells cut from wafers, under glass
+  battery: { name: 'Battery pack', price: 6000 },          // a car or grid battery pack with its management microcontroller
+  smr: { name: 'Small modular reactor', price: 1000000 },  // a factory-built nuclear reactor that powers an AI data centre
+  ride: { name: 'Robotaxi ride passes', price: 1500 },     // a year of driverless rides, sold per rider
 };
-export const SELLABLE: Item[] = ['mask', 'pwafer', 'chip', 'card', 'cpu', 'humanoid', 'mcu', 'soc', 'mobo', 'pc', 'qpu', 'glasses', 'switch', 'carai', 'app', 'gamepass', 'dram', 'tool', 'edalic', 'game', 'engine', 'booster', 'sat', 'satnet', 'implant', 'bionic', 'cyber', 'drug'];
+export const SELLABLE: Item[] = ['mask', 'pwafer', 'chip', 'card', 'cpu', 'humanoid', 'mcu', 'soc', 'mobo', 'pc', 'qpu', 'glasses', 'switch', 'carai', 'app', 'gamepass', 'dram', 'tool', 'edalic', 'game', 'engine', 'booster', 'sat', 'satnet', 'implant', 'bionic', 'cyber', 'drug', 'phone', 'laptop', 'drone', 'rack', 'solar', 'battery', 'smr', 'ride'];
 
-export type Key = 'arch' | 'wafers' | 'litho' | 'dicer' | 'assembly' | 'dc' | 'cpufab' | 'mcufab' | 'socfab' | 'mobo' | 'pcline' | 'robots' | 'lab' | 'qfab' | 'xr' | 'net' | 'auto' | 'soft' | 'stream' | 'memfab' | 'equip' | 'eda' | 'games' | 'enginefab' | 'boosterfab' | 'satfab' | 'launch' | 'neuro' | 'bionics' | 'secops' | 'biotech' | 'warehouse';
+export type Key = 'arch' | 'wafers' | 'litho' | 'dicer' | 'assembly' | 'dc' | 'cpufab' | 'mcufab' | 'socfab' | 'mobo' | 'pcline' | 'robots' | 'lab' | 'qfab' | 'xr' | 'net' | 'auto' | 'soft' | 'stream' | 'memfab' | 'equip' | 'eda' | 'games' | 'enginefab' | 'boosterfab' | 'satfab' | 'launch' | 'neuro' | 'bionics' | 'secops' | 'biotech' | 'warehouse' | 'phonefab' | 'laptopline' | 'dronefab' | 'serverfab' | 'solarfab' | 'batteryfab' | 'reactor' | 'robotaxi';
 export interface StationDef { name: string; zone: number; needs: Partial<Record<Item, number>>; makes: Item | null; n: number; time: number }
 export const STATIONS: Record<Key, StationDef> = {
   arch: { name: 'Architecture lab', zone: 0, needs: {}, makes: 'mask', n: 1, time: 2.2 },
@@ -73,7 +81,15 @@ export const STATIONS: Record<Key, StationDef> = {
   bionics: { name: 'Bionic limbs & exoskeletons', zone: 17, needs: { cpu: 1, mcu: 2 }, makes: 'bionic', n: 1, time: 4 },
   secops: { name: 'Cybersecurity operations', zone: 18, needs: {}, makes: 'cyber', n: 3, time: 3 },
   biotech: { name: 'AI drug discovery', zone: 18, needs: {}, makes: 'drug', n: 10, time: 6 },
-  warehouse: { name: 'Warehouse', zone: 3, needs: { pc: 1, card: 1, cpu: 1, mobo: 1, glasses: 1 }, makes: null, n: 0, time: 0 }, // surplus stock waiting for online orders
+  phonefab: { name: 'Smartphone assembly', zone: 19, needs: { soc: 1, mcu: 2, dram: 2 }, makes: 'phone', n: 2, time: 4 },
+  laptopline: { name: 'AI laptop line', zone: 19, needs: { cpu: 1, mobo: 1, dram: 4 }, makes: 'laptop', n: 1, time: 4 },
+  dronefab: { name: 'Drone factory', zone: 19, needs: { soc: 1, mcu: 4 }, makes: 'drone', n: 1, time: 4 },
+  serverfab: { name: 'AI server racks', zone: 19, needs: { card: 8, cpu: 2, switch: 1 }, makes: 'rack', n: 1, time: 8 },
+  solarfab: { name: 'Solar panel factory', zone: 20, needs: { wafer: 2 }, makes: 'solar', n: 4, time: 3 },
+  batteryfab: { name: 'Battery gigafactory', zone: 20, needs: { mcu: 1 }, makes: 'battery', n: 2, time: 4 },
+  reactor: { name: 'Small modular reactors', zone: 20, needs: { cpu: 2, mcu: 4, tool: 1 }, makes: 'smr', n: 1, time: 12 },
+  robotaxi: { name: 'Robotaxi fleet', zone: 20, needs: { carai: 1, battery: 1 }, makes: 'ride', n: 20, time: 5 },
+  warehouse: { name: 'Warehouse', zone: 3, needs: { pc: 1, card: 1, cpu: 1, mobo: 1, glasses: 1, phone: 1, laptop: 1, drone: 1 }, makes: null, n: 0, time: 0 }, // surplus stock waiting for online orders
 };
 export const KEYS = Object.keys(STATIONS) as Key[];
 
@@ -97,6 +113,8 @@ export const ZONES = [
   { name: 'Space: Rockets & Satellites', cost: 4000000000 },
   { name: 'Body Augmentation', cost: 8000000000 },
   { name: 'Cybersecurity & Biotech', cost: 16000000000 },
+  { name: 'Devices & AI Servers', cost: 32000000000 },
+  { name: 'Energy & Robotaxis', cost: 64000000000 },
 ];
 export const DC_INCOME = 6; // $/s rent for each GPU card rented out as cloud compute
 export const DC_SLOTS = 64; // cards that light every rack; the data centre holds any number (denser racks, same floor)
@@ -135,6 +153,14 @@ export const UPGRADES: Record<Up, { name: string; base: number; max: number; gro
   bionics: { name: 'Bionic limbs & exoskeletons', base: 100000000, max: 10 },
   secops: { name: 'Cybersecurity operations', base: 150000000, max: 10 },
   biotech: { name: 'AI drug discovery', base: 200000000, max: 10 },
+  phonefab: { name: 'Smartphone assembly', base: 300000000, max: 10 },
+  laptopline: { name: 'AI laptop line', base: 350000000, max: 10 },
+  dronefab: { name: 'Drone factory', base: 400000000, max: 10 },
+  serverfab: { name: 'AI server racks', base: 500000000, max: 10 },
+  solarfab: { name: 'Solar panel factory', base: 600000000, max: 10 },
+  batteryfab: { name: 'Battery gigafactory', base: 700000000, max: 10 },
+  reactor: { name: 'Small modular reactors', base: 900000000, max: 10 },
+  robotaxi: { name: 'Robotaxi fleet', base: 1000000000, max: 10 },
   warehouse: { name: 'Warehouse racking', base: 40000, max: 10 },
   carry: { name: 'Carry capacity', base: 80, max: 10 },
   speed: { name: 'Walk speed', base: 100, max: 10 },
@@ -226,8 +252,8 @@ export const dcIncome = (g: Game) => dcGross(g) - dcPower(g).cost;
 /** Research points a second from GPUs training models in the lab. */
 export const labRP = (g: Game) => g.lab * (1 + g.up.lab * 0.2) * (1 + g.res.model * 0.5) * (1 + 0.1 * subLvl(g, 'lab', 'team'));
 export const DC_RP = 0.1; // research points a second per rented-out data centre GPU (customers' workloads teach you what to build next)
-/** Research points a second from the R&D teams in every production section (more at higher levels). */
-export const secRP = (g: Game) => KEYS.reduce((a, k) => a + (STATIONS[k].makes && unlocked(g, k) ? 0.05 * (1 + g.up[k]) : 0), 0);
+/** Research points a second from the R&D team in every production section: grows with the square of its level, and later zones do more advanced research. */
+export const secRP = (g: Game) => KEYS.reduce((a, k) => a + (STATIONS[k].makes && unlocked(g, k) ? 0.2 * (1 + g.up[k]) ** 2 * (1 + STATIONS[k].zone / 2) : 0), 0);
 export const rpRate = (g: Game) => (labRP(g) + g.dc * DC_RP + secRP(g)) * execRP(g) * modelRP(g) * resMult(g, 'quantum') * (1 + 0.3 * synergy(g, 'eda'));
 /** Subsidiary synergy (as in CPU vs GPU): 0 while a section is locked, then 0.5 rising to 1 at upgrade level 10. */
 export const synergy = (g: Game, k: Key) => unlocked(g, k) ? 0.5 + g.up[k] / 20 : 0;
@@ -251,6 +277,8 @@ export const PRICE_TRACKS: Partial<Record<Item, Track[]>> = {
   app: ['sw', 'os', 'apps', 'data', 'devtools'], gamepass: ['gpu', 'games', 'apps'], game: ['gpu', 'games', 'devtools'], dram: ['hbm', 'mem'], tool: ['equip'], edalic: ['sw', 'eda', 'devtools'],
   engine: ['future', 'space'], booster: ['future', 'space'], sat: ['future', 'space'], satnet: ['future', 'space'],
   implant: ['future', 'bio'], bionic: ['robot', 'bio'], cyber: ['sw', 'security'], drug: ['model', 'bio'],
+  phone: ['mobile', 'os'], laptop: ['cpu', 'systems', 'os'], drone: ['auto', 'mobile'], rack: ['gpu', 'systems', 'net'],
+  solar: ['energy', 'fab'], battery: ['energy'], smr: ['energy', 'future'], ride: ['auto', 'model'],
 };
 const resPrice = (g: Game, it: Item) => (PRICE_TRACKS[it] ?? []).reduce((m, t) => m * resMult(g, t), 1);
 /** Base price × node × research × what the market pays you against real rivals (your price, quality, brand). */
@@ -516,8 +544,8 @@ export const ROADMAP: { stage: string; steps: { name: string; s: RoadStatus; se?
  * Research: data centre GPUs (slowly) and the Frontier AI lab's GPUs (fast) earn research points (RP); spend RP and cash to move a track to its next tier.
  * Tier 0 of each track is what you start with. Specs are the real chips each tier stands for (est. = announced, not shipped).
  */
-export type Track = 'gpu' | 'hbm' | 'sw' | 'cpu' | 'robot' | 'fab' | 'model' | 'quantum' | 'future' | 'mobile' | 'net' | 'auto' | 'space' | 'bio' | 'logistics' | 'pack' | 'mem' | 'equip' | 'eda' | 'cloud' | 'games' | 'security' | 'os' | 'apps' | 'data' | 'asic' | 'devtools' | 'systems';
-export const TRACKS: Track[] = ['gpu', 'hbm', 'sw', 'cpu', 'robot', 'fab', 'model', 'quantum', 'future', 'mobile', 'net', 'auto', 'space', 'bio', 'logistics', 'pack', 'mem', 'equip', 'eda', 'cloud', 'games', 'security', 'os', 'apps', 'data', 'asic', 'devtools', 'systems'];
+export type Track = 'gpu' | 'hbm' | 'sw' | 'cpu' | 'robot' | 'fab' | 'model' | 'quantum' | 'future' | 'mobile' | 'net' | 'auto' | 'space' | 'bio' | 'logistics' | 'pack' | 'mem' | 'equip' | 'eda' | 'cloud' | 'games' | 'security' | 'os' | 'apps' | 'data' | 'asic' | 'devtools' | 'systems' | 'energy';
+export const TRACKS: Track[] = ['gpu', 'hbm', 'sw', 'cpu', 'robot', 'fab', 'model', 'quantum', 'future', 'mobile', 'net', 'auto', 'space', 'bio', 'logistics', 'pack', 'mem', 'equip', 'eda', 'cloud', 'games', 'security', 'os', 'apps', 'data', 'asic', 'devtools', 'systems', 'energy'];
 export interface Tier { name: string; spec: string; year?: number }
 export const RESEARCH: Record<Track, { name: string; effect: string; bonus: number; tiers: Tier[] }> = {
   gpu: { name: 'Data-centre GPU generation', effect: 'card price and GPU rent', bonus: 0.35, tiers: [
@@ -781,6 +809,15 @@ export const RESEARCH: Record<Track, { name: string; effect: string; bonus: numb
     { name: 'AI PCs (2024)', spec: 'every laptop gets a neural engine', year: 2024.5 },
     { name: 'FUTURE: megawatt racks', spec: 'power and cooling for a whole room in one rack', year: 2027 },
     { name: 'FUTURE: robots built from standard modules', spec: 'the same compute modules in servers and robots', year: 2029 },
+  ] },
+  energy: { name: 'Energy & power tech', effect: 'solar panel, battery pack and reactor price', bonus: 0.2, tiers: [
+    { name: 'PERC solar cells + NMC batteries (2017)', spec: '21% efficient cells; nickel-rich car batteries', year: 2017 },
+    { name: 'TOPCon solar cells (2019)', spec: '24% efficient cells from the same lines', year: 2019 },
+    { name: 'Cell-to-pack LFP batteries (2020)', spec: 'cheaper, safer iron-phosphate cells packed without modules', year: 2020.5 },
+    { name: 'Grid batteries at scale (2022)', spec: 'gigawatt-hour battery farms smooth solar power', year: 2022 },
+    { name: 'Perovskite tandem cells (2024)', spec: 'a perovskite layer on silicon: 30%+ efficiency', year: 2024 },
+    { name: 'FUTURE: solid-state batteries', spec: 'twice the energy, no fire risk', year: 2027 },
+    { name: 'FUTURE: fusion pilot plants', spec: 'the first fusion power on the grid', year: 2030 },
   ] },
 };
 export function resMult(g: Game, t: Track) { return 1 + g.res[t] * RESEARCH[t].bonus; }
