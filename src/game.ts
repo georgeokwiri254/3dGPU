@@ -120,8 +120,10 @@ export const DC_INCOME = 6; // $/s rent for each GPU card rented out as cloud co
 export const DC_SLOTS = 64; // cards that light every rack; the data centre holds any number (denser racks, same floor)
 
 export type Bw = 'bwMask' | 'bwSilicon' | 'bwResist' | 'bwSubstrate' | 'bwHbm';
-export type Up = Key | Bw | 'lithoN' | 'assemblyN' | 'carry' | 'speed' | 'workers' | 'wspeed' | 'wcarry' | 'bots' | 'botsw';
-export const UPGRADES: Record<Up, { name: string; base: number; max: number; grow?: number }> = { // grow: cost multiplier per level (default 1.85)
+/** Extra machines: `${station}N` adds another machine to that section (one more batch every cycle, bigger bins). */
+export type ExtraN = `${Key}N`;
+export type Up = Key | Bw | ExtraN | 'carry' | 'speed' | 'workers' | 'wspeed' | 'wcarry' | 'bots' | 'botsw';
+export const UPGRADES = { // grow: cost multiplier per level (default 1.85)
   arch: { name: 'Architecture lab', base: 60, max: 30 },
   wafers: { name: 'Wafer supply', base: 150, max: 30 },
   litho: { name: 'Lithography scanner', base: 300, max: 40 },
@@ -176,7 +178,11 @@ export const UPGRADES: Record<Up, { name: string; base: number; max: number; gro
   wcarry: { name: 'Worker carry capacity', base: 350, max: 10 },
   bots: { name: 'IoT factory robots', base: 1500, max: 5 * KEYS.length, grow: 1.1 }, // BOTS_PER per open section
   botsw: { name: 'Robot fleet control', base: 2500, max: 20, grow: 1.4 },
-};
+} as Record<Up, { name: string; base: number; max: number; grow?: number }>;
+// every other production section gets its own extra-machine upgrade, priced at 10x the section's own
+for (const k of KEYS) if (STATIONS[k].makes && !UPGRADES[`${k}N`]) UPGRADES[`${k}N`] = { name: `Extra ${STATIONS[k].name} line`, base: UPGRADES[k].base * 10, max: 12 };
+/** The section an extra-machine upgrade belongs to, or null. */
+export const extraOf = (u: Up): Key | null => u.endsWith('N') && u.slice(0, -1) in STATIONS ? u.slice(0, -1) as Key : null;
 /** Data centre robots: they only carry graphics cards from card assembly to the data centre. */
 export const dcBots = (g: Game) => unlocked(g, 'dc') ? Math.min(g.up.bots, g.dcBots ?? Math.round(g.up.bots * 0.2)) : 0;
 /** Backward integration: making your own inputs for a GPU-chain section. Opens once the section reaches its old top level (10, or 20 for the scanner, dicing and cards); each level adds 1x output per run there and cuts its running cost 10%. */
@@ -254,7 +260,7 @@ export const cycleTime = (g: Game, k: Key) => STATIONS[k].time * 0.85 ** g.up[k]
 /** Electricity, chemicals and gases for one batch (5% of what it sells for); the section's cost sub-system lowers it. */
 export const runCost = (g: Game, k: Key) => STATIONS[k].makes ? 0.05 * ITEMS[STATIONS[k].makes!].price * STATIONS[k].n * 0.88 ** subLvl(g, k, 'cost') * 0.9 ** bwLvl(g, k) : 0;
 /** Machines working side by side at a station: each extra scanner exposes another wafer every cycle. */
-export const machines = (g: Game, k: Key) => k === 'litho' ? 1 + g.up.lithoN : k === 'assembly' ? 1 + g.up.assemblyN : 1;
+export const machines = (g: Game, k: Key) => 1 + (g.up[`${k}N`] ?? 0);
 /** Items per batch multiplier: in the GPU line every level adds 1x (a mask exposes more wafers, a wafer yields more dies, more cards per run): 11x at level 10, 21x at 20. */
 /** Every production section makes 1 more batch's worth per run at each level (as the GPU lines always did): the same inputs give more products. */
 export const outMul = (g: Game, k: Key) => STATIONS[k].makes ? 1 + g.up[k] + bwLvl(g, k) : 1;
@@ -309,7 +315,7 @@ export const botSpeed = (g: Game) => 3.4 * (1 + g.up.botsw * 0.1);
 /** Items a robot carries: 20, plus 5 a fleet-control level (120 at the top). */
 export const botCap = (g: Game) => 20 + g.up.botsw * 5;
 /** Upgrades for stations in locked zones are hidden; hiring is capped by how many stations there are to staff. */
-export const upAvailable = (g: Game, u: Up): boolean => u in BACKWARD ? g.up[BACKWARD[u as Bw]] >= BW_AT[u as Bw] : u in STATIONS ? unlocked(g, u as Key) : u === 'lithoN' ? unlocked(g, 'litho') : u === 'assemblyN' ? unlocked(g, 'assembly') : u === 'workers' || u === 'wspeed' || u === 'wcarry' ? false // only robots on the floor now
+export const upAvailable = (g: Game, u: Up): boolean => u in BACKWARD ? g.up[BACKWARD[u as Bw]] >= BW_AT[u as Bw] : u in STATIONS ? unlocked(g, u as Key) : extraOf(u) ? unlocked(g, extraOf(u)!) : u === 'workers' || u === 'wspeed' || u === 'wcarry' ? false // only robots on the floor now
   : u === 'bots' ? g.up.bots < Math.min(UPGRADES.bots.max, BOTS_PER * KEYS.filter(k => unlocked(g, k)).length) : u === 'botsw' ? g.up.bots > 0 : true;
 
 /** The unlocked station that uses this item (the next step in the chain), if any. */

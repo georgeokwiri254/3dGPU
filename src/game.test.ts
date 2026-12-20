@@ -137,7 +137,8 @@ pcg.st.pcline.inbox.card = 1; tick(pcg, 5.1); assert.equal(pcg.st.pcline.out, 1)
 import { machines, botCap } from './game.ts';
 const lg = newGame(); lg.zone = 1; lg.cash = 1e6;
 assert.ok(buyUpgrade(lg, 'lithoN')); assert.ok(buyUpgrade(lg, 'lithoN')); assert.equal(machines(lg, 'litho'), 3);
-{ const { upAvailable, outCap } = await import('./game.ts'); const a = newGame(); a.cash = 1e9; assert.ok(!upAvailable(a, 'assemblyN')); a.zone = 3; const c0 = outCap(a, 'assembly'); assert.ok(buyUpgrade(a, 'assemblyN')); assert.equal(machines(a, 'assembly'), 2); assert.equal(outCap(a, 'assembly'), 2 * c0); console.log('extra assembly line checks passed'); }
+{ const { upAvailable, outCap, UPGRADES } = await import('./game.ts'); const a = newGame(); a.cash = 1e9; assert.ok(!upAvailable(a, 'assemblyN')); a.zone = 3; const c0 = outCap(a, 'assembly'); assert.ok(buyUpgrade(a, 'assemblyN')); assert.equal(machines(a, 'assembly'), 2); assert.equal(outCap(a, 'assembly'), 2 * c0); const cp = newGame(); cp.cash = 1e12; cp.zone = 5; assert.equal(UPGRADES.cpufabN.base, UPGRADES.cpufab.base * 10); assert.ok(buyUpgrade(cp, 'cpufabN')); assert.equal(machines(cp, 'cpufab'), 2); assert.equal(machines(cp, 'dc'), 1); assert.ok(KEYS.filter(k => STATIONS[k].makes).every(k => UPGRADES[`${k}N`]), 'every production section has one');
+console.log('extra assembly line checks passed'); }
 { const { outMul } = await import('./game.ts'); const gm = newGame(); gm.zone = 3; gm.up.litho = 9; assert.equal(outMul(gm, 'litho'), 10, 'GPU line output 10x');
   gm.st.litho.inbox = { mask: 1, wafer: 1 }; tick(gm, 3); assert.equal(gm.st.litho.out, 10, 'one batch makes 10 wafers'); }
 lg.st.litho.inbox = { mask: 5, wafer: 5 }; tick(lg, 3.01);

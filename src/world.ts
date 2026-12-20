@@ -1074,8 +1074,7 @@ for (const d of DOCKS.slice(1)) {
       const o = m(); scene.add(o);
       return { obj: o, done: () => scene.remove(o) };
     }
-    if (u === 'lithoN') return subject('litho');
-    if (u === 'assemblyN') return subject('assembly');
+    if (u.endsWith('N') && u.slice(0, -1) in STATIONS) return subject(u.slice(0, -1) as Key);
     if (u in BACKWARD) return subject(BACKWARD[u as Bw]);
     if (u.startsWith('res:')) {
       if (u === 'res:quantum') { // a dilution refrigerator "chandelier": gold plates getting colder towards the qubit chip

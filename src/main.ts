@@ -127,14 +127,11 @@ function showStation(k: Key) {
     <div class="mk-row"><b>Makes</b><span>${out}</span><span></span></div>
     ${def.makes ? `<div class="mk-row"><b>Speed</b><span>every ${cycleTime(game, k).toFixed(1)} s · Lv ${game.up[k] + 1}</span><span></span></div>` : ''}
     <h3>In the real world</h3><p class="muted" style="font-size:14px">${info.real}</p>
-    ${k === 'assembly' ? `<button class="row" id="stAsmN" ${game.up.assemblyN >= UPGRADES.assemblyN.max || game.cash < upCost(game, 'assemblyN') ? 'disabled' : ''}>${game.up.assemblyN >= UPGRADES.assemblyN.max ? `All ${UPGRADES.assemblyN.max + 1} lines built` : `➕ Buy another assembly line ($${fmt(upCost(game, 'assemblyN'))}) · now ${game.up.assemblyN + 1}`}</button>` : ''}
-    ${k === 'litho' ? `<button class="row" id="stLithoN" ${game.up.lithoN >= UPGRADES.lithoN.max || game.cash < upCost(game, 'lithoN') ? 'disabled' : ''}>${game.up.lithoN >= UPGRADES.lithoN.max ? `All ${UPGRADES.lithoN.max + 1} scanners built` : `➕ Buy another scanner ($${fmt(upCost(game, 'lithoN'))}) · now ${game.up.lithoN + 1}`}</button>` : ''}
+    ${STATIONS[k].makes ? moreBtn(k) : ''}
     ${info.proc >= 0 ? `<button class="row" id="stMore">Read every step: ${PROCESSES[info.proc].name}</button>` : ''}<div id="stExtra"></div>`;
   setHtml('stExtra', stationExtras(game, k, subPic));
-  const lb = document.getElementById('stLithoN');
-  if (lb) lb.onclick = () => { if (buyUpgrade(game, 'lithoN')) { toast('New lithography scanner installed'); world.sync(); save(); renderHud(); showStation('litho'); } };
-  const ab = document.getElementById('stAsmN');
-  if (ab) ab.onclick = () => { if (buyUpgrade(game, 'assemblyN')) { toast('New card assembly line installed'); world.sync(); save(); renderHud(); showStation('assembly'); } };
+  const mb = document.getElementById('stMoreN');
+  if (mb) mb.onclick = () => { if (buyUpgrade(game, `${k}N`)) { toast(`New ${k === 'litho' ? 'scanner' : 'line'} installed at ${STATIONS[k].name}`); world.sync(); save(); renderHud(); showStation(k); } };
   const more = document.getElementById('stMore');
   if (more) more.onclick = () => {
     $('stInfo').hidden = true;
@@ -198,7 +195,7 @@ document.querySelector('#gpuView .views')!.addEventListener('click', e => {
 });
 
 const GENERAL: Up[] = ['carry', 'speed'], ROBOTICS: Up[] = ['bots', 'botsw'];
-const DESC: Record<Up, string> = {
+const DESC = {
   arch: 'Faster photomasks, more engineers', wafers: 'Faster wafer deliveries', litho: '+1x wafers per exposure, faster', lithoN: 'Another scanner beside the first: one more wafer every cycle', assemblyN: 'Another card assembly line beside the first: one more batch of graphics cards every cycle, and bigger chip and card bins',
   dicer: '+1x GPU chips per wafer, and faster', assembly: '+1x graphics cards per run, and faster', dc: '+15% data centre income', cpufab: 'Faster CPU production', mcufab: 'Faster microcontroller production', socfab: 'Faster phone chip production', mobo: 'Faster motherboard production', pcline: 'Faster gaming PC assembly', robots: 'Faster humanoid assembly', lab: '+20% research points', qfab: 'Faster quantum computer builds', xr: 'Faster AR glasses assembly', net: 'Faster network switch builds', auto: 'Faster self-driving computer builds', soft: 'More software licences, faster', stream: 'More streaming subscribers per rack', memfab: 'More memory chips, and a bigger boost to your GPUs', equip: 'More tools, and a bigger boost to your fabs', eda: 'More licences, and more research points', games: 'More games, and more graphics card and PC sales', enginefab: 'Faster rocket engine production', boosterfab: 'Faster booster production', satfab: 'Faster satellite production', launch: 'More launches and subscribers', neuro: 'Faster brain implant production', bionics: 'Faster bionic limb production', secops: 'More cybersecurity customers', biotech: 'More medicines found', phonefab: 'More smartphones', laptopline: 'More laptops', dronefab: 'More drones', serverfab: 'More AI server racks', solarfab: 'More solar panels', batteryfab: 'More battery packs', reactor: 'More reactors', robotaxi: 'More robotaxi rides', warehouse: '+200 storage slots for products waiting for online orders',
   carry: 'Carry more items', speed: 'Walk faster', workers: 'Workers carry items for you', wspeed: 'Workers walk faster and carry more', wcarry: 'Each worker carries 2 more items',
@@ -206,7 +203,13 @@ const DESC: Record<Up, string> = {
   bwResist: 'Make your own photoresist and EUV mask blanks, like JSR and Hoya: +1× patterned wafers per run, −10% running cost', bwSubstrate: 'Make your own ABF substrates and run your own CoWoS packaging: +1× GPU chips per run, −10% running cost',
   bwHbm: 'Stack your own HBM and make your own board parts, like SK hynix and Foxconn: +1× graphics cards per run, −10% running cost',
   bots: 'Autonomous floor robots that carry up to ' + 20 + ' items between stations (the only haulers on the floor)', botsw: 'Fleet software: robots drive 10% faster and carry 5 more items',
-};
+} as Record<Up, string>;
+for (const u of UP_KEYS) DESC[u] ??= 'Another machine beside the first: one more batch every cycle, and bigger input and output bins';
+/** Station pop-up button: buy one more machine (scanner or line) for a section. */
+function moreBtn(k: Key) {
+  const u = `${k}N` as Up, n = game.up[u], m = UPGRADES[u].max, what = k === 'litho' ? 'scanner' : 'line';
+  return `<button class="row" id="stMoreN" ${n >= m || game.cash < upCost(game, u) ? 'disabled' : ''}>${n >= m ? `All ${m + 1} ${what}s built` : `➕ Buy another ${what} ($${fmt(upCost(game, u))}) · now ${n + 1}`}</button>`;
+}
 function lithoNote() {
   const t = lithoTier(game), next = LITHO_TIERS[t + 1];
   return `<em class="tier">${LITHO_TIERS[t].spec}${t ? ` · chips +${t * NODE_BONUS * 100}%` : ''}</em>`
@@ -224,7 +227,8 @@ const shown = (u: Up) => upAvailable(game, u) || game.up[u] >= UPGRADES[u].max;
 function renderUpgrades() {
   const row = upRow;
   const stations = UP_KEYS.filter(u => !GENERAL.includes(u) && !ROBOTICS.includes(u) && upAvailable(game, u));
-  const html = `<h3>Production</h3>${stations.map(row).join('')}<p class="muted">🤖 Factory robots are in the <b>Robots</b> tab.</p><h3>Team</h3>${GENERAL.filter(shown).map(row).join('')}`;
+  const extra = stations.filter(u => u.endsWith('N') && u.slice(0, -1) in STATIONS);
+  const html = `<h3>Production</h3>${stations.filter(u => !extra.includes(u)).map(row).join('')}<h3>Extra machines</h3><p class="muted">Each one adds another machine beside the first: one more batch every cycle.</p>${extra.map(row).join('')}<p class="muted">🤖 Factory robots are in the <b>Robots</b> tab.</p><h3>Team</h3>${GENERAL.filter(shown).map(row).join('')}`;
   const list = $('upList');
   if (list.dataset.html !== html) { list.innerHTML = html; list.dataset.html = html; }
 }
