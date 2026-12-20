@@ -63,7 +63,7 @@ function renderHud() {
   if (!$('market').hidden) renderMarket();
   if (!$('talent').hidden) setHtml('talentList', talentHtml(game));
   if (!$('finance').hidden) setHtml('financeList', financeHtml(game));
-  $('date').textContent = `📅 ${dateText(game)} · ${SPEEDS[game.fin.speed]}×`;
+  $('date').innerHTML = `<small>Speed <em>${SPEEDS[game.fin.speed]}×</em></small><b>${dateText(game)}</b>`;
   if (!$('stInfo').hidden && stKey) setHtml('stExtra', stationExtras(game, stKey, subPic));
   if (!$('plan').hidden) renderPlan();
   if (!$('research').hidden) renderResearch();
