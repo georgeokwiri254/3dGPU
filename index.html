@@ -19,13 +19,14 @@
   <header class="top">
     <div class="cash"><small>Cash</small><b id="cash">$0</b></div>
     <div class="market" id="marketPill" title="Operating income"></div>
+    <div class="mission">
+      <b id="goal"></b>
+      <div class="zonebar"><button id="date" class="date" title="Tap to change game speed"></button><span id="zoneName"></span><span class="track"><i id="zoneFill"></i></span><span id="zoneCost"></span></div>
+    </div>
+    <button id="pauseBtn" class="icon" aria-label="Pause" title="Pause / resume"><svg class="i-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg><svg class="i-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5l12 7-12 7z"/></svg></button>
     <button id="update" class="update" title="Check for a new version and update">⟳ Update</button>
     <button id="menuBtn" class="icon" aria-label="Menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10"/></svg></button>
   </header>
-  <div class="mission">
-    <b id="goal"></b>
-    <div class="zonebar"><button id="date" class="date" title="Tap to change game speed"></button><span id="zoneName"></span><span class="track"><i id="zoneFill"></i></span><span id="zoneCost"></span></div>
-  </div>
   <div id="carry" class="carry"></div>
   <div id="toasts" aria-live="polite"></div>
   <p class="hint" id="hint">Drag anywhere (or use WASD) to walk. Stand on a pad to pick up, drop or sell. Tap a machine to learn what it does.</p>

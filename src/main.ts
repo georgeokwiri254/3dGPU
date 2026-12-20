@@ -33,7 +33,9 @@ function toast(msg: string) {
   setTimeout(() => el.remove(), 4000);
 }
 
+let paused = false;
 const world = createWorld($('stage'), game, {
+  paused: () => paused,
   onSell() { renderHud(); },
   onChange() { renderHud(); },
   onStation(k) { showStation(k); },
@@ -348,7 +350,14 @@ for (const [id, f] of [['companyName', 'company'], ['founderName', 'founder']] a
 
 // ---- simulation clock ----
 let hudT = 0;
+$('pauseBtn').addEventListener('click', () => {
+  paused = !paused;
+  document.body.classList.toggle('paused', paused);
+  $('pauseBtn').setAttribute('aria-label', paused ? 'Resume' : 'Pause');
+  toast(paused ? '⏸ Paused' : '▶ Resumed');
+});
 setInterval(() => {
+  if (paused) return;
   tick(game, 0.1);
   if ((hudT += 0.1) >= 0.5) {
     hudT = 0;

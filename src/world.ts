@@ -106,7 +106,7 @@ const STEP_SIZE = 1.1;
 // steps that show the product itself rather than a machine: drawn small, on a workbench
 const PRODUCT_STEP = /^(gpuDie|dramWafer|hbmStack|cowos|gpuPkg|sxm|pcbBare|coolerExploded|boxed|cpuDie|chiplets|cpuPkg|ihs|cpuVariants|socDie|wafer|fanout|pop|phoneBoard|mcuDie|wafer200|waferTiny|innerLayer|boardFinish|pc\d|wells|fins|gate|sd|contacts|beol|pads|robotMotors|robotSensors|robotBattery|robotBrain)$/; // footprint of each process machine (metres); the conveyor shows between them
 
-export interface WorldHooks { onSell(cash: number): void; onUnlock(zone: number): void; onChange(): void; onStation?(k: Key): void; onProcess?(sec: number, step: number, k: Key): void }
+export interface WorldHooks { paused?(): boolean; onSell(cash: number): void; onUnlock(zone: number): void; onChange(): void; onStation?(k: Key): void; onProcess?(sec: number, step: number, k: Key): void }
 
 export function createWorld(container: HTMLElement, game: Game, hooks: WorldHooks) {
   const mobile = matchMedia('(pointer: coarse)').matches;
@@ -927,7 +927,7 @@ export function createWorld(container: HTMLElement, game: Game, hooks: WorldHook
   }
 
   function frame() {
-    const dt = Math.min(clock.getDelta(), 0.05);
+    const dt = hooks.paused?.() ? 0 : Math.min(clock.getDelta(), 0.05); // paused: the scene still draws, nothing moves
     t += dt;
     for (let i = 0; i < 2 && procQueue.length; i++) buildProcModel();
     syncArms(); animateArms(t); animateLines(t);

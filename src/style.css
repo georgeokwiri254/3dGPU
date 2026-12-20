@@ -1,4 +1,4 @@
-﻿:root {
+:root {
   --cyan: #00e5ff; --mag: #ff2bd6; --acid: #b6ff00; --gold: #ffc857;
   --text: #eef5fb; --muted: #8597a8; --panel: rgba(8, 12, 18, 0.62); --panel-solid: #070b11; --line: rgba(255, 255, 255, 0.08);
   --glow: 0 0 0 1px rgba(0, 229, 255, 0.35), 0 8px 30px rgba(0, 0, 0, 0.5), 0 0 18px rgba(0, 229, 255, 0.18);
@@ -18,7 +18,7 @@ button:active:not(:disabled) { transform: scale(0.96); }
 button:disabled { opacity: 0.4; cursor: not-allowed; }
 :focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
 .muted { color: var(--muted); font-size: 13px; }
-.glass, .top, .mission, .carry, .toast, .bottom, .sheet { backdrop-filter: blur(14px) saturate(140%); -webkit-backdrop-filter: blur(14px) saturate(140%); }
+.glass, .top, .carry, .toast, .bottom, .sheet { backdrop-filter: blur(14px) saturate(140%); -webkit-backdrop-filter: blur(14px) saturate(140%); }
 
 /* ---- top bar: one glass strip ---- */
 .top { position: fixed; top: max(8px, env(safe-area-inset-top)); left: 8px; right: 8px; display: flex; gap: 6px; align-items: center; z-index: 3;
@@ -26,21 +26,24 @@ button:disabled { opacity: 0.4; cursor: not-allowed; }
 .top small, .mission small { display: block; font-size: 10px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
 .top .cash { padding: 2px 14px 2px 10px; border-right: 1px solid var(--line); line-height: 1.1; }
 .top .cash b { font-size: 22px; font-weight: 800; letter-spacing: -0.01em; color: var(--acid); text-shadow: 0 0 10px rgba(182, 255, 0, 0.55); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.top .market { flex: 1; min-width: 0; display: flex; gap: 4px; font-size: 14px; line-height: 1.2; }
+.top .market { flex: 0 1 auto; min-width: 0; display: flex; gap: 4px; font-size: 14px; line-height: 1.2; }
 .top .market span { padding: 2px 12px; border-right: 1px solid var(--line); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .top .market span:last-child { border-right: 0; }
 .coin { width: 22px; height: 22px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff3b0, #f2b705 55%, #a06b00); box-shadow: 0 0 10px rgba(255, 200, 87, 0.8); }
 .up { color: var(--acid); } .down { color: #ff5c8a; }
 .top > button { border-radius: 12px; white-space: nowrap; }
 .top .icon { display: grid; place-items: center; width: 42px; height: 40px; padding: 0; }
+#pauseBtn .i-play, .paused #pauseBtn .i-pause { display: none; }
+.paused #pauseBtn .i-play { display: block; }
+.paused #pauseBtn { color: #071006; background: var(--acid); box-shadow: 0 0 16px var(--acid); }
 .update { font-size: 13px; }
 .update.ready { color: #fff; background: linear-gradient(135deg, rgba(255, 43, 214, 0.35), rgba(0, 229, 255, 0.25)); animation: updPulse 1.4s infinite; }
 @keyframes updPulse { 50% { box-shadow: 0 0 0 1px var(--mag), 0 0 24px var(--mag); } }
 
 /* ---- mission card: goal + next area progress ---- */
-.mission { position: fixed; top: calc(max(8px, env(safe-area-inset-top)) + 64px); left: 50%; transform: translateX(-50%); width: min(520px, calc(100vw - 16px)); z-index: 2;
-  background: var(--panel); border: 1px solid var(--line); border-left: 3px solid var(--mag); border-radius: 14px; padding: 8px 12px; box-shadow: 0 8px 30px rgba(0, 0, 0, 0.45); }
-.mission > b { display: block; font-size: 14px; font-weight: 700; margin-bottom: 6px; }
+.top .mission { flex: 1 1 0; min-width: 0; max-width: 640px; margin: 0 auto; background: rgba(255, 255, 255, 0.04); border: 1px solid var(--line); border-left: 3px solid var(--mag); border-radius: 12px; padding: 5px 12px;
+  box-shadow: inset 0 0 18px rgba(255, 43, 214, 0.08); }
+.mission > b { display: block; font-size: 13px; font-weight: 700; margin-bottom: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .zonebar { display: flex; align-items: center; gap: 10px; font-size: 12px; color: #c7d3de; }
 .zonebar .track { flex: 1; height: 5px; background: rgba(255, 255, 255, 0.08); border-radius: 3px; overflow: hidden; }
 .zonebar .track i { display: block; height: 100%; width: 0; border-radius: 3px; background: linear-gradient(90deg, var(--cyan), var(--mag)); box-shadow: 0 0 10px var(--cyan); transition: width 0.4s; }
@@ -50,7 +53,7 @@ button:disabled { opacity: 0.4; cursor: not-allowed; }
 .carry:empty { display: none; }
 .hint { position: fixed; left: 50%; bottom: 140px; transform: translateX(-50%); margin: 0; font-size: 12px; color: #9fb0bf; text-align: center; width: 90vw; pointer-events: none; transition: opacity 1s; }
 
-#toasts { position: fixed; left: 50%; transform: translateX(-50%); top: calc(max(8px, env(safe-area-inset-top)) + 150px); display: flex; flex-direction: column; gap: 6px; align-items: center; pointer-events: none; z-index: 30; }
+#toasts { position: fixed; left: 50%; transform: translateX(-50%); top: calc(max(8px, env(safe-area-inset-top)) + 80px); display: flex; flex-direction: column; gap: 6px; align-items: center; pointer-events: none; z-index: 30; }
 .toast { background: var(--panel); border: 1px solid rgba(255, 43, 214, 0.5); padding: 8px 16px; border-radius: 999px; font-weight: 600; animation: fade 4s forwards; box-shadow: 0 0 18px rgba(255, 43, 214, 0.3); }
 @keyframes fade { 0% { opacity: 0; transform: translateY(-6px); } 6%, 80% { opacity: 1; transform: none; } 100% { opacity: 0; } }
 
@@ -136,13 +139,14 @@ button.danger { color: #ff5c8a; border-color: rgba(255, 92, 138, 0.35); }
 .joy.on { display: block; }
 .joy i { position: absolute; left: 50%; top: 50%; width: 48px; height: 48px; margin: -24px 0 0 -24px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #6ff3ff, #0090a8); box-shadow: 0 0 16px #00e5ff; }
 
+@media (max-width: 1000px) { .top { flex-wrap: wrap; } .top .market { flex: 1 1 0; } .top .mission { order: 9; flex-basis: 100%; max-width: none; } }
 @media (max-width: 520px) {
   .top .cash { padding: 2px 8px 2px 6px; }
   .top .cash b { font-size: 17px; }
   .top .market { display: block; font-size: 11px; }
   .top .market span { display: block; padding: 0 4px; border: 0; overflow: hidden; text-overflow: ellipsis; }
   .top .market small { display: inline; font-size: 9px; }
-  .mission { top: calc(max(8px, env(safe-area-inset-top)) + 70px); }
+  #toasts { top: calc(max(8px, env(safe-area-inset-top)) + 150px); }
   .mission > b { font-size: 13px; }
   .update { font-size: 12px; padding: 6px 9px; }
   .bottom button { font-size: 11px; }
