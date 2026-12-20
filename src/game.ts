@@ -219,14 +219,16 @@ export const walkSpeed = (g: Game) => 3.2 * (1 + g.up.speed * 0.08);
 export const workerSpeed = (g: Game) => 2.2 * (1 + g.up.wspeed * 0.1);
 export const workerCap = (g: Game) => 3 + Math.floor(g.up.wspeed / 2) + g.up.wcarry * 2;
 /** Rent before power: GPUs × rental price × research, network and storage, throttled if the power supply is too small. */
-export const dcGross = (g: Game) => g.dc * DC_INCOME * (1 + g.up.dc * 0.15) * saleMult(g, 'compute') * resMult(g, 'gpu') * resMult(g, 'hbm') * resMult(g, 'model') * resMult(g, 'sw') * resMult(g, 'quantum') * resMult(g, 'future') * resMult(g, 'net')
+export const dcGross = (g: Game) => g.dc * DC_INCOME * (1 + g.up.dc * 0.15) * saleMult(g, 'compute') * resMult(g, 'gpu') * resMult(g, 'hbm') * resMult(g, 'model') * resMult(g, 'sw') * resMult(g, 'quantum') * resMult(g, 'future') * resMult(g, 'net') * resMult(g, 'cloud')
   * (1 + 0.06 * subLvl(g, 'dc', 'net') + 0.03 * subLvl(g, 'dc', 'store')) * dcPower(g).throttle;
 /** Data centre profit a second: rent minus the electricity bill. */
 export const dcIncome = (g: Game) => dcGross(g) - dcPower(g).cost;
 /** Research points a second from GPUs training models in the lab. */
 export const labRP = (g: Game) => g.lab * (1 + g.up.lab * 0.2) * (1 + g.res.model * 0.5) * (1 + 0.1 * subLvl(g, 'lab', 'team'));
 export const DC_RP = 0.1; // research points a second per rented-out data centre GPU (customers' workloads teach you what to build next)
-export const rpRate = (g: Game) => (labRP(g) + g.dc * DC_RP) * execRP(g) * modelRP(g) * resMult(g, 'quantum') * (1 + 0.3 * synergy(g, 'eda'));
+/** Research points a second from the R&D teams in every production section (more at higher levels). */
+export const secRP = (g: Game) => KEYS.reduce((a, k) => a + (STATIONS[k].makes && unlocked(g, k) ? 0.05 * (1 + g.up[k]) : 0), 0);
+export const rpRate = (g: Game) => (labRP(g) + g.dc * DC_RP + secRP(g)) * execRP(g) * modelRP(g) * resMult(g, 'quantum') * (1 + 0.3 * synergy(g, 'eda'));
 /** Subsidiary synergy (as in CPU vs GPU): 0 while a section is locked, then 0.5 rising to 1 at upgrade level 10. */
 export const synergy = (g: Game, k: Key) => unlocked(g, k) ? 0.5 + g.up[k] / 20 : 0;
 // UPGRADE_SCALE: upgrades cost 3x their table price and climb 1.85x a level, so they take real saving
@@ -242,7 +244,15 @@ export const LITHO_TIERS = [
 export const lithoTier = (g: Game) => LITHO_TIERS.findLastIndex(t => g.up.litho >= t.from);
 export const NODE_BONUS = 0.25; // +25% on wafers, chips and cards per lithography tier
 const nodeMult = (g: Game, it: Item) => it === 'pwafer' || it === 'chip' || it === 'card' || it === 'cpu' || it === 'soc' ? 1 + lithoTier(g) * NODE_BONUS : 1;
-const resPrice = (g: Game, it: Item) => it === 'card' ? resMult(g, 'gpu') * resMult(g, 'sw') * resMult(g, 'future') : it === 'cpu' || it === 'pc' ? resMult(g, 'cpu') : it === 'humanoid' ? resMult(g, 'robot') : it === 'qpu' ? resMult(g, 'quantum') : it === 'soc' || it === 'mcu' ? resMult(g, 'mobile') : it === 'glasses' ? resMult(g, 'future') * resMult(g, 'mobile') : it === 'switch' ? resMult(g, 'future') * resMult(g, 'net') : it === 'carai' ? resMult(g, 'robot') * resMult(g, 'auto') : it === 'app' ? resMult(g, 'sw') : it === 'gamepass' || it === 'game' ? resMult(g, 'gpu') : it === 'dram' ? resMult(g, 'hbm') : it === 'tool' ? resMult(g, 'fab') : it === 'edalic' || it === 'cyber' ? resMult(g, 'sw') : it === 'engine' || it === 'booster' || it === 'sat' || it === 'satnet' ? resMult(g, 'future') * resMult(g, 'space') : it === 'implant' ? resMult(g, 'future') * resMult(g, 'bio') : it === 'bionic' ? resMult(g, 'robot') * resMult(g, 'bio') : it === 'drug' ? resMult(g, 'model') * resMult(g, 'bio') : 1;
+/** Research tracks that raise each product's price (every sellable product has at least one). */
+export const PRICE_TRACKS: Partial<Record<Item, Track[]>> = {
+  mask: ['eda'], pwafer: ['equip'], chip: ['gpu', 'pack'], card: ['gpu', 'sw', 'future', 'pack'], cpu: ['cpu', 'pack'], mobo: ['mem'], pc: ['cpu'],
+  humanoid: ['robot'], mcu: ['mobile'], soc: ['mobile'], qpu: ['quantum'], glasses: ['future', 'mobile'], switch: ['future', 'net'], carai: ['robot', 'auto'],
+  app: ['sw'], gamepass: ['gpu', 'games'], game: ['gpu', 'games'], dram: ['hbm', 'mem'], tool: ['equip'], edalic: ['sw', 'eda'],
+  engine: ['future', 'space'], booster: ['future', 'space'], sat: ['future', 'space'], satnet: ['future', 'space'],
+  implant: ['future', 'bio'], bionic: ['robot', 'bio'], cyber: ['sw', 'security'], drug: ['model', 'bio'],
+};
+const resPrice = (g: Game, it: Item) => (PRICE_TRACKS[it] ?? []).reduce((m, t) => m * resMult(g, t), 1);
 /** Base price × node × research × what the market pays you against real rivals (your price, quality, brand). */
 export const basePrice = (g: Game, it: Item) => ITEMS[it].price * nodeMult(g, it) * resPrice(g, it);
 export const price = (g: Game, it: Item) => Math.round(basePrice(g, it) * saleMult(g, it));
@@ -506,8 +516,8 @@ export const ROADMAP: { stage: string; steps: { name: string; s: RoadStatus; se?
  * Research: data centre GPUs (slowly) and the Frontier AI lab's GPUs (fast) earn research points (RP); spend RP and cash to move a track to its next tier.
  * Tier 0 of each track is what you start with. Specs are the real chips each tier stands for (est. = announced, not shipped).
  */
-export type Track = 'gpu' | 'hbm' | 'sw' | 'cpu' | 'robot' | 'fab' | 'model' | 'quantum' | 'future' | 'mobile' | 'net' | 'auto' | 'space' | 'bio' | 'logistics';
-export const TRACKS: Track[] = ['gpu', 'hbm', 'sw', 'cpu', 'robot', 'fab', 'model', 'quantum', 'future', 'mobile', 'net', 'auto', 'space', 'bio', 'logistics'];
+export type Track = 'gpu' | 'hbm' | 'sw' | 'cpu' | 'robot' | 'fab' | 'model' | 'quantum' | 'future' | 'mobile' | 'net' | 'auto' | 'space' | 'bio' | 'logistics' | 'pack' | 'mem' | 'equip' | 'eda' | 'cloud' | 'games' | 'security';
+export const TRACKS: Track[] = ['gpu', 'hbm', 'sw', 'cpu', 'robot', 'fab', 'model', 'quantum', 'future', 'mobile', 'net', 'auto', 'space', 'bio', 'logistics', 'pack', 'mem', 'equip', 'eda', 'cloud', 'games', 'security'];
 export interface Tier { name: string; spec: string; year?: number }
 export const RESEARCH: Record<Track, { name: string; effect: string; bonus: number; tiers: Tier[] }> = {
   gpu: { name: 'Data-centre GPU generation', effect: 'card price and GPU rent', bonus: 0.35, tiers: [
@@ -654,6 +664,69 @@ export const RESEARCH: Record<Track, { name: string; effect: string; bonus: numb
     { name: 'Drone delivery (2024)', spec: 'small parcels flown to the door in 30 minutes', year: 2024 },
     { name: 'FUTURE: robot pickers and packers', spec: 'humanoids run the warehouse day and night', year: 2026.5 },
     { name: 'FUTURE: autonomous delivery fleets', spec: 'driverless vans and sidewalk robots', year: 2028.5 },
+  ] },
+  pack: { name: 'Advanced packaging', effect: 'GPU chip, graphics card and CPU price', bonus: 0.15, tiers: [
+    { name: 'Flip-chip packages (2017)', spec: 'solder bumps across the whole die instead of edge wires', year: 2017 },
+    { name: '2.5D silicon interposer (2018)', spec: 'GPU and HBM side by side on one silicon slab (CoWoS-S)', year: 2018 },
+    { name: 'Chiplets (2019)', spec: 'several small dies in one package: better yield than one huge die', year: 2019.5 },
+    { name: 'Large interposers (2022)', spec: '3x the reticle size: room for 8 HBM stacks', year: 2022 },
+    { name: 'Two-die GPUs (2024)', spec: 'two reticle-size dies joined at 10 TB/s act as one GPU', year: 2024.2 },
+    { name: 'FUTURE: hybrid bonding', spec: 'copper-to-copper die stacking, 10x the connection density', year: 2026.5 },
+    { name: 'FUTURE: panel-level packaging', spec: 'square glass panels instead of round wafers: bigger, cheaper packages', year: 2028.5 },
+  ] },
+  mem: { name: 'DRAM memory', effect: 'memory chip and motherboard price', bonus: 0.2, tiers: [
+    { name: 'DDR4 (2017)', spec: '3.2 GT/s per pin · 16 Gb chips', year: 2017 },
+    { name: 'LPDDR5 (2020)', spec: '6.4 GT/s for phones and laptops', year: 2020 },
+    { name: 'DDR5 (2021)', spec: '6.4 GT/s, on-die error correction, 2 channels per stick', year: 2021.8 },
+    { name: 'LPDDR5X + 1-beta nm (2023)', spec: '8.5 GT/s · EUV used on DRAM', year: 2023 },
+    { name: 'CAMM2 modules + MRDIMM (2024)', spec: 'thin modules and 8.8 GT/s server memory', year: 2024.5 },
+    { name: 'FUTURE: DDR6', spec: '12+ GT/s per pin', year: 2027 },
+    { name: 'FUTURE: 3D DRAM', spec: 'memory cells stacked vertically like flash', year: 2029.5 },
+  ] },
+  equip: { name: 'Chipmaking equipment', effect: 'chip tool and patterned wafer price', bonus: 0.2, tiers: [
+    { name: 'DUV immersion multi-patterning (2017)', spec: 'the same layer exposed 2-4 times to print 7 nm', year: 2017 },
+    { name: 'EUV in production (2019)', spec: '13.5 nm light: one exposure where DUV needed four', year: 2019 },
+    { name: 'EUV pellicles and higher power (2021)', spec: 'dust shields and 250 W sources: more wafers an hour', year: 2021 },
+    { name: 'Atomic layer etch (2022)', spec: 'remove material one atom layer at a time', year: 2022.5 },
+    { name: 'High-NA EUV (2024)', spec: '8 nm resolution: fewer exposures at 2 nm and below', year: 2024 },
+    { name: 'FUTURE: High-NA in volume', spec: 'every leading fab runs it: 1.4 nm and below', year: 2027 },
+    { name: 'FUTURE: Hyper-NA EUV', spec: 'a third generation of EUV optics for 2030s nodes', year: 2030 },
+  ] },
+  eda: { name: 'Chip design software (EDA)', effect: 'design licence and photomask price', bonus: 0.2, tiers: [
+    { name: 'Synthesis + place and route (2017)', spec: 'engineers steer the tools by hand', year: 2017 },
+    { name: 'Cloud-scale verification (2019)', spec: 'thousands of servers simulate one chip overnight', year: 2019 },
+    { name: 'AI place and route (2020)', spec: 'reinforcement learning finds better floorplans', year: 2020.5 },
+    { name: 'Multi-die design tools (2022)', spec: 'design chiplets and packages together', year: 2022 },
+    { name: 'AI assistants for chip design (2024)', spec: 'models write and check hardware code', year: 2024 },
+    { name: 'FUTURE: AI agents design blocks', spec: 'a spec goes in, a verified block comes out', year: 2026.5 },
+    { name: 'FUTURE: whole chips designed by AI', spec: 'months of engineering in days', year: 2029 },
+  ] },
+  cloud: { name: 'Cloud platform', effect: 'GPU rent (customers pay for the platform around the GPUs)', bonus: 0.1, tiers: [
+    { name: 'Virtual machines (2017)', spec: 'rent a whole server by the hour', year: 2017 },
+    { name: 'Containers and Kubernetes (2018)', spec: 'pack many jobs onto each server', year: 2018 },
+    { name: 'Serverless functions (2019)', spec: 'pay per request, not per server', year: 2019.5 },
+    { name: 'GPU cloud instances (2021)', spec: '8-GPU servers rented by the hour', year: 2021 },
+    { name: 'AI inference platforms (2023)', spec: 'customers call a model, the cloud runs the GPUs', year: 2023 },
+    { name: 'FUTURE: sovereign AI clouds', spec: 'every country builds its own AI cloud', year: 2026 },
+    { name: 'FUTURE: edge-to-cloud AI fabric', spec: 'models run wherever is cheapest and closest', year: 2028.5 },
+  ] },
+  games: { name: 'Graphics & games tech', effect: 'video game and cloud gaming price', bonus: 0.25, tiers: [
+    { name: 'Rasterised graphics (2017)', spec: 'lighting faked with tricks and baked maps', year: 2017 },
+    { name: 'Real-time ray tracing (2018)', spec: 'RT cores trace light rays every frame', year: 2018.7 },
+    { name: 'AI upscaling (2020)', spec: 'render small, let a network fill in the pixels', year: 2020 },
+    { name: 'Path tracing (2023)', spec: 'every light bounce simulated in real time', year: 2023 },
+    { name: 'AI frame generation (2025)', spec: 'networks draw 3 of every 4 frames', year: 2025 },
+    { name: 'FUTURE: neural rendering', spec: 'networks draw textures, faces and materials', year: 2027 },
+    { name: 'FUTURE: AI-generated worlds', spec: 'whole playable worlds generated on demand', year: 2029.5 },
+  ] },
+  security: { name: 'Cybersecurity', effect: 'cybersecurity subscription price', bonus: 0.3, tiers: [
+    { name: 'Firewalls and antivirus (2017)', spec: 'guard the network edge', year: 2017 },
+    { name: 'Endpoint detection (2018)', spec: 'watch every laptop and server for attacks', year: 2018 },
+    { name: 'Zero trust (2020)', spec: 'never trust, always verify every request', year: 2020 },
+    { name: 'AI threat detection (2022)', spec: 'models spot attacks people would miss', year: 2022 },
+    { name: 'Post-quantum cryptography (2024)', spec: 'new standards that quantum computers cannot break', year: 2024.6 },
+    { name: 'FUTURE: autonomous defence', spec: 'AI agents find and patch holes before attackers', year: 2026.5 },
+    { name: 'FUTURE: confidential computing everywhere', spec: 'data stays encrypted even while being used', year: 2028.5 },
   ] },
 };
 export function resMult(g: Game, t: Track) { return 1 + g.res[t] * RESEARCH[t].bonus; }

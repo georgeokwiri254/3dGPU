@@ -9,7 +9,7 @@ import { companyValue, borrow, repay, raise, goPublic, secondary, buyback, buySt
 import { saleMult, candidates, hire, fire, maxTraits, buySub, train, buyLicence, study, ROLE_NAME, MODEL_SIZES, type Seg, type Role, type ModelSize } from './biz.ts';
 import {
   newGame, loadGame, tick, objective, whCap, whStock, buyUpgrade, upCost, upAvailable, price, carryCap, dcIncome, fmt,
-  cycleTime, offlineEarn, OFFLINE_CAP, archPhase, ARCH_PHASES, ROADMAP, RESEARCH, TRACKS, resCost, resYear, buyResearch, labRP, rpRate, DC_RP, type Track, lithoTier, LITHO_TIERS, NODE_BONUS, ZONES, ITEMS, UPGRADES, UP_KEYS, STATIONS, SELLABLE, type Game, type Up, type Key, type Item,
+  cycleTime, offlineEarn, OFFLINE_CAP, archPhase, ARCH_PHASES, ROADMAP, RESEARCH, TRACKS, resCost, resYear, buyResearch, labRP, rpRate, DC_RP, secRP, type Track, lithoTier, LITHO_TIERS, NODE_BONUS, ZONES, ITEMS, UPGRADES, UP_KEYS, STATIONS, SELLABLE, type Game, type Up, type Key, type Item,
 } from './game.ts';
 
 const SAVE_KEY = 'gpu-tycoon-carry-v1';
@@ -92,10 +92,10 @@ const VIEW_SPECS: Record<string, string> = {
   chip: '<b style="color:#00e5ff">Cyan</b> = reads: HBM stack → memory controller at the die edge → L2 cache → an SM\'s tensor cores. <b style="color:#ff2bd6">Magenta</b> = results written back. Packets from the card edge come from the host CPU over PCIe.',
   cpu: 'CPU, lid removed: 2 core dies (8 cores, L1/L2 each, shared L3) + 1 I/O die. <b style="color:#00e5ff">Cyan</b> = DDR5 memory → memory controller → fabric → core. <b style="color:#ff2bd6">Magenta</b> = writes back. Same fab steps as the GPU; chiplets keep each die small for better yield.',
 };
-const RES_ICON: Record<Track, string> = { gpu: '🖥️', hbm: '🧱', sw: '💻', cpu: '🔲', robot: '🤖', fab: '🧪', model: '🧠', quantum: '⚛️', future: '🚀', mobile: '📱', net: '🔀', auto: '🚗', space: '🛰️', bio: '🧬', logistics: '📦' };
+const RES_ICON: Record<Track, string> = { gpu: '🖥️', hbm: '🧱', sw: '💻', cpu: '🔲', robot: '🤖', fab: '🧪', model: '🧠', quantum: '⚛️', future: '🚀', mobile: '📱', net: '🔀', auto: '🚗', space: '🛰️', bio: '🧬', logistics: '📦', pack: '🧩', mem: '💾', equip: '🔭', eda: '📐', cloud: '☁️', games: '🎮', security: '🛡️' };
 function renderResearch() {
-  $('rpInfo').innerHTML = `<b>🔬 ${fmt(game.rp)} research points</b> (a second currency, earned by GPUs) · +${(rpRate(game)).toFixed(1)}/s<br>`
-    + `${game.dc} data centre GPUs earn ${DC_RP} each per second` + (game.zone >= STATIONS.lab.zone ? ` · ${game.lab} lab GPUs earn ${fmt(labRP(game))}/s` : ` · the ${ZONES[STATIONS.lab.zone].name} earns 10× more per GPU`);
+  $('rpInfo').innerHTML = `<b>🔬 ${fmt(game.rp)} research points</b> (a second currency, earned by GPUs and every section's R&D team) · +${(rpRate(game)).toFixed(1)}/s<br>`
+    + `${game.dc} data centre GPUs earn ${DC_RP} each per second · section R&D teams earn ${secRP(game).toFixed(1)}/s` + (game.zone >= STATIONS.lab.zone ? ` · ${game.lab} lab GPUs earn ${fmt(labRP(game))}/s` : ` · the ${ZONES[STATIONS.lab.zone].name} earns 10× more per GPU`);
   const html = TRACKS.map((t: Track) => {
     const R = RESEARCH[t], i = game.res[t], cur = R.tiers[i], next = R.tiers[i + 1], c = resCost(game, t);
     const btn = !next ? '<button class="buy max" disabled>Max</button>'

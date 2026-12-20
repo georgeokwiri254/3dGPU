@@ -1032,7 +1032,7 @@ export function createWorld(container: HTMLElement, game: Game, hooks: WorldHook
   const thumbCache = new Map<string, string>();
   const bestItem = (): Item => (['card', 'chip', 'pwafer', 'mask'] as Item[]).find(it => consumer(game, it) || KEYS.some(k => unlocked(game, k) && STATIONS[k].makes === it))!;
   // research tracks: one 3D subject each (an item, or a station's machine)
-  const RES_SUBJECT: Record<Track, Item | Key> = { gpu: 'card', hbm: 'chip', sw: 'arch', cpu: 'cpu', robot: 'humanoid', fab: 'pwafer', model: 'lab', quantum: 'dc', future: 'dc', mobile: 'soc', net: 'switch', auto: 'carai', space: 'booster', bio: 'drug', logistics: 'warehouse' };
+  const RES_SUBJECT: Record<Track, Item | Key> = { gpu: 'card', hbm: 'chip', sw: 'arch', cpu: 'cpu', robot: 'humanoid', fab: 'pwafer', model: 'lab', quantum: 'dc', future: 'dc', mobile: 'soc', net: 'switch', auto: 'carai', space: 'booster', bio: 'drug', logistics: 'warehouse', pack: 'chip', mem: 'dram', equip: 'equip', eda: 'eda', cloud: 'dc', games: 'game', security: 'cyber' };
   // a picture for each section system: the process machine it improves (or the section's own machine)
   const SUB_PIC: Record<string, string> = {
     'arch.eda': 'synthesis', 'arch.emu': 'emulator', 'arch.ip': 'rtl', 'wafers.puller': 'czochralski', 'wafers.epi': 'epi', 'wafers.contract': 'siemens',
