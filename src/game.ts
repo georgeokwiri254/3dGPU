@@ -219,7 +219,7 @@ export const walkSpeed = (g: Game) => 3.2 * (1 + g.up.speed * 0.08);
 export const workerSpeed = (g: Game) => 2.2 * (1 + g.up.wspeed * 0.1);
 export const workerCap = (g: Game) => 3 + Math.floor(g.up.wspeed / 2) + g.up.wcarry * 2;
 /** Rent before power: GPUs × rental price × research, network and storage, throttled if the power supply is too small. */
-export const dcGross = (g: Game) => g.dc * DC_INCOME * (1 + g.up.dc * 0.15) * saleMult(g, 'compute') * resMult(g, 'gpu') * resMult(g, 'hbm') * resMult(g, 'model') * resMult(g, 'sw') * resMult(g, 'quantum') * resMult(g, 'future') * resMult(g, 'net') * resMult(g, 'cloud')
+export const dcGross = (g: Game) => g.dc * DC_INCOME * (1 + g.up.dc * 0.15) * saleMult(g, 'compute') * resMult(g, 'gpu') * resMult(g, 'hbm') * resMult(g, 'model') * resMult(g, 'sw') * resMult(g, 'quantum') * resMult(g, 'future') * resMult(g, 'net') * resMult(g, 'cloud') * resMult(g, 'data')
   * (1 + 0.06 * subLvl(g, 'dc', 'net') + 0.03 * subLvl(g, 'dc', 'store')) * dcPower(g).throttle;
 /** Data centre profit a second: rent minus the electricity bill. */
 export const dcIncome = (g: Game) => dcGross(g) - dcPower(g).cost;
@@ -246,9 +246,9 @@ export const NODE_BONUS = 0.25; // +25% on wafers, chips and cards per lithograp
 const nodeMult = (g: Game, it: Item) => it === 'pwafer' || it === 'chip' || it === 'card' || it === 'cpu' || it === 'soc' ? 1 + lithoTier(g) * NODE_BONUS : 1;
 /** Research tracks that raise each product's price (every sellable product has at least one). */
 export const PRICE_TRACKS: Partial<Record<Item, Track[]>> = {
-  mask: ['eda'], pwafer: ['equip'], chip: ['gpu', 'pack'], card: ['gpu', 'sw', 'future', 'pack'], cpu: ['cpu', 'pack'], mobo: ['mem'], pc: ['cpu'],
-  humanoid: ['robot'], mcu: ['mobile'], soc: ['mobile'], qpu: ['quantum'], glasses: ['future', 'mobile'], switch: ['future', 'net'], carai: ['robot', 'auto'],
-  app: ['sw'], gamepass: ['gpu', 'games'], game: ['gpu', 'games'], dram: ['hbm', 'mem'], tool: ['equip'], edalic: ['sw', 'eda'],
+  mask: ['eda'], pwafer: ['equip'], chip: ['gpu', 'pack'], card: ['gpu', 'sw', 'future', 'pack'], cpu: ['cpu', 'pack'], mobo: ['mem', 'systems'], pc: ['cpu', 'os', 'systems'],
+  humanoid: ['robot', 'systems'], mcu: ['mobile'], soc: ['mobile', 'asic'], qpu: ['quantum'], glasses: ['future', 'mobile', 'os'], switch: ['future', 'net', 'asic'], carai: ['robot', 'auto', 'asic'],
+  app: ['sw', 'os', 'apps', 'data', 'devtools'], gamepass: ['gpu', 'games', 'apps'], game: ['gpu', 'games', 'devtools'], dram: ['hbm', 'mem'], tool: ['equip'], edalic: ['sw', 'eda', 'devtools'],
   engine: ['future', 'space'], booster: ['future', 'space'], sat: ['future', 'space'], satnet: ['future', 'space'],
   implant: ['future', 'bio'], bionic: ['robot', 'bio'], cyber: ['sw', 'security'], drug: ['model', 'bio'],
 };
@@ -516,8 +516,8 @@ export const ROADMAP: { stage: string; steps: { name: string; s: RoadStatus; se?
  * Research: data centre GPUs (slowly) and the Frontier AI lab's GPUs (fast) earn research points (RP); spend RP and cash to move a track to its next tier.
  * Tier 0 of each track is what you start with. Specs are the real chips each tier stands for (est. = announced, not shipped).
  */
-export type Track = 'gpu' | 'hbm' | 'sw' | 'cpu' | 'robot' | 'fab' | 'model' | 'quantum' | 'future' | 'mobile' | 'net' | 'auto' | 'space' | 'bio' | 'logistics' | 'pack' | 'mem' | 'equip' | 'eda' | 'cloud' | 'games' | 'security';
-export const TRACKS: Track[] = ['gpu', 'hbm', 'sw', 'cpu', 'robot', 'fab', 'model', 'quantum', 'future', 'mobile', 'net', 'auto', 'space', 'bio', 'logistics', 'pack', 'mem', 'equip', 'eda', 'cloud', 'games', 'security'];
+export type Track = 'gpu' | 'hbm' | 'sw' | 'cpu' | 'robot' | 'fab' | 'model' | 'quantum' | 'future' | 'mobile' | 'net' | 'auto' | 'space' | 'bio' | 'logistics' | 'pack' | 'mem' | 'equip' | 'eda' | 'cloud' | 'games' | 'security' | 'os' | 'apps' | 'data' | 'asic' | 'devtools' | 'systems';
+export const TRACKS: Track[] = ['gpu', 'hbm', 'sw', 'cpu', 'robot', 'fab', 'model', 'quantum', 'future', 'mobile', 'net', 'auto', 'space', 'bio', 'logistics', 'pack', 'mem', 'equip', 'eda', 'cloud', 'games', 'security', 'os', 'apps', 'data', 'asic', 'devtools', 'systems'];
 export interface Tier { name: string; spec: string; year?: number }
 export const RESEARCH: Record<Track, { name: string; effect: string; bonus: number; tiers: Tier[] }> = {
   gpu: { name: 'Data-centre GPU generation', effect: 'card price and GPU rent', bonus: 0.35, tiers: [
@@ -727,6 +727,60 @@ export const RESEARCH: Record<Track, { name: string; effect: string; bonus: numb
     { name: 'Post-quantum cryptography (2024)', spec: 'new standards that quantum computers cannot break', year: 2024.6 },
     { name: 'FUTURE: autonomous defence', spec: 'AI agents find and patch holes before attackers', year: 2026.5 },
     { name: 'FUTURE: confidential computing everywhere', spec: 'data stays encrypted even while being used', year: 2028.5 },
+  ] },
+  os: { name: 'Operating systems', effect: 'AI software, gaming PC and AR glasses price', bonus: 0.12, tiers: [
+    { name: 'Desktop and server OS (2017)', spec: 'one OS per machine, updated twice a year', year: 2017 },
+    { name: 'Linux runs the cloud (2018)', spec: 'nearly every cloud server runs open-source Linux', year: 2018 },
+    { name: 'ARM laptops (2020)', spec: 'phone-class chips run full desktop systems', year: 2020.9 },
+    { name: 'Spatial OS (2023)', spec: 'apps float in 3D space around you', year: 2023.5 },
+    { name: 'AI built into the OS (2024)', spec: 'an assistant that sees the screen and acts', year: 2024.5 },
+    { name: 'FUTURE: agent OS', spec: 'AI agents use your apps for you', year: 2026.5 },
+    { name: 'FUTURE: one OS on every device', spec: 'phone, PC, glasses and car share one system', year: 2029 },
+  ] },
+  apps: { name: 'Apps & productivity software', effect: 'AI software licence and cloud gaming price', bonus: 0.15, tiers: [
+    { name: 'Mobile app stores (2017)', spec: 'millions of apps, one tap to install', year: 2017 },
+    { name: 'Web apps replace desktop software (2018)', spec: 'office suites run in the browser', year: 2018 },
+    { name: 'Remote work tools (2020)', spec: 'video meetings and shared documents for everyone', year: 2020.2 },
+    { name: 'AI chat assistants (2022)', spec: 'ask in plain words, get an answer', year: 2022.9 },
+    { name: 'AI copilots in every app (2024)', spec: 'writing, coding and spreadsheets with AI help', year: 2024 },
+    { name: 'FUTURE: AI agents do the work', spec: 'book, buy and file on your behalf', year: 2026 },
+    { name: 'FUTURE: software that builds itself', spec: 'describe an app and it is made', year: 2028.5 },
+  ] },
+  data: { name: 'Databases & data platforms', effect: 'AI software price and GPU rent (data keeps GPUs busy)', bonus: 0.08, tiers: [
+    { name: 'SQL databases (2017)', spec: 'tables queried on one server', year: 2017 },
+    { name: 'Cloud data warehouses (2018)', spec: 'query petabytes without owning servers', year: 2018 },
+    { name: 'Data lakehouses (2020)', spec: 'one store for files, tables and machine learning', year: 2020 },
+    { name: 'Vector databases (2022)', spec: 'search by meaning for AI applications', year: 2022.5 },
+    { name: 'GPU-accelerated analytics (2024)', spec: 'queries run 10x faster on GPUs', year: 2024 },
+    { name: 'FUTURE: AI data agents', spec: 'ask your company data anything in plain words', year: 2026.5 },
+    { name: 'FUTURE: self-tuning data platforms', spec: 'storage and indexes organise themselves', year: 2029 },
+  ] },
+  asic: { name: 'Custom chips (ASIC)', effect: 'network switch, self-driving computer and phone chip price', bonus: 0.15, tiers: [
+    { name: 'FPGA prototypes (2017)', spec: 'custom logic without a full chip design', year: 2017 },
+    { name: 'First AI accelerators (2018)', spec: 'chips built only for neural networks', year: 2018 },
+    { name: 'Custom chips at every cloud (2021)', spec: 'cloud giants design their own CPUs and AI chips', year: 2021 },
+    { name: 'Custom chiplets (2023)', spec: 'mix your own die with standard ones in one package', year: 2023 },
+    { name: 'Inference ASICs at scale (2025)', spec: 'custom chips serve AI models cheaply', year: 2025 },
+    { name: 'FUTURE: a chip per model', spec: 'hardware shaped around one AI model', year: 2027.5 },
+    { name: 'FUTURE: reconfigurable AI silicon', spec: 'chips that rewire themselves for each job', year: 2030 },
+  ] },
+  devtools: { name: 'Developer tools', effect: 'design licence, video game and AI software price', bonus: 0.12, tiers: [
+    { name: 'Compilers and IDEs (2017)', spec: 'code, compile and debug by hand', year: 2017 },
+    { name: 'Cloud build and test (2018)', spec: 'every change built and tested automatically', year: 2018 },
+    { name: 'GPU programming libraries (2020)', spec: 'ready-made maths for every GPU job', year: 2020 },
+    { name: 'AI code completion (2021)', spec: 'the editor suggests whole lines', year: 2021.5 },
+    { name: 'AI coding agents (2024)', spec: 'agents fix bugs and write features', year: 2024.5 },
+    { name: 'FUTURE: autonomous software teams', spec: 'agents plan, build and test whole products', year: 2027 },
+    { name: 'FUTURE: programming in plain words', spec: 'programs written by describing them', year: 2029.5 },
+  ] },
+  systems: { name: 'Systems & servers', effect: 'gaming PC, motherboard and humanoid robot price', bonus: 0.15, tiers: [
+    { name: 'Standard servers and PCs (2017)', spec: 'one CPU board in a metal box', year: 2017 },
+    { name: '8-GPU servers (2018)', spec: 'boards built around accelerators', year: 2018 },
+    { name: 'Liquid-cooled racks (2021)', spec: 'cold plates on every chip: denser racks', year: 2021 },
+    { name: 'Rack-scale systems (2024)', spec: '72 GPUs act as one machine', year: 2024 },
+    { name: 'AI PCs (2024)', spec: 'every laptop gets a neural engine', year: 2024.5 },
+    { name: 'FUTURE: megawatt racks', spec: 'power and cooling for a whole room in one rack', year: 2027 },
+    { name: 'FUTURE: robots built from standard modules', spec: 'the same compute modules in servers and robots', year: 2029 },
   ] },
 };
 export function resMult(g: Game, t: Track) { return 1 + g.res[t] * RESEARCH[t].bonus; }

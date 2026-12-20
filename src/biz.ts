@@ -351,10 +351,10 @@ export const segSection = (s: Seg): Key => s === 'compute' ? 'dc' : s === 'ai' ?
 const working = (g: Game, s: Seg) => s === 'compute' ? g.dc > 0 : s === 'ai' ? g.lab > 0 : g.st[maker(s)]?.t > 0;
 /** Research tracks behind each market: every tier researched there gives +10 knowledge and raises the knowledge cap by 10 (stronger IP). */
 export const SEG_TRACKS: Partial<Record<Seg, Track[]>> = {
-  chip: ['gpu', 'hbm', 'sw', 'pack'], card: ['gpu', 'hbm', 'future', 'pack'], cpu: ['cpu', 'pack'], mobo: ['cpu', 'mem'], pc: ['cpu', 'gpu'], soc: ['fab', 'cpu', 'mobile'], pwafer: ['fab', 'equip'], mask: ['fab', 'eda'], mcu: ['fab', 'mobile'],
-  humanoid: ['robot', 'model'], qpu: ['quantum'], glasses: ['future', 'mobile'], compute: ['gpu', 'hbm', 'sw', 'quantum', 'cloud'], ai: ['model'],
-  switch: ['sw', 'future', 'net'], carai: ['robot', 'model', 'gpu', 'auto'], app: ['sw', 'model'], gamepass: ['gpu', 'sw', 'games'],
-  dram: ['hbm', 'mem'], tool: ['fab', 'equip'], edalic: ['sw', 'gpu', 'eda'], game: ['gpu', 'sw', 'games'],
+  chip: ['gpu', 'hbm', 'sw', 'pack'], card: ['gpu', 'hbm', 'future', 'pack'], cpu: ['cpu', 'pack'], mobo: ['cpu', 'mem', 'systems'], pc: ['cpu', 'gpu', 'os', 'systems'], soc: ['fab', 'cpu', 'mobile', 'asic'], pwafer: ['fab', 'equip'], mask: ['fab', 'eda'], mcu: ['fab', 'mobile'],
+  humanoid: ['robot', 'model', 'systems'], qpu: ['quantum'], glasses: ['future', 'mobile', 'os'], compute: ['gpu', 'hbm', 'sw', 'quantum', 'cloud'], ai: ['model'],
+  switch: ['sw', 'future', 'net', 'asic'], carai: ['robot', 'model', 'gpu', 'auto', 'asic'], app: ['sw', 'model', 'os', 'apps', 'data', 'devtools'], gamepass: ['gpu', 'sw', 'games', 'apps'],
+  dram: ['hbm', 'mem'], tool: ['fab', 'equip'], edalic: ['sw', 'gpu', 'eda', 'devtools'], game: ['gpu', 'sw', 'games', 'devtools'],
   engine: ['robot', 'future', 'space'], booster: ['robot', 'future', 'space'], sat: ['sw', 'future', 'space'], satnet: ['sw', 'future', 'space'], implant: ['future', 'model', 'bio'], bionic: ['robot', 'bio'], cyber: ['sw', 'model', 'security'], drug: ['model', 'quantum', 'bio'],
 };
 export const knowCap = (g: Game, s: Seg) => KNOW_MAX + 10 * (SEG_TRACKS[s] ?? []).reduce((a, t) => a + g.res[t], 0);
