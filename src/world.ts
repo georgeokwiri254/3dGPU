@@ -771,8 +771,8 @@ for (const d of DOCKS.slice(1)) {
   const mapBtn = document.createElement('button');
   mapBtn.className = 'mapbtn'; mapBtn.textContent = '🗺️'; mapBtn.title = 'Map: tap a section to jump there';
   mapBtn.onclick = () => { const on = mapEl.classList.toggle('pin'); mapBtn.classList.toggle('on', on); if (on) drawMap(); };
+  mapEl.classList.add('pin'); mapBtn.classList.add('on'); // map open from the start on every device
   if (FINE) {
-    mapEl.classList.add('pin');
     const hint = document.getElementById('hint');
     if (hint) hint.textContent = 'Click a section on the map to jump there, or click the floor to walk (or use WASD). Click a machine to learn what it does.';
   } else document.body.append(mapBtn);
@@ -843,7 +843,7 @@ for (const d of DOCKS.slice(1)) {
     shownZone = game.zone;
     for (const k of KEYS) { const on = unlocked(game, k); views[k].group.visible = views[k].pads.visible = on; }
     zoneFloors.forEach((f, i) => { f.visible = i <= game.zone; });
-    if (FINE) drawMap();
+    drawMap();
     const next = ZONES[game.zone + 1];
     unlock.visible = !!next;
     if (next) unlock.position.copy(UNLOCK_AT[game.zone + 1]);
