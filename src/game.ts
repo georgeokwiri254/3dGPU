@@ -396,13 +396,16 @@ export function sellItem(g: Game, it: Item, mult = 1): number {
 }
 
 /** Pay towards the next zone; returns true when the zone opens. */
+/** Research points that come with each addition: new sectors and section upgrades bring their R&D teams' know-how (1 point per $1,000 spent). */
+export const RP_PER_USD = 0.001;
+export const unlockRP = (z: number) => Math.round((ZONES[z]?.cost ?? 0) * RP_PER_USD);
 export function payUnlock(g: Game, amount: number): boolean {
   const z = ZONES[g.zone + 1];
   if (!z) return false;
   const pay = Math.min(amount, g.cash, z.cost - g.unlockPaid);
   g.cash -= pay; g.unlockPaid += pay; book(g, 'capex', pay);
   if (g.unlockPaid < z.cost) return false;
-  g.zone++; g.unlockPaid = 0;
+  g.zone++; g.unlockPaid = 0; g.rp += unlockRP(g.zone);
   return true;
 }
 
@@ -410,6 +413,7 @@ export function buyUpgrade(g: Game, u: Up): boolean {
   const c = upCost(g, u);
   if (!upAvailable(g, u) || g.up[u] >= UPGRADES[u].max || g.cash < c) return false;
   g.cash -= c; g.up[u]++; book(g, 'capex', c);
+  if ((u as Key) in STATIONS) g.rp += Math.round(c * RP_PER_USD); // a bigger section brings more R&D
   return true;
 }
 
