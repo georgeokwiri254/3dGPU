@@ -1,6 +1,7 @@
 // Pure game rules: no DOM, no Three.js, so they run in Node tests.
 import { type Fin, newFin, finTick, year, divOf, outside, noteRevenue, book } from './finance.ts';
 import { execTick } from './execs.ts';
+import { type Shop, newShop, shopTick } from './shop.ts';
 import { type Biz, newBiz, saleMult, mktPct, worldSales, subLvl, execSpeed, execRP, execResCost, dcPower, apiIncome, modelRP, bizTick, royalty, knowSegs, addKnow, SEG_TRACKS } from './biz.ts';
 // Carry-and-drop tycoon: stations make items, you (and hired workers) carry them to the next station or the dock.
 
@@ -150,6 +151,7 @@ export interface Game {
   up: Record<Up, number>;
   dc: number; earned: number;
   biz: Biz; // market, executives, AI models, section sub-systems
+  shop: Shop; // online store
   fin: Fin; // calendar, loans, investors, shares
   lab: number; rp: number; res: Record<Track, number>; // GPUs training in the lab, research points, research tier per track
   savedAt?: number; // ms clock of the last save: the gap to the next visit pays offline earnings
@@ -171,7 +173,7 @@ function actOnOwn(b: Biz): Biz {
 
 export function newGame(): Game {
   return {
-    cash: 0, zone: 0, unlockPaid: 0, carry: [], dc: 0, earned: 0, lab: 0, rp: 0, biz: newBiz(), fin: newFin(),
+    cash: 0, zone: 0, unlockPaid: 0, carry: [], dc: 0, earned: 0, lab: 0, rp: 0, biz: newBiz(), fin: newFin(), shop: newShop(),
     res: Object.fromEntries(TRACKS.map(t => [t, 0])) as Record<Track, number>,
     st: Object.fromEntries(KEYS.map(k => [k, { inbox: {}, out: 0, t: 0 }])) as Record<Key, Station>,
     up: Object.fromEntries(UP_KEYS.map(k => [k, 0])) as Record<Up, number>,
@@ -180,7 +182,7 @@ export function newGame(): Game {
 /** Fill in anything a save from an older version lacks. */
 export const loadGame = (saved: Partial<Game>): Game => {
   const g = newGame();
-  return { ...g, ...saved, st: { ...g.st, ...saved.st }, res: { ...g.res, ...saved.res }, up: { ...g.up, ...saved.up }, biz: actOnOwn({ ...g.biz, ...saved.biz }), fin: { ...g.fin, ...saved.fin, lastEarned: saved.earned ?? 0 } };
+  return { ...g, ...saved, st: { ...g.st, ...saved.st }, res: { ...g.res, ...saved.res }, up: { ...g.up, ...saved.up }, biz: actOnOwn({ ...g.biz, ...saved.biz }), shop: { ...g.shop, ...saved.shop }, fin: { ...g.fin, ...saved.fin, lastEarned: saved.earned ?? 0 } };
 };
 
 /** Real GPU design phases. The Architecture lab upgrade level moves the project through them (2 levels a phase). */
@@ -305,6 +307,7 @@ export function tick(g: Game, dt: number, rand: () => number = Math.random) {
   const income = dcI * (1 - outside(g, 'cloud')) + apiI * (1 - outside(g, 'ai'));
   g.cash += income; g.earned += income;
   g.rp += rpRate(g) * dt;
+  shopTick(g, dt); // online orders
   bizTick(g, dt, rand, Math.max(0, income)); // marketing budget, executive pay, rival prices, model training
   finTick(g, dt, rand); // calendar, loan interest, share prices
   const acts = execTick(g); // executives with power to act spend their budget once a month
@@ -334,10 +337,14 @@ export function drop(g: Game, k: Key, carry: Item[]): Item | null {
 export function sell(g: Game, carry: Item[]): number {
   const i = carry.findLastIndex(it => SELLABLE.includes(it));
   if (i < 0) return 0;
-  const [it] = carry.splice(i, 1), d = divOf(it), gross = price(g, it) * (1 - mktPct(g)); // the marketing budget is a share of sales
+  return sellItem(g, carry.splice(i, 1)[0]);
+}
+/** Book one sale at the price times `mult` (the online store sells above the dock price). Returns the cash kept. */
+export function sellItem(g: Game, it: Item, mult = 1): number {
+  const p = price(g, it) * mult, d = divOf(it), gross = p * (1 - mktPct(g)); // the marketing budget is a share of sales
   noteRevenue(g, d, gross);
   const cash = gross * (1 - outside(g, d)); // a listed division shares its sales with outside shareholders
-  book(g, 'sales', price(g, it)); book(g, 'marketing', price(g, it) - gross); book(g, 'minority', gross - cash);
+  book(g, 'sales', p); book(g, 'marketing', p - gross); book(g, 'minority', gross - cash);
   g.cash += cash; g.earned += cash;
   return cash;
 }

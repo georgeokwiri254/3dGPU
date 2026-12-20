@@ -2,6 +2,7 @@ import { createWorld } from './world.ts';
 import { PROCESSES, STATION_INFO } from './process.ts';
 import { MODELS } from './tools3d.ts';
 import { marketHtml, talentHtml, stationExtras, financeHtml, logo, stockSort, MARKS } from './bizui.ts';
+import { shopHtml, shopAct } from './shop.ts';
 import { listDivision, takePrivate, type Div } from './finance.ts';
 import { apply as applyDecision, setPower } from './execs.ts';
 import { companyValue, borrow, repay, raise, goPublic, secondary, buyback, buyStock, sellStock, dateText, quarterOf, quarterName, SPEEDS, year } from './finance.ts';
@@ -63,6 +64,7 @@ function renderHud() {
   if (!$('market').hidden) renderMarket();
   if (!$('talent').hidden) setHtml('talentList', talentHtml(game));
   if (!$('finance').hidden) setHtml('financeList', financeHtml(game));
+  if (!$('shop').hidden) setHtml('shopList', shopHtml(game));
   $('date').innerHTML = `<small>Speed <em>${SPEEDS[game.fin.speed]}×</em></small><b>${dateText(game)}</b>`;
   if (!$('stInfo').hidden && stKey) setHtml('stExtra', stationExtras(game, stKey, subPic));
   if (!$('plan').hidden) renderPlan();
@@ -225,7 +227,7 @@ const subPic = (id: string) => world.thumb(`sub:${id}`);
 function renderMarket() { setHtml('marketList', marketHtml(game)); }
 // one click handler for every business button (market, talent, station pop-up)
 document.addEventListener('click', e => {
-  const b = (e.target as HTMLElement).closest<HTMLElement>('[data-price],[data-mkt],[data-hire],[data-fire],[data-max],[data-sub],[data-train],[data-power],[data-budget],[data-fin],[data-speed],[data-dec],[data-autotrain],[data-ssort],[data-ip],[data-study]');
+  const b = (e.target as HTMLElement).closest<HTMLElement>('[data-price],[data-mkt],[data-hire],[data-fire],[data-max],[data-sub],[data-train],[data-power],[data-budget],[data-fin],[data-speed],[data-dec],[data-autotrain],[data-ssort],[data-ip],[data-study],[data-shop]');
   if (!b) return;
   const d = b.dataset;
   let msg = '';
@@ -241,6 +243,7 @@ document.addEventListener('click', e => {
   else if (d.budget) { const [r, v] = d.budget.split(':'); const e = game.biz.execs[r as Role]; if (e) e.budget = +v; }
   else if (d.speed) game.fin.speed = +d.speed;
   else if (d.ip) msg = buyLicence(game, d.ip as Item) || 'IP licensed: you now make the best product';
+  else if (d.shop) msg = shopAct(game, d.shop);
   else if (d.study) msg = study(game, d.study as Item) || 'Product knowledge +5';
   else if (d.ssort) { stockSort.desc = stockSort.key === d.ssort ? !stockSort.desc : d.ssort !== 'sym'; stockSort.key = d.ssort as typeof stockSort.key; }
   else if (d.dec) { // HQ: approve or reject executives' decisions

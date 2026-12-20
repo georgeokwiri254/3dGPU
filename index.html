@@ -38,6 +38,7 @@
   <nav class="bottom">
     <button data-open="upgrades"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>Upgrades</button>
     <button data-open="market"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"/></svg>Market</button>
+    <button data-open="shop"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h2l2.4 11h11l2-8H6.2"/><circle cx="9" cy="19.5" r="1.5"/><circle cx="17" cy="19.5" r="1.5"/></svg>Online</button>
     <button data-open="talent"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3 20a6 6 0 0 1 12 0M16 4.5a3 3 0 0 1 0 6M18 14a5 5 0 0 1 3 6"/></svg>HQ</button>
     <button data-open="finance"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21h18M5 21V10M9 21V10M15 21V10M19 21V10M2 10l10-6 10 6z"/></svg>Finance</button>
     <button data-open="plan"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M9 4v16M4 9h5M4 14h5M13 9h4M13 13h4"/></svg>Plan</button>
@@ -84,6 +85,12 @@
     <div class="sheet"><i class="grab"></i>
       <header><h2>Market</h2><button class="x" data-close aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
       <div class="list" id="marketList"></div>
+    </div>
+  </section>
+  <section class="modal" id="shop" hidden>
+    <div class="sheet"><i class="grab"></i>
+      <header><h2>Online store</h2><button class="x" data-close aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
+      <div class="list" id="shopList"></div>
     </div>
   </section>
   <section class="modal" id="talent" hidden>

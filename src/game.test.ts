@@ -291,3 +291,10 @@ console.log('finance screen renders');
   for (const it of ['engine', 'booster', 'sat', 'satnet', 'implant', 'bionic', 'cyber', 'drug'] as const) {
     assert.ok(MARKET[it] && quality(sp, it) > 0.5 && shares(sp, it).length > 2 && Number.isFinite(shares(sp, it)[0].share), it); } }
 { const { logo, inkOn } = await import('./bizui.ts'); assert.equal(inkOn('#b6ff00'), '#0a0d12'); assert.equal(inkOn('#14161a'), '#fff'); assert.ok(logo('X Co', { icon: 'hex', color: '#1d4ed8' }).includes('class="mark"'), 'mark logo'); assert.ok(logo('X Co', { icon: '🔥', color: '#1d4ed8' }).includes('XC'), 'old emoji falls back to initials'); console.log('logo checks passed'); }
+{ const { shopAct, ordersPS } = await import('./shop.ts'); const o = newGame(); o.zone = 9; o.cash = 1e9;
+  assert.equal(o.shop.lvl, 0); o.st.assembly.out = 50; tick(o, 1); assert.equal(o.st.assembly.out, 50, 'closed store sells nothing');
+  shopAct(o, 'site'); shopAct(o, 'list:card'); assert.ok(o.shop.lvl as number === 1 && o.shop.list.card);
+  const c0 = o.cash; for (let i = 0; i < 100; i++) tick(o, 0.1);
+  const n = 50 - o.st.assembly.out; assert.ok(n >= Math.floor(ordersPS(o.shop) * 10) - 1 && n > 0 && o.shop.sold === n && o.cash > c0, 'online orders take stock and pay');
+  o.st.assembly.out = 0; for (let i = 0; i < 50; i++) tick(o, 0.1); assert.ok(o.st.assembly.out >= 0 && (o.shop.acc.card ?? 0) < 1, 'no stock: orders lost, never negative');
+  assert.equal(loadGame({ cash: 5 } as never).shop.lvl, 0, 'old saves get a closed store'); console.log('online store checks passed'); }
