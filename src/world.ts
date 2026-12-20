@@ -766,8 +766,7 @@ for (const d of DOCKS.slice(1)) {
   mapEl.addEventListener('click', e => {
     const k = (e.target as Element).closest<HTMLElement>('[data-k]')?.dataset.k as Key | undefined;
     if (!k || !unlocked(game, k)) return;
-    walk.to = null; playerPos.copy(stationSpot(k)).add(V(0, 1.3)); collide(playerPos);
-    if (!FINE) { mapEl.classList.remove('pin'); mapBtn.classList.remove('on'); }
+    walk.to = null; playerPos.copy(stationSpot(k)).add(V(0, 1.3)); collide(playerPos); // map stays open; the 🗺️ button closes it
   });
   const mapBtn = document.createElement('button');
   mapBtn.className = 'mapbtn'; mapBtn.textContent = '🗺️'; mapBtn.title = 'Map: tap a section to jump there';

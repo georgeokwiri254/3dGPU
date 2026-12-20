@@ -178,7 +178,9 @@ button.danger { color: #ff5c8a; border-color: rgba(255, 92, 138, 0.35); }
   #toasts { top: calc(max(8px, env(safe-area-inset-top)) + 150px); }
   .mission .mtext > b { font-size: 12px; }
   /* phone: row 1 money + buttons, row 2 date + unlock card */
-  .top .market { flex: 1 1 100px; }
+  /* the three figures get their own full row so nothing is cut off */
+  .top .market { order: 7; flex: 1 1 100%; display: flex; justify-content: space-between; font-size: 12px; }
+  .top .market span { padding: 0 2px; overflow: visible; }
   .top .date { order: 8; padding: 4px 9px; }
   .top .date b { font-size: 13px; }
   .top .mission { flex: 1 1 200px; padding-left: 10px; }
@@ -325,7 +327,7 @@ svg.mark { fill: currentColor; stroke: none; width: 20px; height: 20px; }
 .mapbtn { position: fixed; right: 12px; bottom: calc(110px + env(safe-area-inset-bottom)); z-index: 4; width: 52px; height: 52px; border-radius: 16px; font-size: 26px;
   background: rgba(8, 12, 20, 0.8); border: 1px solid rgba(0, 229, 255, 0.5); box-shadow: 0 0 14px rgba(0, 229, 255, 0.35); backdrop-filter: blur(8px); }
 .mapbtn.on { border-color: var(--acid); box-shadow: 0 0 16px var(--acid); }
-@media (max-width: 520px) { .minimap.pin { top: auto; bottom: calc(170px + env(safe-area-inset-bottom)); right: 12px; width: 150px; height: min(360px, calc(100vh - 360px)); background: rgba(8, 12, 20, 0.85); border-radius: 14px; }
+@media (max-width: 520px) { .minimap.pin { top: auto; bottom: calc(170px + env(safe-area-inset-bottom)); right: 12px; width: 150px; height: min(360px, calc(100vh - 360px)); background: rgba(8, 12, 20, 0.35); border-radius: 14px; }
   .minimap.pin span { font-size: 19px; } }
 
 .stk.stock td { white-space: normal; vertical-align: top; }
