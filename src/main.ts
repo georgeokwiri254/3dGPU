@@ -9,7 +9,7 @@ import { companyValue, borrow, repay, raise, goPublic, secondary, buyback, buySt
 import { saleMult, candidates, hire, fire, maxTraits, buySub, train, buyLicence, study, ROLE_NAME, MODEL_SIZES, type Seg, type Role, type ModelSize } from './biz.ts';
 import {
   newGame, loadGame, tick, objective, whCap, whStock, buyUpgrade, upCost, upAvailable, price, carryCap, dcIncome, fmt,
-  cycleTime, offlineEarn, OFFLINE_CAP, archPhase, ARCH_PHASES, ROADMAP, RESEARCH, TRACKS, resCost, resYear, buyResearch, labRP, rpRate, DC_RP, secRP, unlockRP, type Track, lithoTier, LITHO_TIERS, NODE_BONUS, ZONES, ITEMS, UPGRADES, UP_KEYS, STATIONS, SELLABLE, type Game, type Up, type Key, type Item,
+  cycleTime, offlineEarn, OFFLINE_CAP, archPhase, ARCH_PHASES, ROADMAP, RESEARCH, TRACKS, resCost, resYear, buyResearch, labRP, rpRate, DC_RP, secRP, cardBots, unlocked, unlockRP, type Track, lithoTier, LITHO_TIERS, NODE_BONUS, ZONES, ITEMS, UPGRADES, UP_KEYS, STATIONS, SELLABLE, type Game, type Up, type Key, type Item,
 } from './game.ts';
 
 const SAVE_KEY = 'gpu-tycoon-carry-v1';
@@ -216,11 +216,14 @@ function renderUpgrades() {
   const shown = (u: Up) => upAvailable(game, u) || game.up[u] >= UPGRADES[u].max;
   const stations = UP_KEYS.filter(u => !GENERAL.includes(u) && !ROBOTICS.includes(u) && upAvailable(game, u));
   const robots = ROBOTICS.filter(shown);
-  const html = `<h3>Production</h3>${stations.map(row).join('')}<h3>Robotics</h3>${robots.length ? robots.map(row).join('') : '<p class="muted">Unlock Chip Manufacturing to buy IoT factory robots.</p>'}<h3>Team</h3>${GENERAL.filter(shown).map(row).join('')}`;
+  const cb = cardBots(game), cardRow = game.up.bots && unlocked(game, 'assembly') ? `<div class="up-row"><span class="img">🎴</span><div class="up-info"><b>Card robots: ${cb} of ${game.up.bots}</b><small>Always carry graphics cards from Card assembly: to the Gaming PC line and AI server racks when they run short, otherwise to the data centre (or the AI lab, as the CEO decides)</small></div><button class="buy sm ghost" data-cardbots="-5" ${cb ? '' : 'disabled'}>−5</button><button class="buy sm" data-cardbots="5" ${cb < game.up.bots ? '' : 'disabled'}>+5</button></div>` : '';
+  const html = `<h3>Production</h3>${stations.map(row).join('')}<h3>Robotics</h3>${robots.length ? robots.map(row).join('') + cardRow : '<p class="muted">Unlock Chip Manufacturing to buy IoT factory robots.</p>'}<h3>Team</h3>${GENERAL.filter(shown).map(row).join('')}`;
   const list = $('upList');
   if (list.dataset.html !== html) { list.innerHTML = html; list.dataset.html = html; }
 }
 $('upList').addEventListener('click', e => {
+  const cbt = (e.target as HTMLElement).closest<HTMLElement>('[data-cardbots]');
+  if (cbt) { game.cardBots = Math.max(0, Math.min(game.up.bots, cardBots(game) + Number(cbt.dataset.cardbots))); world.sync(); save(); renderUpgrades(); return; }
   const u = (e.target as HTMLElement).closest<HTMLElement>('[data-buy]')?.dataset.buy as Up | undefined;
   if (u && buyUpgrade(game, u)) { world.sync(); save(); renderHud(); }
 });

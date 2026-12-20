@@ -170,6 +170,8 @@ export const UPGRADES: Record<Up, { name: string; base: number; max: number; gro
   bots: { name: 'IoT factory robots', base: 1500, max: 5 * KEYS.length, grow: 1.1 }, // BOTS_PER per open section
   botsw: { name: 'Robot fleet control', base: 2500, max: 20, grow: 1.4 },
 };
+/** Robots that only carry graphics cards from card assembly (to short production lines first, then the data centre or lab). */
+export const cardBots = (g: Game) => unlocked(g, 'assembly') ? Math.min(g.up.bots, g.cardBots ?? Math.round(g.up.bots * 0.2)) : 0;
 /** Floor robots each open section can have. */
 export const BOTS_PER = 5;
 export const UP_KEYS = Object.keys(UPGRADES) as Up[];
@@ -184,6 +186,7 @@ export interface Game {
   shop: Shop; // online store
   fin: Fin; // calendar, loans, investors, shares
   lab: number; rp: number; res: Record<Track, number>; // GPUs training in the lab, research points, research tier per track
+  cardBots?: number; // robots kept on graphics cards (card assembly → production lines and data centre); unset = a fifth of the fleet
   savedAt?: number; // ms clock of the last save: the gap to the next visit pays offline earnings
 }
 

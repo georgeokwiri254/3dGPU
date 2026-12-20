@@ -15,7 +15,7 @@ import { MODELS } from './tools3d.ts';
 import {
   STATIONS, ZONES, ITEMS, KEYS, machines, DC_SLOTS, dcIncome, labRP, consumer, bestJob, neediest, unlocked, take, drop, sell, payUnlock, carryCap, walkSpeed, workerSpeed, workerCap, fmt, archPhase, ARCH_PHASES, lithoTier, LITHO_TIERS, botSpeed, botCap,
   type Up, type Track,
-  type Game, type Key, type Item, whCap, whStock,
+  type Game, type Key, type Item, whCap, whStock, cardBots,
 } from './game.ts';
 
 const ASSET = `${import.meta.env.BASE_URL}assets/`;
@@ -717,7 +717,7 @@ export function createWorld(container: HTMLElement, game: Game, hooks: WorldHook
     }
     while (count(true) < game.up.bots) addCarrier(makeBot(), true, count(true));
     const r = routes();
-    workers.forEach((w, i) => { const nr = r[i % r.length] ?? null; if (nr !== w.route) { w.route = nr; w.state = 'toPick'; } });
+    workers.forEach((w, i) => { const nr = r[i % r.length] ?? null; if (nr !== w.route) { w.route = nr; w.state = 'toPick'; } replan(w); });
   }
 
   // ---- Input: floating joystick anywhere on the screen (touch or mouse drag) + WASD/arrows ----
@@ -901,6 +901,7 @@ export function createWorld(container: HTMLElement, game: Game, hooks: WorldHook
   const camPos = new THREE.Vector3(), camLook = new THREE.Vector3(), tmp = new THREE.Vector3();
   /** A carrier picks the job that clears the worst bottleneck (fewest other carriers already on it). */
   function replan(w: Worker) {
+    if (w.bot && workers.filter(o => o.bot).indexOf(w) < cardBots(game)) { w.route = 'assembly'; return; } // dedicated card robot
     const busy: Partial<Record<Key, number>> = {};
     for (const o of workers) if (o !== w && o.route) busy[o.route] = (busy[o.route] ?? 0) + 1;
     const job = bestJob(game, busy);
