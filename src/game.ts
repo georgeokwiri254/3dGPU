@@ -315,8 +315,18 @@ export function bestJob(g: Game, busy: Partial<Record<Key, number>> = {}): Key |
 }
 /** Research the CTO could buy now (a track whose next tier has arrived). */
 export const researchOpen = (g: Game) => TRACKS.some(t => g.res[t] < RESEARCH[t].tiers.length - 1 && year(g) >= resYear(t, g.res[t] + 1));
-/** Data centre or AI lab for a load of spare cards: the lab keeps half the GPUs while there is research to do, a fifth (for training models) once there is none; rent earns the rest. */
-export const cardSink = (g: Game): Key => g.lab < (researchOpen(g) ? 1 : 0.25) * g.dc ? 'lab' : 'dc';
+/** Share of GPUs that belong in the AI lab: the CEO sets it from how many research points are banked; without a CEO, half while there is research to do, a fifth after. */
+export const labTarget = (g: Game) => g.biz.labShare ?? (researchOpen(g) ? 0.5 : 0.2);
+/** Data centre or AI lab for a load of spare cards, keeping the lab at its share of all GPUs. */
+export const cardSink = (g: Game): Key => g.lab < labTarget(g) * (g.lab + g.dc) ? 'lab' : 'dc';
+/** Research points the next two years of research will cost (every tier that arrives by then). */
+export function rpNeed(g: Game): number {
+  const y = year(g) + 2; let need = 0;
+  for (const t of TRACKS) for (let i = g.res[t] + 1; i < RESEARCH[t].tiers.length && resYear(t, i) <= y; i++) need += resCost(g, t).rp * 1.6 ** (i - g.res[t] - 1); // shortcut: later tiers estimated at 1.6x each
+  return need;
+}
+/** Lab GPUs kept for training the biggest AI model (twice its GPU count). */
+export const LAB_KEEP = 1024;
 /** Where to deliver this item: consumers with room take turns (turn = a running count), shortest first, so the data centre, lab and PC line all get cards. null = all full: sell it. */
 export function neediest(g: Game, it: Item, turn = 0): Key | null {
   const open = consumers(g, it).filter(c => shortage(g, c, it) > 0.15).sort((a, b) => shortage(g, b, it) - shortage(g, a, it));

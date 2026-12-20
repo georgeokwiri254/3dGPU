@@ -4,14 +4,14 @@
 import type { Game, Track, Key, Item } from './game.ts';
 import { TRACKS, RESEARCH, resCost, buyResearch, resYear, KEYS, unlocked, SELLABLE } from './game.ts';
 import { SUBS, SUB_MAX, SUB_EFFECT, subCost, buySub, autoPlan, nextOpen, train, buyLicence, knowGap, licenceCost, bestRival, knowSegs, segSection, MODEL_SIZES, type ModelSize, saleMult, priceLevel, activeSegs, shares, MKT_LEVELS, SEG_NAME, type Role, type Seg } from './biz.ts';
-import { ITEMS, STATIONS } from './game.ts';
+import { ITEMS, STATIONS, rpNeed, LAB_KEEP, fmt } from './game.ts';
 import { STOCKS, stockPx, portfolio, buyStock, sellStock, year, companyValue } from './finance.ts';
 import { storePlan, applyStore, type StoreAct } from './shop.ts';
 
 export type Power = 'advise' | 'act';
 export const BUDGETS = [0.1, 0.25, 0.5];
 export const CEO_BUDGETS = [0.1, 0.25, 0.45]; // the CEO can put up to 45% of cash + shares into stocks
-export type Act = ['buy', string, number] | ['sell', string] | ['research', Track] | ['sub', Key, string] | ['price', Seg, number] | ['mkt', number] | ['brand', number] | ['train', ModelSize, boolean] | ['ip', Seg] | ['store', StoreAct];
+export type Act = ['buy', string, number] | ['sell', string] | ['research', Track] | ['sub', Key, string] | ['price', Seg, number] | ['mkt', number] | ['brand', number] | ['train', ModelSize, boolean] | ['ip', Seg] | ['store', StoreAct] | ['labShare', number] | ['toDc', number];
 export interface Decision { role: Role; text: string; why: string; act: Act }
 const month = (g: Game) => Math.floor(g.fin.day / 30);
 const $ = (n: number) => `$${n >= 1e9 ? `${(n / 1e9).toFixed(2)}B` : n >= 1e6 ? `${(n / 1e6).toFixed(2)}M` : n >= 1e3 ? `${(n / 1e3).toFixed(1)}K` : Math.round(n)}`;
@@ -62,6 +62,13 @@ export function plan(g: Game, r: Role): Decision[] {
     }
     // online store: sell only the surplus, protect production, upgrade where demand outruns supply
     for (const d of storePlan(g, g.cash * budget)) out.push({ role: r, text: d.text, why: d.why, act: ['store', d.act] });
+    // GPUs: the lab only needs enough to pay for upcoming research; everything else earns data centre rent
+    if (g.dc + g.lab > 0) {
+      const need = rpNeed(g), enough = g.rp >= need, share = enough ? 0.05 : 0.5;
+      if (Math.abs((g.biz.labShare ?? -1) - share) > 0.001) out.push({ role: r, text: enough ? 'Send new GPUs to the data centre: the lab keeps only 5%' : 'Send half of new GPUs to the AI lab', why: enough ? `${fmt(g.rp)} research points banked covers the ${fmt(need)} the next two years of research cost.` : `Research needs ${fmt(need)} points over the next two years; only ${fmt(g.rp)} banked.`, act: ['labShare', share] });
+      const move = enough ? Math.floor(g.lab - Math.max(LAB_KEEP, 0.05 * (g.dc + g.lab))) : 0;
+      if (move > 0) out.push({ role: r, text: `Move ${fmt(move)} GPUs from the AI lab to the data centre`, why: `Research points are plenty (${fmt(g.rp)} banked, ${fmt(need)} needed): rented out they earn money. The lab keeps ${fmt(g.lab - move)} for training models.`, act: ['toDc', move] });
+    }
     // pricing strategy: stay #1 in every market at the highest price that still keeps the lead
     for (const s of activeSegs(g)) {
       const c = ceoPrice(g, s), cur = priceLevel(g, s);
@@ -109,6 +116,8 @@ export function apply(g: Game, d: Decision): boolean {
     case 'train': return !train(g, a[1], a[2]);
     case 'ip': return !buyLicence(g, a[1]);
     case 'store': return applyStore(g, a[1]);
+    case 'labShare': g.biz.labShare = a[1]; return true;
+    case 'toDc': { const n = Math.min(a[1], g.lab); if (n <= 0) return false; g.lab -= n; g.dc += n; return true; }
     case 'brand': {
       if (g.cash < a[1]) return false;
       g.cash -= a[1]; g.biz.brand = Math.min(100, g.biz.brand + Math.min(8, 4 * a[1] / Math.max(1, companyValue(g) * 0.01)));
