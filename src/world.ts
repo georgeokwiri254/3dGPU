@@ -15,7 +15,7 @@ import { MODELS } from './tools3d.ts';
 import {
   STATIONS, ZONES, ITEMS, KEYS, machines, DC_SLOTS, dcIncome, labRP, consumer, bestJob, neediest, unlocked, take, drop, sell, payUnlock, carryCap, walkSpeed, workerSpeed, workerCap, fmt, archPhase, ARCH_PHASES, lithoTier, LITHO_TIERS, botSpeed, botCap,
   type Up, type Track,
-  type Game, type Key, type Item,
+  type Game, type Key, type Item, whCap, whStock,
 } from './game.ts';
 
 const ASSET = `${import.meta.env.BASE_URL}assets/`;
@@ -57,6 +57,7 @@ const SPOTS: Record<Key, Spot> = {
   bionics: { pos: V(0.5, 85.5), size: [4, 2], inPad: V(-1, 88), outPad: V(2, 88) },
   secops: { pos: V(10, 85.5), size: [4, 2], outPad: V(10, 88) },
   biotech: { pos: V(18.5, 85.5), size: [4, 2], outPad: V(20, 88) },
+  warehouse: { pos: V(2.5, 9.5), size: [4.2, 1.6], inPad: V(-0.6, 9.5) }, // in the open floor between the data centre and card assembly
 };
 const DOCK = { pos: V(-1, -8.1), pad: V(-1, -6) }; // against the north wall, so it never blocks the camera
 const UNLOCK_AT = [V(0, 0), V(7.5, -2), V(18.5, 4.6), V(12, 11.6), V(-7, 6.8), V(-6, 15.6), V(-4, 26.6), V(14, 26.6), V(5.5, 15.6), V(17, 15.6), V(-3, 37.6), V(14, 37.6), V(-3, 48.6), V(14, 48.6), V(-3, 59.6), V(14, 59.6), V(-3, 70.6), V(-3, 81.6), V(14, 81.6)]; // pad for zone i
@@ -355,6 +356,17 @@ export function createWorld(container: HTMLElement, game: Game, hooks: WorldHook
       }
       return (t, _dt, busy) => { glow.forEach((m, i) => { m.emissiveIntensity = busy ? 0.45 + Math.sin(t * 4 + i) * 0.3 : 0.15; }); };
     }
+    if (k === 'warehouse') { // pallet racking: boxes fill the shelves as stock comes in, a neon "online orders" strip on top
+      const box = new THREE.MeshStandardMaterial({ color: 0xb08a5a, roughness: 0.85 }), boxes: THREE.Mesh[] = [];
+      for (const y of [0.05, 0.75, 1.45]) add(new THREE.BoxGeometry(w, 0.06, d), M.steel, 0, y, 0, g);
+      for (const x of [-w / 2, 0, w / 2]) for (const z of [-d / 2, d / 2]) add(new THREE.BoxGeometry(0.07, 2.1, 0.07), neon(GOLD, 0.35), x, 1.05, z, g);
+      for (const y of [1.48, 0.78, 0.08]) for (let i = 0; i < 6; i++) for (const z of [-0.35, 0.35]) { // top shelf first: the camera looks down
+        const b = add(new RoundedBoxGeometry(0.55, 0.5, 0.55, 2, 0.03), box, -w / 2 + 0.45 + i * 0.66, y + 0.28, z, g);
+        b.visible = false; boxes.push(b);
+      }
+      add(new THREE.BoxGeometry(w, 0.05, 0.05), neon(ACID), 0, 2.15, d / 2, g);
+      return () => { const n = Math.ceil(boxes.length * Math.min(1, whStock(game) / whCap(game))); boxes.forEach((b, i) => { b.visible = i < n; }); };
+    }
     // data centre: rack rows; installed cards light them up
     const led = document.createElement('canvas');
     led.width = 64; led.height = 128;
@@ -425,7 +437,7 @@ export function createWorld(container: HTMLElement, game: Game, hooks: WorldHook
     }
     if (spot.inPad) {
       padMesh(CYAN, spot.inPad, pads);
-      padLabel(`▼ Drop ${Object.keys(def.needs).map(it => ITEMS[it as Item].name).join(' + ')}`, CYAN, spot.inPad, pads);
+      padLabel(k === 'warehouse' ? '▼ Store products to sell online' : `▼ Drop ${Object.keys(def.needs).map(it => ITEMS[it as Item].name).join(' + ')}`, CYAN, spot.inPad, pads);
       Object.keys(def.needs).forEach((it, i, all) => {
         const p = new Pile(10);
         p.group.position.copy(spot.inPad!).add(V((i - (all.length - 1) / 2) * 0.55, 0)).setY(0.03);
@@ -713,7 +725,7 @@ export function createWorld(container: HTMLElement, game: Game, hooks: WorldHook
   document.body.append(joyEl);
   const knob = joyEl.firstElementChild as HTMLElement;
   // mini map, shown while the joystick is held: an emoji per section, the dock, and you as an arrow pointing where you walk
-  const MAP_EMOJI: Record<Key, string> = { arch: '📐', wafers: '💿', litho: '🔦', dicer: '✂️', assembly: '🎴', dc: '🗄️', cpufab: '🔲', mcufab: '🔌', socfab: '📱', mobo: '🟩', pcline: '🎮', robots: '🤖', lab: '🧪', qfab: '⚛️', xr: '🥽', net: '🔀', auto: '🚗', soft: '💾', stream: '📺', memfab: '🧠', equip: '🔭', eda: '📐', games: '🕹️', enginefab: '🔥', boosterfab: '🚀', satfab: '🛰️', launch: '📡', neuro: '⚡', bionics: '🦾', secops: '🛡️', biotech: '💊' };
+  const MAP_EMOJI: Record<Key, string> = { arch: '📐', wafers: '💿', litho: '🔦', dicer: '✂️', assembly: '🎴', dc: '🗄️', cpufab: '🔲', mcufab: '🔌', socfab: '📱', mobo: '🟩', pcline: '🎮', robots: '🤖', lab: '🧪', qfab: '⚛️', xr: '🥽', net: '🔀', auto: '🚗', soft: '💾', stream: '📺', memfab: '🧠', equip: '🔭', eda: '📐', games: '🕹️', enginefab: '🔥', boosterfab: '🚀', satfab: '🛰️', launch: '📡', neuro: '⚡', bionics: '🦾', secops: '🛡️', biotech: '💊', warehouse: '📦' };
   const MAP = { x0: -12, x1: 24, z0: -9, z1: 91 }, mapAt = (x: number, z: number) => `left:${8 + (x - MAP.x0) / (MAP.x1 - MAP.x0) * 84}%;top:${4 + (z - MAP.z0) / (MAP.z1 - MAP.z0) * 92}%`; // inset so edge icons stay inside the frame
   const mapEl = document.createElement('div');
   mapEl.className = 'minimap';
@@ -812,7 +824,7 @@ export function createWorld(container: HTMLElement, game: Game, hooks: WorldHook
     for (const k of KEYS) {
       const v = views[k], s = game.st[k], def = STATIONS[k];
       if (!unlocked(game, k)) continue;
-      const stock = k === 'arch' ? `Phase ${archPhase(game) + 1}: ${ARCH_PHASES[archPhase(game)].name}` : k === 'dc' ? `${game.dc} GPUs rented out · $${fmt(dcIncome(game))}/s` : k === 'lab' ? `${game.lab} GPUs training · ${fmt(labRP(game))} research/s` : Object.keys(def.needs).map(it => `${ITEMS[it as Item].name} ${s.inbox[it as Item] ?? 0}`).join(' · ');
+      const stock = k === 'arch' ? `Phase ${archPhase(game) + 1}: ${ARCH_PHASES[archPhase(game)].name}` : k === 'dc' ? `${game.dc} GPUs rented out · $${fmt(dcIncome(game))}/s` : k === 'lab' ? `${game.lab} GPUs training · ${fmt(labRP(game))} research/s` : k === 'warehouse' ? `${whStock(game)}/${whCap(game)} stored for online orders` : Object.keys(def.needs).map(it => `${ITEMS[it as Item].name} ${s.inbox[it as Item] ?? 0}`).join(' · ');
       v.title.innerHTML = `<b>${k === 'litho' ? LITHO_TIERS[lithoTier(game)].name + (machines(game, k) > 1 ? ` ×${machines(game, k)}` : '') : def.name}</b> <i>Lv ${game.up[k] + 1}</i>${stock ? `<span>${stock}</span>` : ''}`;
       if (v.outPile) v.outPile.set(Array<Item>(s.out).fill(def.makes!));
       for (const [it, p] of Object.entries(v.inPiles)) p!.set(Array<Item>(s.inbox[it as Item] ?? 0).fill(it as Item));

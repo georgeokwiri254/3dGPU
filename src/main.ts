@@ -8,7 +8,7 @@ import { apply as applyDecision, setPower } from './execs.ts';
 import { companyValue, borrow, repay, raise, goPublic, secondary, buyback, buyStock, sellStock, dateText, quarterOf, quarterName, SPEEDS, year } from './finance.ts';
 import { saleMult, candidates, hire, fire, maxTraits, buySub, train, buyLicence, study, ROLE_NAME, MODEL_SIZES, type Seg, type Role, type ModelSize } from './biz.ts';
 import {
-  newGame, loadGame, tick, objective, buyUpgrade, upCost, upAvailable, price, carryCap, dcIncome, fmt,
+  newGame, loadGame, tick, objective, whCap, whStock, buyUpgrade, upCost, upAvailable, price, carryCap, dcIncome, fmt,
   cycleTime, offlineEarn, OFFLINE_CAP, archPhase, ARCH_PHASES, ROADMAP, RESEARCH, TRACKS, resCost, resYear, buyResearch, labRP, rpRate, DC_RP, type Track, lithoTier, LITHO_TIERS, NODE_BONUS, ZONES, ITEMS, UPGRADES, UP_KEYS, STATIONS, SELLABLE, type Game, type Up, type Key, type Item,
 } from './game.ts';
 
@@ -118,7 +118,7 @@ function showStation(k: Key) {
   stKey = k;
   const def = STATIONS[k], info = STATION_INFO[k];
   const ins = Object.entries(def.needs).map(([it, n]) => `${n} ${ITEMS[it as Item].name}`).join(' + ') || 'nothing';
-  const out = def.makes ? `${def.n} ${ITEMS[def.makes].name} (sells for $${fmt(price(game, def.makes))} each)` : k === 'dc' ? `$${fmt(dcIncome(game))}/s rent` : `${fmt(labRP(game))} research points/s`;
+  const out = def.makes ? `${def.n} ${ITEMS[def.makes].name} (sells for $${fmt(price(game, def.makes))} each)` : k === 'dc' ? `$${fmt(dcIncome(game))}/s rent` : k === 'warehouse' ? `Stores ${whStock(game)}/${whCap(game)} products for online orders` : `${fmt(labRP(game))} research points/s`;
   $('stTitle').textContent = k === 'litho' ? LITHO_TIERS[lithoTier(game)].name : def.name;
   $('stBody').innerHTML = `<p><b>${info.does}</b></p>
     <div class="mk-row"><b>Takes in</b><span>${ins}</span><span></span></div>
@@ -126,11 +126,12 @@ function showStation(k: Key) {
     ${def.makes ? `<div class="mk-row"><b>Speed</b><span>every ${cycleTime(game, k).toFixed(1)} s · Lv ${game.up[k] + 1}</span><span></span></div>` : ''}
     <h3>In the real world</h3><p class="muted" style="font-size:14px">${info.real}</p>
     ${k === 'litho' ? `<button class="row" id="stLithoN" ${game.up.lithoN >= UPGRADES.lithoN.max || game.cash < upCost(game, 'lithoN') ? 'disabled' : ''}>${game.up.lithoN >= UPGRADES.lithoN.max ? 'All 5 scanners built' : `➕ Buy another scanner ($${fmt(upCost(game, 'lithoN'))}) · now ${game.up.lithoN + 1}`}</button>` : ''}
-    <button class="row" id="stMore">Read every step: ${PROCESSES[info.proc].name}</button><div id="stExtra"></div>`;
+    ${info.proc >= 0 ? `<button class="row" id="stMore">Read every step: ${PROCESSES[info.proc].name}</button>` : ''}<div id="stExtra"></div>`;
   setHtml('stExtra', stationExtras(game, k, subPic));
   const lb = document.getElementById('stLithoN');
   if (lb) lb.onclick = () => { if (buyUpgrade(game, 'lithoN')) { toast('New lithography scanner installed'); world.sync(); save(); renderHud(); showStation('litho'); } };
-  $('stMore').onclick = () => {
+  const more = document.getElementById('stMore');
+  if (more) more.onclick = () => {
     $('stInfo').hidden = true;
     open('howto');
     const d = $('procList').children[info.proc] as HTMLDetailsElement;
@@ -194,7 +195,7 @@ document.querySelector('#gpuView .views')!.addEventListener('click', e => {
 const GENERAL: Up[] = ['carry', 'speed', 'workers', 'wspeed', 'wcarry'], ROBOTICS: Up[] = ['bots', 'botsw'];
 const DESC: Record<Up, string> = {
   arch: 'Faster photomasks, more engineers', wafers: 'Faster wafer deliveries', litho: '+1x wafers per exposure, faster', lithoN: 'Another scanner beside the first: one more wafer every cycle',
-  dicer: '+1x GPU chips per wafer, and faster', assembly: '+1x graphics cards per run, and faster', dc: '+15% data centre income', cpufab: 'Faster CPU production', mcufab: 'Faster microcontroller production', socfab: 'Faster phone chip production', mobo: 'Faster motherboard production', pcline: 'Faster gaming PC assembly', robots: 'Faster humanoid assembly', lab: '+20% research points', qfab: 'Faster quantum computer builds', xr: 'Faster AR glasses assembly', net: 'Faster network switch builds', auto: 'Faster self-driving computer builds', soft: 'More software licences, faster', stream: 'More streaming subscribers per rack', memfab: 'More memory chips, and a bigger boost to your GPUs', equip: 'More tools, and a bigger boost to your fabs', eda: 'More licences, and more research points', games: 'More games, and more graphics card and PC sales', enginefab: 'Faster rocket engine production', boosterfab: 'Faster booster production', satfab: 'Faster satellite production', launch: 'More launches and subscribers', neuro: 'Faster brain implant production', bionics: 'Faster bionic limb production', secops: 'More cybersecurity customers', biotech: 'More medicines found',
+  dicer: '+1x GPU chips per wafer, and faster', assembly: '+1x graphics cards per run, and faster', dc: '+15% data centre income', cpufab: 'Faster CPU production', mcufab: 'Faster microcontroller production', socfab: 'Faster phone chip production', mobo: 'Faster motherboard production', pcline: 'Faster gaming PC assembly', robots: 'Faster humanoid assembly', lab: '+20% research points', qfab: 'Faster quantum computer builds', xr: 'Faster AR glasses assembly', net: 'Faster network switch builds', auto: 'Faster self-driving computer builds', soft: 'More software licences, faster', stream: 'More streaming subscribers per rack', memfab: 'More memory chips, and a bigger boost to your GPUs', equip: 'More tools, and a bigger boost to your fabs', eda: 'More licences, and more research points', games: 'More games, and more graphics card and PC sales', enginefab: 'Faster rocket engine production', boosterfab: 'Faster booster production', satfab: 'Faster satellite production', launch: 'More launches and subscribers', neuro: 'Faster brain implant production', bionics: 'Faster bionic limb production', secops: 'More cybersecurity customers', biotech: 'More medicines found', warehouse: '+30 storage slots for products waiting for online orders',
   carry: 'Carry more items', speed: 'Walk faster', workers: 'Workers carry items for you', wspeed: 'Workers walk faster and carry more', wcarry: 'Each worker carries 2 more items',
   bots: 'Autonomous floor robots that carry items between stations', botsw: 'Fleet software: robots drive faster and carry 2 more items',
 };

@@ -293,6 +293,7 @@ export const STATION_INFO: Record<Key, { does: string; real: string; proc: numbe
     real: 'Probe cards test every die; the wafer is thinned and diced; good dies are flip-chipped onto a substrate (with HBM on a CoWoS interposer for data-centre GPUs), underfilled, lidded, burned in and binned by speed.' },
   assembly: { proc: 5, does: 'Builds graphics cards from GPU chips.',
     real: 'An SMT line prints solder paste, places the GPU, memory and power stages, reflows them and X-rays every joint. The VBIOS is flashed, the cooler fitted and every card stress-tested.' },
+  warehouse: { proc: -1, does: 'Stores surplus products and ships them to online customers.', real: 'Fulfilment centres hold stock close to buyers: robots bring shelves to pickers, and orders ship the same day. Amazon, Newegg and Best Buy run hundreds of them.' },
   dc: { proc: 4, does: 'Installs graphics cards as servers and rents their compute to customers.',
     real: 'GPUs go into server trays with CPUs and network cards, then into liquid-cooled racks joined by NVLink and InfiniBand. Cloud customers rent them by the GPU-hour to train and run AI models.' },
   cpufab: { proc: 6, does: 'Turns patterned wafers into chiplet CPUs.',

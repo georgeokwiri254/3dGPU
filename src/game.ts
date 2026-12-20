@@ -39,7 +39,7 @@ export const ITEMS: Record<Item, { name: string; price: number }> = {
 };
 export const SELLABLE: Item[] = ['mask', 'pwafer', 'chip', 'card', 'cpu', 'humanoid', 'mcu', 'soc', 'mobo', 'pc', 'qpu', 'glasses', 'switch', 'carai', 'app', 'gamepass', 'dram', 'tool', 'edalic', 'game', 'engine', 'booster', 'sat', 'satnet', 'implant', 'bionic', 'cyber', 'drug'];
 
-export type Key = 'arch' | 'wafers' | 'litho' | 'dicer' | 'assembly' | 'dc' | 'cpufab' | 'mcufab' | 'socfab' | 'mobo' | 'pcline' | 'robots' | 'lab' | 'qfab' | 'xr' | 'net' | 'auto' | 'soft' | 'stream' | 'memfab' | 'equip' | 'eda' | 'games' | 'enginefab' | 'boosterfab' | 'satfab' | 'launch' | 'neuro' | 'bionics' | 'secops' | 'biotech';
+export type Key = 'arch' | 'wafers' | 'litho' | 'dicer' | 'assembly' | 'dc' | 'cpufab' | 'mcufab' | 'socfab' | 'mobo' | 'pcline' | 'robots' | 'lab' | 'qfab' | 'xr' | 'net' | 'auto' | 'soft' | 'stream' | 'memfab' | 'equip' | 'eda' | 'games' | 'enginefab' | 'boosterfab' | 'satfab' | 'launch' | 'neuro' | 'bionics' | 'secops' | 'biotech' | 'warehouse';
 export interface StationDef { name: string; zone: number; needs: Partial<Record<Item, number>>; makes: Item | null; n: number; time: number }
 export const STATIONS: Record<Key, StationDef> = {
   arch: { name: 'Architecture lab', zone: 0, needs: {}, makes: 'mask', n: 1, time: 2.2 },
@@ -73,6 +73,7 @@ export const STATIONS: Record<Key, StationDef> = {
   bionics: { name: 'Bionic limbs & exoskeletons', zone: 17, needs: { cpu: 1, mcu: 2 }, makes: 'bionic', n: 1, time: 4 },
   secops: { name: 'Cybersecurity operations', zone: 18, needs: {}, makes: 'cyber', n: 3, time: 3 },
   biotech: { name: 'AI drug discovery', zone: 18, needs: {}, makes: 'drug', n: 10, time: 6 },
+  warehouse: { name: 'Warehouse', zone: 3, needs: { pc: 1, card: 1, cpu: 1, mobo: 1, glasses: 1 }, makes: null, n: 0, time: 0 }, // surplus stock waiting for online orders
 };
 export const KEYS = Object.keys(STATIONS) as Key[];
 
@@ -134,6 +135,7 @@ export const UPGRADES: Record<Up, { name: string; base: number; max: number; gro
   bionics: { name: 'Bionic limbs & exoskeletons', base: 100000000, max: 10 },
   secops: { name: 'Cybersecurity operations', base: 150000000, max: 10 },
   biotech: { name: 'AI drug discovery', base: 200000000, max: 10 },
+  warehouse: { name: 'Warehouse racking', base: 40000, max: 10 },
   carry: { name: 'Carry capacity', base: 80, max: 10 },
   speed: { name: 'Walk speed', base: 100, max: 10 },
   workers: { name: 'Hire worker', base: 250, max: 6 },
@@ -252,9 +254,12 @@ export const upAvailable = (g: Game, u: Up) => u in STATIONS ? unlocked(g, u as 
 /** The unlocked station that uses this item (the next step in the chain), if any. */
 export const consumer = (g: Game, it: Item): Key | null => KEYS.find(k => unlocked(g, k) && STATIONS[k].needs[it]) ?? null;
 /** Every unlocked station that uses this item: carriers take turns between them (cards go to the data centre, the AI lab and the PC line). */
-export const consumers = (g: Game, it: Item): Key[] => KEYS.filter(k => unlocked(g, k) && STATIONS[k].needs[it]);
+export const consumers = (g: Game, it: Item): Key[] => KEYS.filter(k => k !== 'warehouse' && unlocked(g, k) && STATIONS[k].needs[it]);
+/** Warehouse: holds surplus finished products until online orders take them. */
+export const whCap = (g: Game) => 40 + 30 * g.up.warehouse;
+export const whStock = (g: Game) => Object.values(g.st.warehouse.inbox).reduce((a, n) => a + (n ?? 0), 0);
 /** How short a station is of an item: 1 = empty inbox, 0 = full. The data centre and lab always want cards: whichever has fewer is shorter. */
-export const shortage = (g: Game, k: Key, it: Item) => !STATIONS[k].makes ? 0.25 + 0.8 * (1 - (k === 'lab' ? g.lab : g.dc) / (g.dc + g.lab + 1)) : 1 - Math.min(1, (g.st[k].inbox[it] ?? 0) / inCap(g, k));
+export const shortage = (g: Game, k: Key, it: Item) => k === 'warehouse' ? 1 - Math.min(1, whStock(g) / whCap(g)) : !STATIONS[k].makes ? 0.25 + 0.8 * (1 - (k === 'lab' ? g.lab : g.dc) / (g.dc + g.lab + 1)) : 1 - Math.min(1, (g.st[k].inbox[it] ?? 0) / inCap(g, k));
 /** The station that needs to be emptied most (its output is piling up and the next step is short). busy = robots already going there. */
 export function bestJob(g: Game, busy: Partial<Record<Key, number>> = {}): Key | null {
   let best: Key | null = null, top = 0;
@@ -270,7 +275,9 @@ export function bestJob(g: Game, busy: Partial<Record<Key, number>> = {}): Key |
 /** Where to deliver this item: consumers with room take turns (turn = a running count), shortest first, so the data centre, lab and PC line all get cards. null = all full: sell it. */
 export function neediest(g: Game, it: Item, turn = 0): Key | null {
   const open = consumers(g, it).filter(c => shortage(g, c, it) > 0.15).sort((a, b) => shortage(g, b, it) - shortage(g, a, it));
-  return open.length ? open[turn % open.length] : null;
+  if (open.length) return open[turn % open.length];
+  // nothing of ours is short of it: surplus that sells online goes to the warehouse rather than the dock
+  return unlocked(g, 'warehouse') && g.shop.lvl && g.shop.list[it] && STATIONS.warehouse.needs[it] && whStock(g) < whCap(g) ? 'warehouse' : null;
 }
 
 export function tick(g: Game, dt: number, rand: () => number = Math.random) {
@@ -326,7 +333,7 @@ export function take(g: Game, k: Key, carry: Item[], cap: number): Item | null {
 /** Drop one item the station needs from a carrier. Returns the item or null. */
 export function drop(g: Game, k: Key, carry: Item[]): Item | null {
   if (!unlocked(g, k)) return null;
-  const s = g.st[k], i = carry.findLastIndex(it => STATIONS[k].needs[it] && (!STATIONS[k].makes || (s.inbox[it] ?? 0) < inCap(g, k)));
+  const s = g.st[k], i = carry.findLastIndex(it => STATIONS[k].needs[it] && (k === 'warehouse' ? whStock(g) < whCap(g) : !STATIONS[k].makes || (s.inbox[it] ?? 0) < inCap(g, k)));
   if (i < 0) return null;
   const [it] = carry.splice(i, 1);
   if (k === 'dc') g.dc++; else if (k === 'lab') g.lab++; else s.inbox[it] = (s.inbox[it] ?? 0) + 1;

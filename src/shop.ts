@@ -2,7 +2,7 @@
 // at a direct-to-consumer premium (no retailer cut), minus shipping for physical goods. No hauling to the dock needed.
 import { ITEMS, STATIONS, KEYS, UPGRADES, unlocked, price, sellItem, fmt, consumers, inCap, outCap, upCost, buyUpgrade, type Game, type Item, type Key } from './game.ts';
 import { book } from './finance.ts';
-import { SUBS, SUB_MAX, subCost, buySub } from './biz.ts';
+import { SUBS, SUB_MAX, subCost, buySub, subLvl } from './biz.ts';
 
 type Per = Partial<Record<Item, number>>;
 /** reserve: stock the store leaves for your own production (set by the CEO); asked/lost: orders this month and those that found no stock. */
@@ -30,12 +30,15 @@ export function shopTick(g: Game, dt: number) {
   if (s.lvl) for (const it of ONLINE) {
     const k = maker(it);
     if (!s.list[it] || !k || !unlocked(g, k)) continue;
-    const want = (s.acc[it] ?? 0) + itemRate(s, it) * dt, n = Math.min(Math.floor(want), Math.max(0, Math.floor(g.st[k].out - (s.reserve[it] ?? 0))));
+    // stock above the production reserve comes first, then the warehouse; warehouse robots and software speed up orders
+    const spare = Math.max(0, Math.floor(g.st[k].out - (s.reserve[it] ?? 0))), wh = g.st.warehouse.inbox[it] ?? 0;
+    const want = (s.acc[it] ?? 0) + itemRate(s, it) * (1 + 0.05 * (subLvl(g, 'warehouse', 'speed') + subLvl(g, 'warehouse', 'yield'))) * dt, n = Math.min(Math.floor(want), spare + wh);
     s.asked[it] = (s.asked[it] ?? 0) + Math.floor(want); s.lost[it] = (s.lost[it] ?? 0) + Math.floor(want) - n;
     s.acc[it] = n < Math.floor(want) ? want % 1 : want - n; // orders that find no stock go elsewhere
-    g.st[k].out -= n;
+    g.st[k].out -= Math.min(n, spare);
+    if (n > spare) g.st.warehouse.inbox[it] = wh - (n - spare);
     for (let i = 0; i < n; i++) {
-      const ship = DIGITAL.includes(it) ? 0 : price(g, it) * SHIPPING;
+      const ship = DIGITAL.includes(it) ? 0 : price(g, it) * SHIPPING * 0.88 ** subLvl(g, 'warehouse', 'cost'); // automated packing ships cheaper
       const c = sellItem(g, it, markOf(s, it)) - ship;
       g.cash -= ship; g.earned -= ship; book(g, 'cogs', ship);
       cash += c; s.sold++; s.rev += c;
@@ -86,7 +89,7 @@ export function storePlan(g: Game, left: number): { text: string; why: string; a
       if (fix) { left -= fix.cost; out.push({ text: `Upgrade ${fix.name}`, why: `${pct}% of online ${name} orders found no stock${b !== k ? `: ${STATIONS[k].name} waits on ${STATIONS[b].name}` : ''}. More output gives a surplus to sell. Costs $${fmt(fix.cost)}.`, act: fix.act }); }
       else if (m < 1.8) out.push({ text: `Raise the online ${name} price to ×${Math.min(1.8, m + 0.1).toFixed(2)}`, why: `${pct}% of orders found no stock and ${STATIONS[b].name} cannot be upgraded further right now: a higher price earns more from what we make.`, act: ['price', it, Math.round(Math.min(1.8, m + 0.1) * 100) / 100] });
     }
-    else if (s.list[it] && g.st[k].out >= cap * 0.9 && !lost) {
+    else if (s.list[it] && (g.st[k].out >= cap * 0.9 || (g.st.warehouse.inbox[it] ?? 0) >= 10) && !lost) { // piling up at the line or in the warehouse
       if (m > MARKUP + 0.001) out.push({ text: `Cut the online ${name} price to ×${Math.max(MARKUP, m - 0.1).toFixed(2)}`, why: 'Stock is piling up: a lower price brings back buyers.', act: ['price', it, Math.round(Math.max(MARKUP, m - 0.1) * 100) / 100] });
       else piling ||= name;
     }
@@ -120,7 +123,7 @@ export function shopHtml(g: Game): string {
     ${s.lvl ? `<button class="buy" data-shop="ads" ${s.ads >= MAX_LVL || g.cash < adsCost(s) ? 'disabled' : ''}>📣 Ads Lv ${s.ads + 1}${s.ads < MAX_LVL ? `<br>$${fmt(adsCost(s))}` : ''}</button>` : ''}</div></div>`;
   const rows = ONLINE.map(it => {
     const k = maker(it), open = !!k && unlocked(g, k), stock = open ? Math.floor(g.st[k!].out) : 0;
-    return `<div class="dec"><span><b>${ITEMS[it].name}</b><small class="muted">${open ? `$${fmt(onlinePrice(g, it))} online (dock $${fmt(price(g, it))}) · ${(itemRate(s, it) * 60).toFixed(0)} orders/min · ${stock} in stock at ${STATIONS[k!].name}${s.reserve[it] ? ` · ${s.reserve[it]} kept for production` : ''}${s.lost[it] ? ` · <b class="down">${s.lost[it]} orders missed this month</b>` : ''}` : `Unlock ${k ? STATIONS[k].name : 'its section'} first`}</small></span>
+    return `<div class="dec"><span><b>${ITEMS[it].name}</b><small class="muted">${open ? `$${fmt(onlinePrice(g, it))} online (dock $${fmt(price(g, it))}) · ${(itemRate(s, it) * 60).toFixed(0)} orders/min · ${stock} in stock at ${STATIONS[k!].name}${g.st.warehouse.inbox[it] ? ` · ${g.st.warehouse.inbox[it]} in the warehouse` : ''}${s.reserve[it] ? ` · ${s.reserve[it]} kept for production` : ''}${s.lost[it] ? ` · <b class="down">${s.lost[it]} orders missed this month</b>` : ''}` : `Unlock ${k ? STATIONS[k].name : 'its section'} first`}</small></span>
       <button class="buy sm${s.list[it] ? '' : ' ghost'}" data-shop="list:${it}" ${open && s.lvl ? '' : 'disabled'}>${s.list[it] ? '✓ Listed' : 'List it'}</button></div>`;
   }).join('');
   return head + `<h3>Products</h3>` + rows;

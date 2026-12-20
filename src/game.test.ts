@@ -314,3 +314,10 @@ console.log('finance screen renders');
   for (const x of SUBS.xr) q.biz.sub[`xr.${x.id}`] = SUB_MAX; const pr = storePlan(q, 1e15).find(x => x.act[0] === 'price');
   assert.ok(pr && pr.act[0] === 'price' && pr.act[2] === 1.35, 'nothing left to upgrade: raise the online price'); applyStore(q, pr!.act);
   assert.ok(itemRate(q.shop, 'glasses') < ordersPS(q.shop), 'dearer means fewer orders'); console.log('CEO demand checks passed'); }
+{ const { whCap, whStock, neediest, drop: dropIt } = await import('./game.ts'); const w = newGame(); w.zone = 9; w.cash = 1e12;
+  assert.equal(neediest(w, 'pc'), null, 'store closed: surplus PCs go to the dock');
+  w.shop.lvl = 1; w.shop.list.pc = true; assert.equal(neediest(w, 'pc'), 'warehouse', 'listed surplus goes to the warehouse');
+  w.shop.list.card = true; assert.notEqual(neediest(w, 'card'), 'warehouse', 'cards still go to the data centre / lab / PC line first');
+  const carry: Item[] = ['pc', 'pc']; assert.ok(dropIt(w, 'warehouse', carry) && whStock(w) === 1);
+  w.st.warehouse.inbox.pc = whCap(w); assert.equal(dropIt(w, 'warehouse', carry), null, 'a full warehouse takes no more');
+  w.st.pcline.out = 0; w.shop.acc.pc = 0.99; tick(w, 1); assert.ok(whStock(w) < whCap(w) && w.shop.sold > 0, 'online orders ship from the warehouse'); console.log('warehouse checks passed'); }
