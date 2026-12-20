@@ -69,7 +69,7 @@ const SPOTS: Record<Key, Spot> = {
 };
 const DOCK = { pos: V(-1, -8.1), pad: V(-1, -6) }; // against the north wall, so it never blocks the camera
 /** Every shipping dock: the main one, plus one on each side wall between rows of sections, so robots sell close by. */
-const DOCKS = [DOCK.pad, ...[14, 25, 36, 47, 58, 69, 80, 91, 102].flatMap(z => [V(-10.7, z), V(21.7, z)])];
+const DOCKS = [DOCK.pad, V(-10.7, 1.5), V(-10.7, 5), V(21.7, -2), V(21.7, 8), V(4, 2.5), V(3, 12), V(14, -7.8), ...[14, 25, 36, 47, 58, 69, 80, 91, 102].flatMap(z => [V(-10.7, z), V(21.7, z)])];
 const nearestDock = (p: THREE.Vector3) => DOCKS.reduce((a, b) => Math.hypot(a.x - p.x, a.z - p.z) <= Math.hypot(b.x - p.x, b.z - p.z) ? a : b);
 const UNLOCK_AT = [V(0, 0), V(7.5, -2), V(18.5, 4.6), V(12, 11.6), V(-7, 6.8), V(-6, 15.6), V(-4, 26.6), V(14, 26.6), V(5.5, 15.6), V(17, 15.6), V(-3, 37.6), V(14, 37.6), V(-3, 48.6), V(14, 48.6), V(-3, 59.6), V(14, 59.6), V(-3, 70.6), V(-3, 81.6), V(14, 81.6), V(-3, 92.6), V(-3, 103.6)]; // pad for zone i
 const ZONE_FLOOR: [number, number, number, number, number][] = [ // x0, z0, x1, z1, colour per zone
