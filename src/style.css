@@ -323,3 +323,9 @@ svg.mark { fill: currentColor; stroke: none; width: 20px; height: 20px; }
 .world { display: grid; gap: 2px; margin: 6px 0; padding: 6px 8px; border-radius: 10px; background: rgba(0,229,255,.06); }
 .world .pos { color: var(--acid, #b6ff00); }
 .stk tr.me td { background: rgba(182,255,0,.08); }
+/* phone: map button; the opened map can be tapped to jump to a section */
+.mapbtn { position: fixed; right: 12px; bottom: calc(110px + env(safe-area-inset-bottom)); z-index: 4; width: 52px; height: 52px; border-radius: 16px; font-size: 26px;
+  background: rgba(8, 12, 20, 0.8); border: 1px solid rgba(0, 229, 255, 0.5); box-shadow: 0 0 14px rgba(0, 229, 255, 0.35); backdrop-filter: blur(8px); }
+.mapbtn.on { border-color: var(--acid); box-shadow: 0 0 16px var(--acid); }
+@media (max-width: 520px) { .minimap.pin { top: auto; bottom: calc(170px + env(safe-area-inset-bottom)); right: 12px; width: 150px; height: min(360px, calc(100vh - 360px)); background: rgba(8, 12, 20, 0.85); border-radius: 14px; }
+  .minimap.pin span { font-size: 19px; } }

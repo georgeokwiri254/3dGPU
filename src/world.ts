@@ -751,12 +751,21 @@ export function createWorld(container: HTMLElement, game: Game, hooks: WorldHook
   const walk = { to: null as THREE.Vector3 | null, lastD: 0, check: 0, detour: 0, side: 1, time: 0 };
   const stationSpot = (k: Key) => { const s = SPOTS[k]; return (s.inPad ?? s.outPad ?? V(s.pos.x, s.pos.z + s.size[1] / 2 + 1.2)).clone(); };
   const walkTo = (p: THREE.Vector3) => { collide(p); Object.assign(walk, { to: p, lastD: Infinity, check: 0, detour: 0, time: 0 }); };
+  // tapping a section on the map teleports you beside its pad (PC: map always shown; phone: the 🗺️ button opens it)
+  mapEl.addEventListener('click', e => {
+    const k = (e.target as Element).closest<HTMLElement>('[data-k]')?.dataset.k as Key | undefined;
+    if (!k || !unlocked(game, k)) return;
+    walk.to = null; playerPos.copy(stationSpot(k)).add(V(0, 1.3)); collide(playerPos);
+    if (!FINE) { mapEl.classList.remove('pin'); mapBtn.classList.remove('on'); }
+  });
+  const mapBtn = document.createElement('button');
+  mapBtn.className = 'mapbtn'; mapBtn.textContent = '🗺️'; mapBtn.title = 'Map: tap a section to jump there';
+  mapBtn.onclick = () => { const on = mapEl.classList.toggle('pin'); mapBtn.classList.toggle('on', on); if (on) drawMap(); };
   if (FINE) {
     mapEl.classList.add('pin');
     const hint = document.getElementById('hint');
-    if (hint) hint.textContent = 'Click a section on the map, or anywhere on the floor, to walk there (or use WASD). Click a machine to learn what it does.';
-    mapEl.addEventListener('click', e => { const k = (e.target as Element).closest<HTMLElement>('[data-k]')?.dataset.k as Key | undefined; if (k && unlocked(game, k)) walkTo(stationSpot(k)); });
-  }
+    if (hint) hint.textContent = 'Click a section on the map to jump there, or click the floor to walk (or use WASD). Click a machine to learn what it does.';
+  } else document.body.append(mapBtn);
   const JOY_R = 55;
   let downAt = 0;
   renderer.domElement.addEventListener('pointerdown', e => {
@@ -972,7 +981,7 @@ export function createWorld(container: HTMLElement, game: Game, hooks: WorldHook
       body.rotation.y = Math.atan2(mx, mz);
     }
     body.position.copy(playerPos);
-    if (mapMe && (FINE || mapEl.classList.contains('on'))) { mapMe.style.cssText = `${mapAt(playerPos.x, playerPos.z)};transform:translate(-50%,-50%) rotate(${Math.PI - body.rotation.y}rad)`; }
+    if (mapMe && (mapEl.classList.contains('pin') || mapEl.classList.contains('on'))) { mapMe.style.cssText = `${mapAt(playerPos.x, playerPos.z)};transform:translate(-50%,-50%) rotate(${Math.PI - body.rotation.y}rad)`; }
     if (player) { setWalking(player, amt > 0.12); player.walk.timeScale = 0.6 + amt * 0.8 * (walkSpeed(game) / 3.2); }
 
     // standing on a pad moves every item at once; the unlock pad still fills in steps
@@ -1042,7 +1051,7 @@ export function createWorld(container: HTMLElement, game: Game, hooks: WorldHook
   const thumbCache = new Map<string, string>();
   const bestItem = (): Item => (['card', 'chip', 'pwafer', 'mask'] as Item[]).find(it => consumer(game, it) || KEYS.some(k => unlocked(game, k) && STATIONS[k].makes === it))!;
   // research tracks: one 3D subject each (an item, or a station's machine)
-  const RES_SUBJECT: Record<Track, Item | Key> = { gpu: 'card', hbm: 'chip', sw: 'arch', cpu: 'cpu', robot: 'humanoid', fab: 'pwafer', model: 'lab', quantum: 'dc', future: 'dc', mobile: 'soc', net: 'switch', auto: 'carai', space: 'booster', bio: 'drug', logistics: 'warehouse', pack: 'chip', mem: 'dram', equip: 'equip', eda: 'eda', cloud: 'dc', games: 'game', security: 'cyber', os: 'pc', apps: 'app', data: 'dc', asic: 'switch', devtools: 'eda', systems: 'pc', energy: 'solarfab' };
+  const RES_SUBJECT: Record<Track, Item | Key> = { gpu: 'card', hbm: 'chip', sw: 'arch', cpu: 'cpu', robot: 'humanoid', fab: 'pwafer', model: 'lab', quantum: 'dc', future: 'dc', mobile: 'soc', net: 'switch', auto: 'carai', space: 'booster', bio: 'drug', logistics: 'warehouse', pack: 'chip', mem: 'dram', equip: 'equip', eda: 'eda', cloud: 'dc', games: 'game', security: 'cyber', os: 'pc', apps: 'app', data: 'dc', asic: 'switch', devtools: 'eda', systems: 'pc', energy: 'solarfab', phones: 'phonefab', laptops: 'laptopline', drones: 'dronefab', servers: 'serverfab', batteries: 'batteryfab', nuclear: 'reactor', robotaxi: 'robotaxi', xr: 'xr', iot: 'mcufab', agents: 'app', streaming: 'stream' };
   // a picture for each section system: the process machine it improves (or the section's own machine)
   const SUB_PIC: Record<string, string> = {
     'arch.eda': 'synthesis', 'arch.emu': 'emulator', 'arch.ip': 'rtl', 'wafers.puller': 'czochralski', 'wafers.epi': 'epi', 'wafers.contract': 'siemens',

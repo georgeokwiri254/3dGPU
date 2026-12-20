@@ -334,14 +334,14 @@ function techQuality(g: Game, s: Seg): number {
     case 'bionic': return 0.7 + 0.08 * r.robot;
     case 'cyber': return 0.75 + 0.06 * r.sw + 0.04 * r.model;
     case 'drug': return 0.7 + 0.06 * r.model + 0.04 * r.quantum;
-    case 'phone': return 0.7 + 0.06 * r.mobile + 0.04 * r.os;
-    case 'laptop': return 0.75 + 0.05 * r.cpu + 0.04 * r.systems;
-    case 'drone': return 0.7 + 0.06 * r.auto + 0.04 * r.mobile;
-    case 'rack': return 0.7 + 0.05 * (r.gpu + r.systems) + 0.03 * r.net;
+    case 'phone': return 0.7 + 0.06 * (r.mobile + r.phones) + 0.04 * r.os;
+    case 'laptop': return 0.75 + 0.05 * (r.cpu + r.laptops) + 0.04 * r.systems;
+    case 'drone': return 0.7 + 0.06 * (r.auto + r.drones) + 0.04 * r.mobile;
+    case 'rack': return 0.7 + 0.05 * (r.gpu + r.systems + r.servers) + 0.03 * r.net;
     case 'solar': return 0.75 + 0.05 * r.energy + 0.03 * r.fab;
-    case 'battery': return 0.7 + 0.07 * r.energy;
-    case 'smr': return 0.7 + 0.07 * r.energy + 0.02 * r.future;
-    case 'ride': return 0.7 + 0.06 * r.auto + 0.04 * r.model;
+    case 'battery': return 0.7 + 0.04 * r.energy + 0.06 * r.batteries;
+    case 'smr': return 0.7 + 0.03 * r.energy + 0.06 * r.nuclear + 0.02 * r.future;
+    case 'ride': return 0.7 + 0.04 * (r.auto + r.robotaxi + r.model);
     case 'cpu': return 0.7 + 0.08 * r.cpu + 0.05 * L + 0.1 * synergy(g, 'equip'); // your own fab tools
     case 'mobo': case 'pc': return 0.75 + 0.05 * r.cpu + 0.03 * r.gpu;
     case 'soc': case 'pwafer': return 0.75 + 0.08 * L + 0.1 * synergy(g, 'equip');
@@ -396,8 +396,8 @@ export const SEG_TRACKS: Partial<Record<Seg, Track[]>> = {
   switch: ['sw', 'future', 'net', 'asic'], carai: ['robot', 'model', 'gpu', 'auto', 'asic'], app: ['sw', 'model', 'os', 'apps', 'data', 'devtools'], gamepass: ['gpu', 'sw', 'games', 'apps'],
   dram: ['hbm', 'mem'], tool: ['fab', 'equip'], edalic: ['sw', 'gpu', 'eda', 'devtools'], game: ['gpu', 'sw', 'games', 'devtools'],
   engine: ['robot', 'future', 'space'], booster: ['robot', 'future', 'space'], sat: ['sw', 'future', 'space'], satnet: ['sw', 'future', 'space'], implant: ['future', 'model', 'bio'], bionic: ['robot', 'bio'], cyber: ['sw', 'model', 'security'], drug: ['model', 'quantum', 'bio'],
-  phone: ['mobile', 'os', 'fab'], laptop: ['cpu', 'systems', 'os'], drone: ['auto', 'mobile', 'robot'], rack: ['gpu', 'systems', 'net', 'hbm'],
-  solar: ['energy', 'fab'], battery: ['energy'], smr: ['energy', 'future'], ride: ['auto', 'model', 'robot'],
+  phone: ['mobile', 'os', 'fab', 'phones'], laptop: ['cpu', 'systems', 'os', 'laptops'], drone: ['auto', 'mobile', 'robot', 'drones'], rack: ['gpu', 'systems', 'net', 'hbm', 'servers'],
+  solar: ['energy', 'fab'], battery: ['energy', 'batteries'], smr: ['energy', 'future', 'nuclear'], ride: ['auto', 'model', 'robot', 'robotaxi'],
 };
 export const knowCap = (g: Game, s: Seg) => KNOW_MAX + 10 * (SEG_TRACKS[s] ?? []).reduce((a, t) => a + g.res[t], 0);
 export const addKnow = (g: Game, it: Seg, v: number) => { (g.biz.know ??= {})[it] = Math.min(knowCap(g, it), knowOf(g, it) + v); };

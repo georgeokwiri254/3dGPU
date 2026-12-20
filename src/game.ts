@@ -245,7 +245,7 @@ export const walkSpeed = (g: Game) => 3.2 * (1 + g.up.speed * 0.08);
 export const workerSpeed = (g: Game) => 2.2 * (1 + g.up.wspeed * 0.1);
 export const workerCap = (g: Game) => 3 + Math.floor(g.up.wspeed / 2) + g.up.wcarry * 2;
 /** Rent before power: GPUs × rental price × research, network and storage, throttled if the power supply is too small. */
-export const dcGross = (g: Game) => g.dc * DC_INCOME * (1 + g.up.dc * 0.15) * saleMult(g, 'compute') * resMult(g, 'gpu') * resMult(g, 'hbm') * resMult(g, 'model') * resMult(g, 'sw') * resMult(g, 'quantum') * resMult(g, 'future') * resMult(g, 'net') * resMult(g, 'cloud') * resMult(g, 'data')
+export const dcGross = (g: Game) => g.dc * DC_INCOME * (1 + g.up.dc * 0.15) * saleMult(g, 'compute') * resMult(g, 'gpu') * resMult(g, 'hbm') * resMult(g, 'model') * resMult(g, 'sw') * resMult(g, 'quantum') * resMult(g, 'future') * resMult(g, 'net') * resMult(g, 'cloud') * resMult(g, 'data') * resMult(g, 'servers')
   * (1 + 0.06 * subLvl(g, 'dc', 'net') + 0.03 * subLvl(g, 'dc', 'store')) * dcPower(g).throttle;
 /** Data centre profit a second: rent minus the electricity bill. */
 export const dcIncome = (g: Game) => dcGross(g) - dcPower(g).cost;
@@ -272,13 +272,13 @@ export const NODE_BONUS = 0.25; // +25% on wafers, chips and cards per lithograp
 const nodeMult = (g: Game, it: Item) => it === 'pwafer' || it === 'chip' || it === 'card' || it === 'cpu' || it === 'soc' ? 1 + lithoTier(g) * NODE_BONUS : 1;
 /** Research tracks that raise each product's price (every sellable product has at least one). */
 export const PRICE_TRACKS: Partial<Record<Item, Track[]>> = {
-  mask: ['eda'], pwafer: ['equip'], chip: ['gpu', 'pack'], card: ['gpu', 'sw', 'future', 'pack'], cpu: ['cpu', 'pack'], mobo: ['mem', 'systems'], pc: ['cpu', 'os', 'systems'],
-  humanoid: ['robot', 'systems'], mcu: ['mobile'], soc: ['mobile', 'asic'], qpu: ['quantum'], glasses: ['future', 'mobile', 'os'], switch: ['future', 'net', 'asic'], carai: ['robot', 'auto', 'asic'],
-  app: ['sw', 'os', 'apps', 'data', 'devtools'], gamepass: ['gpu', 'games', 'apps'], game: ['gpu', 'games', 'devtools'], dram: ['hbm', 'mem'], tool: ['equip'], edalic: ['sw', 'eda', 'devtools'],
+  mask: ['eda'], pwafer: ['equip'], chip: ['gpu', 'pack'], card: ['gpu', 'sw', 'future', 'pack'], cpu: ['cpu', 'pack'], mobo: ['mem', 'systems', 'iot'], pc: ['cpu', 'os', 'systems', 'laptops'],
+  humanoid: ['robot', 'systems'], mcu: ['mobile', 'iot'], soc: ['mobile', 'asic'], qpu: ['quantum'], glasses: ['future', 'mobile', 'os', 'xr'], switch: ['future', 'net', 'asic'], carai: ['robot', 'auto', 'asic'],
+  app: ['sw', 'os', 'apps', 'data', 'devtools', 'agents'], gamepass: ['gpu', 'games', 'apps', 'streaming'], game: ['gpu', 'games', 'devtools'], dram: ['hbm', 'mem'], tool: ['equip'], edalic: ['sw', 'eda', 'devtools'],
   engine: ['future', 'space'], booster: ['future', 'space'], sat: ['future', 'space'], satnet: ['future', 'space'],
-  implant: ['future', 'bio'], bionic: ['robot', 'bio'], cyber: ['sw', 'security'], drug: ['model', 'bio'],
-  phone: ['mobile', 'os'], laptop: ['cpu', 'systems', 'os'], drone: ['auto', 'mobile'], rack: ['gpu', 'systems', 'net'],
-  solar: ['energy', 'fab'], battery: ['energy'], smr: ['energy', 'future'], ride: ['auto', 'model'],
+  implant: ['future', 'bio'], bionic: ['robot', 'bio'], cyber: ['sw', 'security', 'agents'], drug: ['model', 'bio'],
+  phone: ['mobile', 'os', 'phones'], laptop: ['cpu', 'systems', 'os', 'laptops'], drone: ['auto', 'mobile', 'drones'], rack: ['gpu', 'systems', 'net', 'servers'],
+  solar: ['energy', 'fab'], battery: ['energy', 'batteries'], smr: ['energy', 'future', 'nuclear'], ride: ['auto', 'model', 'robotaxi', 'batteries'],
 };
 const resPrice = (g: Game, it: Item) => (PRICE_TRACKS[it] ?? []).reduce((m, t) => m * resMult(g, t), 1);
 /** Base price × node × research × what the market pays you against real rivals (your price, quality, brand). */
@@ -548,8 +548,8 @@ export const ROADMAP: { stage: string; steps: { name: string; s: RoadStatus; se?
  * Research: data centre GPUs (slowly) and the Frontier AI lab's GPUs (fast) earn research points (RP); spend RP and cash to move a track to its next tier.
  * Tier 0 of each track is what you start with. Specs are the real chips each tier stands for (est. = announced, not shipped).
  */
-export type Track = 'gpu' | 'hbm' | 'sw' | 'cpu' | 'robot' | 'fab' | 'model' | 'quantum' | 'future' | 'mobile' | 'net' | 'auto' | 'space' | 'bio' | 'logistics' | 'pack' | 'mem' | 'equip' | 'eda' | 'cloud' | 'games' | 'security' | 'os' | 'apps' | 'data' | 'asic' | 'devtools' | 'systems' | 'energy';
-export const TRACKS: Track[] = ['gpu', 'hbm', 'sw', 'cpu', 'robot', 'fab', 'model', 'quantum', 'future', 'mobile', 'net', 'auto', 'space', 'bio', 'logistics', 'pack', 'mem', 'equip', 'eda', 'cloud', 'games', 'security', 'os', 'apps', 'data', 'asic', 'devtools', 'systems', 'energy'];
+export type Track = 'gpu' | 'hbm' | 'sw' | 'cpu' | 'robot' | 'fab' | 'model' | 'quantum' | 'future' | 'mobile' | 'net' | 'auto' | 'space' | 'bio' | 'logistics' | 'pack' | 'mem' | 'equip' | 'eda' | 'cloud' | 'games' | 'security' | 'os' | 'apps' | 'data' | 'asic' | 'devtools' | 'systems' | 'energy' | 'phones' | 'laptops' | 'drones' | 'servers' | 'batteries' | 'nuclear' | 'robotaxi' | 'xr' | 'iot' | 'agents' | 'streaming';
+export const TRACKS: Track[] = ['gpu', 'hbm', 'sw', 'cpu', 'robot', 'fab', 'model', 'quantum', 'future', 'mobile', 'net', 'auto', 'space', 'bio', 'logistics', 'pack', 'mem', 'equip', 'eda', 'cloud', 'games', 'security', 'os', 'apps', 'data', 'asic', 'devtools', 'systems', 'energy', 'phones', 'laptops', 'drones', 'servers', 'batteries', 'nuclear', 'robotaxi', 'xr', 'iot', 'agents', 'streaming'];
 export interface Tier { name: string; spec: string; year?: number }
 export const RESEARCH: Record<Track, { name: string; effect: string; bonus: number; tiers: Tier[] }> = {
   gpu: { name: 'Data-centre GPU generation', effect: 'card price and GPU rent', bonus: 0.35, tiers: [
@@ -822,6 +822,105 @@ export const RESEARCH: Record<Track, { name: string; effect: string; bonus: numb
     { name: 'Perovskite tandem cells (2024)', spec: 'a perovskite layer on silicon: 30%+ efficiency', year: 2024 },
     { name: 'FUTURE: solid-state batteries', spec: 'twice the energy, no fire risk', year: 2027 },
     { name: 'FUTURE: fusion pilot plants', spec: 'the first fusion power on the grid', year: 2030 },
+  ] },
+  phones: { name: 'Smartphones', effect: 'smartphone price', bonus: 0.25, tiers: [
+    { name: 'Bezel-less OLED phones (2017)', spec: 'edge-to-edge screens and face unlock', year: 2017 },
+    { name: 'Multi-camera phones (2019)', spec: 'wide, ultra-wide and zoom cameras with night mode', year: 2019 },
+    { name: '5G phones (2020)', spec: 'gigabit mobile data', year: 2020 },
+    { name: 'Foldable phones (2021)', spec: 'a tablet screen that folds into your pocket', year: 2021.5 },
+    { name: 'On-device AI phones (2024)', spec: 'assistants and photo editing run on the phone chip', year: 2024 },
+    { name: 'FUTURE: AI agent phones', spec: 'the phone acts for you across every app', year: 2026.5 },
+    { name: 'FUTURE: phones with satellite 5G', spec: 'signal anywhere on Earth, straight from orbit', year: 2029 },
+  ] },
+  laptops: { name: 'Laptops & PCs', effect: 'AI laptop and gaming PC price', bonus: 0.2, tiers: [
+    { name: 'Thin-and-light laptops (2017)', spec: 'all-day battery in under 1.3 kg', year: 2017 },
+    { name: 'Gaming laptops with desktop GPUs (2018)', spec: 'full graphics chips in a laptop', year: 2018.5 },
+    { name: 'ARM laptops (2020)', spec: 'phone-style chips: twice the battery life', year: 2020.9 },
+    { name: 'High-refresh OLED laptops (2022)', spec: 'bright, fast screens', year: 2022 },
+    { name: 'AI PCs with neural engines (2024)', spec: '40+ TOPS for local AI', year: 2024.5 },
+    { name: 'FUTURE: laptops that run big models', spec: 'a 100-billion-parameter model offline', year: 2027 },
+    { name: 'FUTURE: rollable-screen laptops', spec: 'the screen unrolls to twice the size', year: 2029.5 },
+  ] },
+  drones: { name: 'Drones', effect: 'drone price', bonus: 0.3, tiers: [
+    { name: 'Folding camera drones (2017)', spec: 'pocket drones with stabilised 4K cameras', year: 2017 },
+    { name: 'Obstacle avoidance (2018)', spec: 'sensors all round: drones dodge trees', year: 2018 },
+    { name: 'Crop-spraying drones (2019)', spec: 'farms spray fields from the air', year: 2019.5 },
+    { name: 'Delivery drones (2021)', spec: 'medicine and parcels by air', year: 2021 },
+    { name: 'Autonomous docks (2023)', spec: 'drones launch, fly and recharge alone', year: 2023 },
+    { name: 'FUTURE: drone swarms', spec: 'hundreds fly together as one', year: 2026 },
+    { name: 'FUTURE: air taxis', spec: 'electric aircraft carry passengers across cities', year: 2028.5 },
+  ] },
+  servers: { name: 'AI servers & racks', effect: 'AI server rack price and GPU rent', bonus: 0.15, tiers: [
+    { name: '8-GPU servers (2017)', spec: 'eight cards linked inside one box', year: 2017 },
+    { name: 'NVLink switch systems (2018)', spec: '16 GPUs act as one', year: 2018 },
+    { name: 'Liquid-cooled GPU servers (2021)', spec: 'cold plates replace fans', year: 2021 },
+    { name: 'Rack-scale GPUs (2024)', spec: '72 GPUs in one rack share memory', year: 2024.2 },
+    { name: '800 V DC power racks (2026)', spec: 'less copper, less loss', year: 2026 },
+    { name: 'FUTURE: 600 kW racks', spec: '500+ GPUs per rack', year: 2027.5 },
+    { name: 'FUTURE: optical rack fabrics', spec: 'light joins every chip in the data hall', year: 2029.5 },
+  ] },
+  batteries: { name: 'Batteries', effect: 'battery pack price and robotaxi rides', bonus: 0.25, tiers: [
+    { name: 'NMC 622 cells (2017)', spec: 'less cobalt, more range', year: 2017 },
+    { name: 'Large-format cylindrical cells (2020)', spec: 'bigger cells, simpler packs', year: 2020.5 },
+    { name: 'Sodium-ion cells (2023)', spec: 'no lithium needed for cheap packs', year: 2023 },
+    { name: 'Silicon anodes (2024)', spec: '20% more energy per cell', year: 2024 },
+    { name: 'Megawatt-hour grid blocks (2025)', spec: 'battery farms the size of power stations', year: 2025 },
+    { name: 'FUTURE: solid-state cells', spec: 'twice the energy, no fire risk', year: 2027.5 },
+    { name: 'FUTURE: 10-minute charging', spec: 'a full car battery in a coffee break', year: 2029 },
+  ] },
+  nuclear: { name: 'Nuclear power', effect: 'reactor price', bonus: 0.25, tiers: [
+    { name: 'Large light-water reactors (2017)', spec: 'gigawatt plants that take ten years', year: 2017 },
+    { name: 'First approved small reactor design (2020)', spec: 'regulators approve a 50 MW module', year: 2020.6 },
+    { name: 'Advanced fuel (TRISO) (2022)', spec: 'fuel pellets that cannot melt down', year: 2022 },
+    { name: 'Tech companies sign nuclear deals (2024)', spec: 'AI data centres buy reactor power', year: 2024.8 },
+    { name: 'First small reactors built (2026)', spec: 'factory modules arrive by truck', year: 2026 },
+    { name: 'FUTURE: reactors beside data centres', spec: 'each AI campus gets its own plant', year: 2028.5 },
+    { name: 'FUTURE: fusion on the grid', spec: 'the first commercial fusion power', year: 2031 },
+  ] },
+  robotaxi: { name: 'Robotaxis', effect: 'robotaxi ride price', bonus: 0.3, tiers: [
+    { name: 'Safety drivers on board (2017)', spec: 'a person watches every driverless test', year: 2017 },
+    { name: 'First paid driverless rides (2018)', spec: 'a small area of one city', year: 2018.9 },
+    { name: 'Fully driverless service (2020)', spec: 'no one behind the wheel', year: 2020.8 },
+    { name: 'Multi-city fleets (2023)', spec: 'robotaxis in several big cities', year: 2023 },
+    { name: 'Highway robotaxis (2025)', spec: 'driverless rides to the airport', year: 2025 },
+    { name: 'FUTURE: purpose-built robotaxis', spec: 'no steering wheel, sofa seating', year: 2026.5 },
+    { name: 'FUTURE: robotaxis in every big city', spec: 'cheaper than owning a car', year: 2029 },
+  ] },
+  xr: { name: 'AR & VR', effect: 'AR glasses price', bonus: 0.25, tiers: [
+    { name: 'Smartphone AR (2017)', spec: 'AR apps through the phone camera', year: 2017 },
+    { name: 'Standalone VR headsets (2019)', spec: 'no PC or cables needed', year: 2019.4 },
+    { name: 'Mixed-reality passthrough (2023)', spec: 'colour cameras blend the real and virtual', year: 2023 },
+    { name: 'Spatial computers (2024)', spec: 'apps float around you, controlled by eyes and hands', year: 2024.1 },
+    { name: 'AI display glasses (2025)', spec: 'a small screen in normal-looking glasses', year: 2025.7 },
+    { name: 'FUTURE: all-day AR glasses', spec: 'full holographic AR in light glasses', year: 2027.5 },
+    { name: 'FUTURE: AR contact lenses', spec: 'a display on your eye', year: 2030 },
+  ] },
+  iot: { name: 'Microcontrollers & IoT', effect: 'microcontroller and motherboard price', bonus: 0.25, tiers: [
+    { name: 'Wi-Fi microcontrollers (2017)', spec: 'one-dollar chips put devices online', year: 2017 },
+    { name: 'TinyML (2019)', spec: 'small neural networks run on microcontrollers', year: 2019.5 },
+    { name: 'Matter smart-home standard (2022)', spec: 'every brand works together', year: 2022.8 },
+    { name: 'RISC-V microcontrollers (2023)', spec: 'an open instruction set, no licence fees', year: 2023 },
+    { name: 'NPU microcontrollers (2025)', spec: 'AI accelerators in tiny chips', year: 2025 },
+    { name: 'FUTURE: battery-free sensors', spec: 'powered by light, heat or radio waves', year: 2027.5 },
+    { name: 'FUTURE: a trillion connected devices', spec: 'sensors in everything', year: 2030 },
+  ] },
+  agents: { name: 'AI agents & copilots', effect: 'AI software and cybersecurity price', bonus: 0.2, tiers: [
+    { name: 'Chatbots with scripts (2017)', spec: 'decision trees answer common questions', year: 2017 },
+    { name: 'Code completion (2021)', spec: 'AI suggests the next lines of code', year: 2021.5 },
+    { name: 'Chat assistants (2022)', spec: 'ask anything in plain words', year: 2022.9 },
+    { name: 'Copilots in office apps (2023)', spec: 'AI drafts emails, slides and spreadsheets', year: 2023.8 },
+    { name: 'Computer-use agents (2025)', spec: 'AI clicks and types in apps like a person', year: 2025 },
+    { name: 'FUTURE: agent teams', spec: 'many agents split up a big job', year: 2026.8 },
+    { name: 'FUTURE: AI employees', spec: 'agents that hold a whole job', year: 2029 },
+  ] },
+  streaming: { name: 'Cloud gaming & streaming', effect: 'cloud gaming price', bonus: 0.3, tiers: [
+    { name: '1080p cloud gaming (2017)', spec: 'games played on a server, streamed as video', year: 2017 },
+    { name: '4K cloud gaming (2019)', spec: 'console quality in a browser', year: 2019.9 },
+    { name: 'Cloud gaming on phones (2020)', spec: 'big games on a small screen', year: 2020.8 },
+    { name: 'RTX-class cloud servers (2022)', spec: 'ray tracing in the cloud', year: 2022.8 },
+    { name: 'AI-upscaled streams (2024)', spec: 'sharper pictures from less bandwidth', year: 2024 },
+    { name: 'FUTURE: edge servers in every city', spec: 'under 10 ms lag', year: 2026.5 },
+    { name: 'FUTURE: AI-generated games streamed live', spec: 'new worlds made for each player', year: 2029.5 },
   ] },
 };
 export function resMult(g: Game, t: Track) { return 1 + g.res[t] * RESEARCH[t].bonus; }
