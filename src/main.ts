@@ -65,7 +65,7 @@ function renderHud() {
   if (!$('stock').hidden) renderStock();
   if (!$('market').hidden) renderMarket();
   if (!$('talent').hidden) setHtml('talentList', talentHtml(game));
-  if (!$('finance').hidden) setHtml('financeList', financeHtml(game));
+  if (!$('finance').hidden && document.activeElement?.id !== 'bpctIn') setHtml('financeList', financeHtml(game)); // don't redraw under a typed percentage
   if (!$('shop').hidden) setHtml('shopList', shopHtml(game));
   $('date').innerHTML = `<small>Speed <em>${SPEEDS[game.fin.speed]}×</em></small><b>${dateText(game)}</b>`;
   if (!$('stInfo').hidden && stKey) setHtml('stExtra', stationExtras(game, stKey, subPic));
@@ -261,6 +261,8 @@ $('upList').addEventListener('click', e => {
 });
 const subPic = (id: string) => world.thumb(`sub:${id}`);
 function renderMarket() { setHtml('marketList', marketHtml(game)); }
+// typed share of a company to buy (0.1% to 100%)
+document.addEventListener('change', e => { const el = e.target as HTMLInputElement; if (el.id !== 'bpctIn') return; const v = +el.value; if (v >= 0.1 && v <= 100) { game.fin.buyPct = v / 100; toast(`Each Buy now gets ${v}% of the company`); save(); renderHud(); } else toast('Type a percentage from 0.1 to 100'); });
 // one click handler for every business button (market, talent, station pop-up)
 document.addEventListener('click', e => {
   const b = (e.target as HTMLElement).closest<HTMLElement>('[data-price],[data-mkt],[data-hire],[data-fire],[data-max],[data-sub],[data-train],[data-power],[data-budget],[data-fin],[data-speed],[data-dec],[data-autotrain],[data-ssort],[data-bpct],[data-ip],[data-study],[data-shop]');

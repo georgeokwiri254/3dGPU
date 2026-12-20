@@ -232,7 +232,7 @@ function stockTable(g: Game): string {
   rows.sort((a, b) => dir * (k === 'sym' ? a.st.sym.localeCompare(b.st.sym) : a[k] - b[k]));
   const th = (c: StockCol, t: string) => `<th><button data-ssort="${c}" class="${k === c ? 'on' : ''}">${t}${k === c ? (stockSort.desc ? ' ▼' : ' ▲') : ''}</button></th>`;
   const bp = f.buyPct ?? 0.01;
-  return `<div class="row-btns"><small class="muted">Each Buy gets:</small>${BUY_PCTS.map(x => `<button class="buy sm${x === bp ? '' : ' ghost'}" data-bpct="${x}">${pct(x)}</button>`).join('')}</div>
+  return `<div class="row-btns"><small class="muted">Each Buy gets:</small>${BUY_PCTS.map(x => `<button class="buy sm${x === bp ? '' : ' ghost'}" data-bpct="${x}">${pct(x)}</button>`).join('')}<label class="muted">or type <input id="bpctIn" type="number" min="0.1" max="100" step="0.1" value="${+(bp * 100).toFixed(2)}" style="width:70px" inputmode="decimal" aria-label="Percentage of the company to buy">%</label></div>
   <div class="stkw"><table class="stk"><thead><tr>${th('sym', 'Stock')}${th('px', 'Price')}${th('pe', 'P/E')}${th('cap', 'Worth')}${th('held', 'Yours')}<th>Owned</th><th></th></tr></thead><tbody>
     ${rows.map(r => `<tr${r.me ? ' class="me"' : ''}><td>${logo(r.st.co, r.me && (g.biz.logo ?? true))}<b>${esc(r.st.sym)}</b></td><td>$${r.px < 1000 ? r.px.toFixed(2) : fmt(r.px)}</td><td>${r.pe.toFixed(1)}</td><td>${money(r.cap)}</td><td>${r.held ? money(r.held) : '·'}</td><td>${r.me ? pct(f.stake) : r.sh ? `${(ownPct(g, r.st.sym) * 100).toFixed(r.held / r.cap < 0.1 ? 2 : 1)}%${f.stocks[r.st.sym]?.mine ? ' 🔒' : ''}` : '·'}</td>
       <td>${r.me ? `<button class="buy sm" data-fin="buyback" ${g.cash < r.cap * 0.02 ? 'disabled' : ''}>Buy 2%</button><button class="buy sm ghost" data-fin="offer">Sell 5%</button>`
