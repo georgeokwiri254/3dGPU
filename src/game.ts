@@ -177,7 +177,7 @@ export const UPGRADES = { // grow: cost multiplier per level (default 1.85)
   wspeed: { name: 'Worker speed', base: 400, max: 10 },
   wcarry: { name: 'Worker carry capacity', base: 350, max: 10 },
   bots: { name: 'IoT factory robots', base: 1500, max: 5 * KEYS.length, grow: 1.1 }, // BOTS_PER per open section
-  botsw: { name: 'Robot fleet control', base: 2500, max: 20, grow: 1.4 },
+  botsw: { name: 'Robot fleet control', base: 2500, max: 40, grow: 1.4 },
 } as Record<Up, { name: string; base: number; max: number; grow?: number }>;
 // every other production section gets its own extra-machine upgrade, priced at 10x the section's own
 for (const k of KEYS) if (STATIONS[k].makes && !UPGRADES[`${k}N`]) UPGRADES[`${k}N`] = { name: `Extra ${STATIONS[k].name} line`, base: UPGRADES[k].base * 10, max: 12 };
@@ -312,8 +312,8 @@ const resPrice = (g: Game, it: Item) => (PRICE_TRACKS[it] ?? []).reduce((m, t) =
 export const basePrice = (g: Game, it: Item) => ITEMS[it].price * nodeMult(g, it) * resPrice(g, it);
 export const price = (g: Game, it: Item) => Math.round(basePrice(g, it) * saleMult(g, it));
 export const botSpeed = (g: Game) => 3.4 * (1 + g.up.botsw * 0.1);
-/** Items a robot carries: 20, plus 5 a fleet-control level (120 at the top). */
-export const botCap = (g: Game) => 20 + g.up.botsw * 5;
+/** Items a robot carries: 20, plus 10 a fleet-control level (420 at the top). */
+export const botCap = (g: Game) => 20 + g.up.botsw * 10;
 /** Upgrades for stations in locked zones are hidden; hiring is capped by how many stations there are to staff. */
 export const upAvailable = (g: Game, u: Up): boolean => u in BACKWARD ? g.up[BACKWARD[u as Bw]] >= BW_AT[u as Bw] : u in STATIONS ? unlocked(g, u as Key) : extraOf(u) ? unlocked(g, extraOf(u)!) : u === 'workers' || u === 'wspeed' || u === 'wcarry' ? false // only robots on the floor now
   : u === 'bots' ? g.up.bots < Math.min(UPGRADES.bots.max, BOTS_PER * KEYS.filter(k => unlocked(g, k)).length) : u === 'botsw' ? g.up.bots > 0 : true;
@@ -333,6 +333,7 @@ export function bestJob(g: Game, busy: Partial<Record<Key, number>> = {}): Key |
   for (const k of KEYS) {
     const it = STATIONS[k].makes, out = g.st[k].out;
     if (!it || !unlocked(g, k) || out < 1) continue;
+    if (g.shop.lvl && g.shop.list[it] && out < outCap(g, k) * 0.9 && !neediest(g, it)) continue; // nowhere to take it but the dock: leave it for online orders
     const cs = consumers(g, it), need = cs.length ? Math.max(...cs.map(c => shortage(g, c, it))) : 0.3;
     const score = (out / outCap(g, k) + 0.2) * (0.3 + need) / (1 + (busy[k] ?? 0));
     if (score > top) { top = score; best = k; }
@@ -358,11 +359,12 @@ export function neediest(g: Game, it: Item, turn = 0): Key | null {
   const open = consumers(g, it).filter(c => shortage(g, c, it) > 0.15).sort((a, b) => shortage(g, b, it) - shortage(g, a, it));
   // production lines short of it come first (they need only a small stock); the data centre and lab take the rest
   const lines = open.filter(c => STATIONS[c].makes);
-  if (lines.length) return lines[turn % lines.length];
+  const empty = lines.filter(c => shortage(g, c, it) >= 0.99), pool = empty.length ? empty : lines; // a stopped line comes before one that is only low
+  if (pool.length) return pool[turn % pool.length];
   const sinks = open.filter(c => !STATIONS[c].makes);
   if (sinks.length) return sinks.length > 1 ? cardSink(g) : sinks[0];
   // nothing of ours is short of it: surplus that sells online goes to the warehouse rather than the dock
-  return unlocked(g, 'warehouse') && g.shop.lvl && g.shop.list[it] && STATIONS.warehouse.needs[it] && whStock(g) < whCap(g) ? 'warehouse' : null;
+  return unlocked(g, 'warehouse') && g.shop.lvl && g.shop.list[it] && STATIONS.warehouse.needs[it] && whStock(g) < whCap(g) && (g.st.warehouse.inbox[it] ?? 0) < whCap(g) / Object.keys(STATIONS.warehouse.needs).length ? 'warehouse' : null; // each product gets a fair share of the warehouse
 }
 
 export function tick(g: Game, dt: number, rand: () => number = Math.random) {

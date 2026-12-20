@@ -202,7 +202,7 @@ const DESC = {
   bwMask: 'Write your own photomasks instead of waiting on Photronics or Toppan: +1× photomasks per run, −10% running cost', bwSilicon: 'Refine sand into polysilicon and grow your own ingots, like Shin-Etsu and SUMCO: +1× wafers per run, −10% running cost',
   bwResist: 'Make your own photoresist and EUV mask blanks, like JSR and Hoya: +1× patterned wafers per run, −10% running cost', bwSubstrate: 'Make your own ABF substrates and run your own CoWoS packaging: +1× GPU chips per run, −10% running cost',
   bwHbm: 'Stack your own HBM and make your own board parts, like SK hynix and Foxconn: +1× graphics cards per run, −10% running cost',
-  bots: 'Autonomous floor robots that carry up to ' + 20 + ' items between stations (the only haulers on the floor)', botsw: 'Fleet software: robots drive 10% faster and carry 5 more items',
+  bots: 'Autonomous floor robots that carry up to ' + 20 + ' items between stations (the only haulers on the floor)', botsw: 'Fleet software: robots drive 10% faster and carry 10 more items',
 } as Record<Up, string>;
 for (const u of UP_KEYS) DESC[u] ??= 'Another machine beside the first: one more batch every cycle, and bigger input and output bins';
 /** Station pop-up button: buy one more machine (scanner or line) for a section. */

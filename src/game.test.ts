@@ -98,7 +98,7 @@ assert.equal(steps.find(x => x.name.startsWith('HBM research'))?.s, 'in');
 
 // robots carry 20 items, +5 a fleet-control level; old saves turn each hired worker into two robots
 import { dcIncome } from './game.ts';
-const wc = newGame(); wc.cash = 1e6; wc.up.bots = 1; assert.equal(botCap(wc), 20); assert.ok(buyUpgrade(wc, 'botsw')); assert.equal(botCap(wc), 25);
+const wc = newGame(); wc.cash = 1e6; wc.up.bots = 1; assert.equal(botCap(wc), 20); assert.ok(buyUpgrade(wc, 'botsw')); assert.equal(botCap(wc), 30);
 { const old = loadGame({ up: { workers: 6, bots: 10 } } as never); assert.equal(old.up.bots, 22); assert.equal(old.up.workers, 0); }
 
 // the data centre has no card limit, and its rent follows the compute rental price
@@ -149,7 +149,7 @@ lg.st.litho.inbox = { mask: 1, wafer: 4 }; tick(lg, 3.01); assert.equal(lg.st.li
 const rb = newGame(); rb.zone = 8; rb.cash = 1e12;
 while (buyUpgrade(rb, 'bots'));
 assert.equal(rb.up.bots, 5 * KEYS.filter(k => STATIONS[k].zone <= 8).length);
-const bc0 = botCap(rb); assert.ok(buyUpgrade(rb, 'botsw')); assert.equal(botCap(rb), bc0 + 5);
+const bc0 = botCap(rb); assert.ok(buyUpgrade(rb, 'botsw')); assert.equal(botCap(rb), bc0 + 10);
 
 // market: shares add up to 1; a lower price wins more buyers; a better brand earns more per sale
 import { bestJob, neediest, dcGross } from './game.ts';
@@ -338,3 +338,13 @@ console.log('finance screen renders');
 { const G = await import('./game.ts'); const ic = G.newGame(); ic.zone = 3; ic.up.assembly = 26; assert.equal(G.inCap(ic, 'assembly'), 60 * 27, 'card assembly at Lv 26 stocks 27x the chips'); console.log('input bin checks passed'); }
 { const F = await import('./finance.ts'); const E = await import('./execs.ts'); const B = await import('./biz.ts'); const o = newGame(); o.cash = 1e13; o.fin.buyPct = 0.05; assert.equal(F.buyPct(o, 'INTC'), ''); assert.ok(Math.abs(F.ownPct(o, 'INTC') - 0.05) < 0.001, 'buys 5% of Intel'); o.fin.buyPct = 1; F.buyPct(o, 'INTC'); assert.ok(F.ownPct(o, 'INTC') <= 1 + 1e-9 && F.ownPct(o, 'INTC') > 0.999, 'never past 100%'); o.biz.execs.ceo = { ...B.candidates(o, 'ceo')[0], power: 'act', budget: 0.5 } as never; assert.ok(!E.plan(o, 'ceo').some(d => (d.act[0] === 'sell' || d.act[0] === 'buy') && d.act[1] === 'INTC'), 'the CEO leaves your purchase alone'); console.log('own stake checks passed'); }
 { const F = await import('./finance.ts'); const c = newGame(); c.cash = 1e15; F.buyStock(c, 'AMD', 1e15); assert.ok(F.ownPct(c, 'AMD') <= 1 + 1e-9, 'a CEO buy stops at 100%'); c.fin.stocks.AMD.sh = F.sharesOut('AMD') * 7.759; const cash = c.cash; F.finTick(c, 0.01, () => 0.5); assert.ok(Math.abs(F.ownPct(c, 'AMD') - 1) < 1e-9 && c.cash > cash, 'an old 775% holding is cut to 100% and the excess sold'); console.log('100% cap checks passed'); }
+
+{ // smarter robots: a stopped line first, online stock left for orders, the warehouse is not production
+  const G = await import('./game.ts'), S = await import('./shop.ts'); const s = G.newGame(); s.zone = 20;
+  for (const k of G.KEYS) if (G.STATIONS[k].makes) for (const i of Object.keys(G.STATIONS[k].needs) as (keyof typeof s.st.pcline.inbox)[]) s.st[k].inbox[i] = G.inCap(s, k) * 0.5;
+  s.st.dronefab.inbox.mcu = 0; for (let t = 0; t < 5; t++) assert.equal(G.neediest(s, 'mcu', t), 'dronefab', 'the empty drone line gets microcontrollers first');
+  s.shop.lvl = 1; s.shop.list.pc = true; s.st.pcline.out = 5; s.st.warehouse.inbox.glasses = G.whCap(s); s.st.stream.inbox.pc = G.inCap(s, 'stream'); // the streaming studio is stocked
+  for (const k of G.KEYS) if (k !== 'pcline') s.st[k].out = 0;
+  assert.notEqual(G.bestJob(s), 'pcline', 'PCs stay at the line for online orders');
+  const pc = S.storePlan(s, 0).find(d => d.act[0] === 'list' && d.act[1] === 'pc'); assert.ok(!pc || pc.act[3] === 0, 'no PCs held back for production');
+  console.log('smart robot checks passed'); }

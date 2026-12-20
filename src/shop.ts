@@ -74,7 +74,7 @@ export function storePlan(g: Game, left: number): { text: string; why: string; a
   for (const it of ONLINE) {
     const k = maker(it);
     if (!k || !unlocked(g, k)) continue;
-    const cap = outCap(g, k), name = ITEMS[it].name, users = consumers(g, it);
+    const cap = outCap(g, k), name = ITEMS[it].name, users = consumers(g, it).filter(c => c !== 'warehouse'); // the warehouse is store stock, not production
     // makers downstream need their input bins filled; the data centre and AI lab take a steady flow of cards
     const need = users.reduce((a, c) => a + (STATIONS[c].makes ? Math.max(0, inCap(g, c) - (g.st[c].inbox[it] ?? 0)) : cap * 0.3), 0);
     const reserve = Math.min(Math.round(need), Math.round(cap * 0.9)), list = reserve < cap * 0.8;
