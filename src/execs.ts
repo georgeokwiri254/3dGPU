@@ -6,11 +6,12 @@ import { TRACKS, RESEARCH, resCost, buyResearch, resYear, KEYS, unlocked, SELLAB
 import { SUBS, SUB_MAX, SUB_EFFECT, subCost, buySub, autoPlan, nextOpen, train, buyLicence, knowGap, licenceCost, bestRival, knowSegs, segSection, MODEL_SIZES, type ModelSize, saleMult, priceLevel, activeSegs, shares, MKT_LEVELS, SEG_NAME, type Role, type Seg } from './biz.ts';
 import { ITEMS } from './game.ts';
 import { STOCKS, stockPx, portfolio, buyStock, sellStock, year, companyValue } from './finance.ts';
+import { storePlan, applyStore, type StoreAct } from './shop.ts';
 
 export type Power = 'advise' | 'act';
 export const BUDGETS = [0.1, 0.25, 0.5];
 export const CEO_BUDGETS = [0.1, 0.25, 0.45]; // the CEO can put up to 45% of cash + shares into stocks
-export type Act = ['buy', string, number] | ['sell', string] | ['research', Track] | ['sub', Key, string] | ['price', Seg, number] | ['mkt', number] | ['brand', number] | ['train', ModelSize, boolean] | ['ip', Seg];
+export type Act = ['buy', string, number] | ['sell', string] | ['research', Track] | ['sub', Key, string] | ['price', Seg, number] | ['mkt', number] | ['brand', number] | ['train', ModelSize, boolean] | ['ip', Seg] | ['store', StoreAct];
 export interface Decision { role: Role; text: string; why: string; act: Act }
 const month = (g: Game) => Math.floor(g.fin.day / 30);
 const $ = (n: number) => `$${n >= 1e9 ? `${(n / 1e9).toFixed(2)}B` : n >= 1e6 ? `${(n / 1e6).toFixed(2)}M` : n >= 1e3 ? `${(n / 1e3).toFixed(1)}K` : Math.round(n)}`;
@@ -59,6 +60,8 @@ export function plan(g: Game, r: Role): Decision[] {
       const have = (g.fin.stocks[p.sym]?.sh ?? 0) * stockPx(g, p.sym), want = target / picks.length;
       if (want > have * 1.05 && want - have > 100) out.push({ role: r, text: `Buy ${$(want - have)} of ${p.co} (${p.sym})`, why: `Expected growth about ${(p.v * 100).toFixed(0)}% a year.`, act: ['buy', p.sym, want - have] });
     }
+    // online store: sell only the surplus, protect production, upgrade where demand outruns supply
+    for (const d of storePlan(g, g.cash * budget)) out.push({ role: r, text: d.text, why: d.why, act: ['store', d.act] });
     // pricing strategy: stay #1 in every market at the highest price that still keeps the lead
     for (const s of activeSegs(g)) {
       const c = ceoPrice(g, s), cur = priceLevel(g, s);
@@ -97,6 +100,7 @@ export function apply(g: Game, d: Decision): boolean {
     case 'mkt': g.biz.mkt = a[1]; return true;
     case 'train': return !train(g, a[1], a[2]);
     case 'ip': return !buyLicence(g, a[1]);
+    case 'store': return applyStore(g, a[1]);
     case 'brand': {
       if (g.cash < a[1]) return false;
       g.cash -= a[1]; g.biz.brand = Math.min(100, g.biz.brand + Math.min(8, 4 * a[1] / Math.max(1, companyValue(g) * 0.01)));
@@ -133,5 +137,6 @@ export function execTick(g: Game): string[] {
     if (e.power !== 'advise') { for (const d of ds) if (apply(g, d)) log.push(`${r.toUpperCase()}: ${d.text}`); }
     else b.proposals.push(...ds);
   }
+  g.shop.asked = {}; g.shop.lost = {}; // the CEO reads the store's orders month by month
   return log;
 }

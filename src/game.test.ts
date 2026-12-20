@@ -298,3 +298,13 @@ console.log('finance screen renders');
   const n = 50 - o.st.assembly.out; assert.ok(n >= Math.floor(ordersPS(o.shop) * 10) - 1 && n > 0 && o.shop.sold === n && o.cash > c0, 'online orders take stock and pay');
   o.st.assembly.out = 0; for (let i = 0; i < 50; i++) tick(o, 0.1); assert.ok(o.st.assembly.out >= 0 && (o.shop.acc.card ?? 0) < 1, 'no stock: orders lost, never negative');
   assert.equal(loadGame({ cash: 5 } as never).shop.lvl, 0, 'old saves get a closed store'); console.log('online store checks passed'); }
+{ const { storePlan, applyStore } = await import('./shop.ts'); const p = newGame(); p.zone = 9; p.cash = 1e12; p.shop.lvl = 1;
+  p.st.mobo.inbox = {}; p.st.mobo.out = 0; // motherboards need microcontrollers: none in the SMT line yet
+  const d = storePlan(p, 1e12), mcu = d.find(x => x.act[0] === 'list' && x.act[1] === 'mobo');
+  assert.ok(mcu && mcu.act[0] === 'list' && mcu.act[2] === true, 'nothing uses motherboards but the PC line: list them');
+  const pcN = d.find(x => x.act[0] === 'list' && x.act[1] === 'pc'); assert.ok(pcN && pcN.act[0] === 'list' && pcN.act[3] === 0, 'gaming PCs: nothing of ours uses them, keep none back');
+  p.shop.list.card = true; p.shop.reserve.card = 10; p.st.assembly.out = 10; p.shop.acc.card = 0.9; tick(p, 1);
+  assert.equal(p.st.assembly.out, 10, 'store never sells into the reserve');
+  p.shop.asked.pc = 20; p.shop.lost.pc = 15; p.shop.list.pc = true; const lv = p.up.pcline;
+  const up = storePlan(p, 1e12).find(x => x.act[0] === 'up' && x.act[1] === 'pcline'); assert.ok(up, 'unfilled PC orders: upgrade the PC line');
+  assert.ok(applyStore(p, up!.act) && p.up.pcline === lv + 1); console.log('CEO store checks passed'); }
