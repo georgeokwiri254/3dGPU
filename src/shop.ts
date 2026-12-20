@@ -1,6 +1,6 @@
 // Online store: sell finished products straight to customers. Orders pull stock from the section that makes the item,
 // at a direct-to-consumer premium (no retailer cut), minus shipping for physical goods. No hauling to the dock needed.
-import { ITEMS, STATIONS, KEYS, UPGRADES, unlocked, price, sellItem, fmt, consumers, inCap, outCap, upCost, buyUpgrade, whCap, whStock, type Game, type Item, type Key } from './game.ts';
+import { ITEMS, STATIONS, KEYS, UPGRADES, unlocked, price, sellItem, fmt, consumers, inCap, outCap, upCost, buyUpgrade, whCap, whStock, resMult, type Game, type Item, type Key } from './game.ts';
 import { book } from './finance.ts';
 import { SUBS, SUB_MAX, subCost, buySub, subLvl } from './biz.ts';
 
@@ -32,13 +32,13 @@ export function shopTick(g: Game, dt: number) {
     if (!s.list[it] || !k || !unlocked(g, k)) continue;
     // stock above the production reserve comes first, then the warehouse; warehouse robots and software speed up orders
     const spare = Math.max(0, Math.floor(g.st[k].out - (s.reserve[it] ?? 0))), wh = g.st.warehouse.inbox[it] ?? 0;
-    const want = (s.acc[it] ?? 0) + itemRate(s, it) * (1 + 0.05 * (subLvl(g, 'warehouse', 'speed') + subLvl(g, 'warehouse', 'yield'))) * dt, n = Math.min(Math.floor(want), spare + wh);
+    const want = (s.acc[it] ?? 0) + itemRate(s, it) * resMult(g, 'logistics') * (1 + 0.05 * (subLvl(g, 'warehouse', 'speed') + subLvl(g, 'warehouse', 'yield'))) * dt, n = Math.min(Math.floor(want), spare + wh);
     s.asked[it] = (s.asked[it] ?? 0) + Math.floor(want); s.lost[it] = (s.lost[it] ?? 0) + Math.floor(want) - n;
     s.acc[it] = n < Math.floor(want) ? want % 1 : want - n; // orders that find no stock go elsewhere
     g.st[k].out -= Math.min(n, spare);
     if (n > spare) g.st.warehouse.inbox[it] = wh - (n - spare);
     for (let i = 0; i < n; i++) {
-      const ship = DIGITAL.includes(it) ? 0 : price(g, it) * SHIPPING * 0.88 ** subLvl(g, 'warehouse', 'cost'); // automated packing ships cheaper
+      const ship = DIGITAL.includes(it) ? 0 : price(g, it) * SHIPPING * 0.88 ** subLvl(g, 'warehouse', 'cost') * 0.9 ** g.res.logistics; // automated packing ships cheaper
       const c = sellItem(g, it, markOf(s, it)) - ship;
       g.cash -= ship; g.earned -= ship; book(g, 'cogs', ship);
       cash += c; s.sold++; s.rev += c;

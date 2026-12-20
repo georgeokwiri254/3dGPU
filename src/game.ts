@@ -219,7 +219,7 @@ export const walkSpeed = (g: Game) => 3.2 * (1 + g.up.speed * 0.08);
 export const workerSpeed = (g: Game) => 2.2 * (1 + g.up.wspeed * 0.1);
 export const workerCap = (g: Game) => 3 + Math.floor(g.up.wspeed / 2) + g.up.wcarry * 2;
 /** Rent before power: GPUs × rental price × research, network and storage, throttled if the power supply is too small. */
-export const dcGross = (g: Game) => g.dc * DC_INCOME * (1 + g.up.dc * 0.15) * saleMult(g, 'compute') * resMult(g, 'gpu') * resMult(g, 'hbm') * resMult(g, 'model') * resMult(g, 'sw') * resMult(g, 'quantum') * resMult(g, 'future')
+export const dcGross = (g: Game) => g.dc * DC_INCOME * (1 + g.up.dc * 0.15) * saleMult(g, 'compute') * resMult(g, 'gpu') * resMult(g, 'hbm') * resMult(g, 'model') * resMult(g, 'sw') * resMult(g, 'quantum') * resMult(g, 'future') * resMult(g, 'net')
   * (1 + 0.06 * subLvl(g, 'dc', 'net') + 0.03 * subLvl(g, 'dc', 'store')) * dcPower(g).throttle;
 /** Data centre profit a second: rent minus the electricity bill. */
 export const dcIncome = (g: Game) => dcGross(g) - dcPower(g).cost;
@@ -242,7 +242,7 @@ export const LITHO_TIERS = [
 export const lithoTier = (g: Game) => LITHO_TIERS.findLastIndex(t => g.up.litho >= t.from);
 export const NODE_BONUS = 0.25; // +25% on wafers, chips and cards per lithography tier
 const nodeMult = (g: Game, it: Item) => it === 'pwafer' || it === 'chip' || it === 'card' || it === 'cpu' || it === 'soc' ? 1 + lithoTier(g) * NODE_BONUS : 1;
-const resPrice = (g: Game, it: Item) => it === 'card' ? resMult(g, 'gpu') * resMult(g, 'sw') * resMult(g, 'future') : it === 'cpu' || it === 'pc' ? resMult(g, 'cpu') : it === 'humanoid' ? resMult(g, 'robot') : it === 'qpu' ? resMult(g, 'quantum') : it === 'glasses' || it === 'switch' ? resMult(g, 'future') : it === 'carai' ? resMult(g, 'robot') : it === 'app' ? resMult(g, 'sw') : it === 'gamepass' || it === 'game' ? resMult(g, 'gpu') : it === 'dram' ? resMult(g, 'hbm') : it === 'tool' ? resMult(g, 'fab') : it === 'edalic' || it === 'cyber' ? resMult(g, 'sw') : it === 'engine' || it === 'booster' || it === 'sat' || it === 'satnet' || it === 'implant' ? resMult(g, 'future') : it === 'bionic' ? resMult(g, 'robot') : it === 'drug' ? resMult(g, 'model') : 1;
+const resPrice = (g: Game, it: Item) => it === 'card' ? resMult(g, 'gpu') * resMult(g, 'sw') * resMult(g, 'future') : it === 'cpu' || it === 'pc' ? resMult(g, 'cpu') : it === 'humanoid' ? resMult(g, 'robot') : it === 'qpu' ? resMult(g, 'quantum') : it === 'soc' || it === 'mcu' ? resMult(g, 'mobile') : it === 'glasses' ? resMult(g, 'future') * resMult(g, 'mobile') : it === 'switch' ? resMult(g, 'future') * resMult(g, 'net') : it === 'carai' ? resMult(g, 'robot') * resMult(g, 'auto') : it === 'app' ? resMult(g, 'sw') : it === 'gamepass' || it === 'game' ? resMult(g, 'gpu') : it === 'dram' ? resMult(g, 'hbm') : it === 'tool' ? resMult(g, 'fab') : it === 'edalic' || it === 'cyber' ? resMult(g, 'sw') : it === 'engine' || it === 'booster' || it === 'sat' || it === 'satnet' ? resMult(g, 'future') * resMult(g, 'space') : it === 'implant' ? resMult(g, 'future') * resMult(g, 'bio') : it === 'bionic' ? resMult(g, 'robot') * resMult(g, 'bio') : it === 'drug' ? resMult(g, 'model') * resMult(g, 'bio') : 1;
 /** Base price × node × research × what the market pays you against real rivals (your price, quality, brand). */
 export const basePrice = (g: Game, it: Item) => ITEMS[it].price * nodeMult(g, it) * resPrice(g, it);
 export const price = (g: Game, it: Item) => Math.round(basePrice(g, it) * saleMult(g, it));
@@ -506,8 +506,8 @@ export const ROADMAP: { stage: string; steps: { name: string; s: RoadStatus; se?
  * Research: data centre GPUs (slowly) and the Frontier AI lab's GPUs (fast) earn research points (RP); spend RP and cash to move a track to its next tier.
  * Tier 0 of each track is what you start with. Specs are the real chips each tier stands for (est. = announced, not shipped).
  */
-export type Track = 'gpu' | 'hbm' | 'sw' | 'cpu' | 'robot' | 'fab' | 'model' | 'quantum' | 'future';
-export const TRACKS: Track[] = ['gpu', 'hbm', 'sw', 'cpu', 'robot', 'fab', 'model', 'quantum', 'future'];
+export type Track = 'gpu' | 'hbm' | 'sw' | 'cpu' | 'robot' | 'fab' | 'model' | 'quantum' | 'future' | 'mobile' | 'net' | 'auto' | 'space' | 'bio' | 'logistics';
+export const TRACKS: Track[] = ['gpu', 'hbm', 'sw', 'cpu', 'robot', 'fab', 'model', 'quantum', 'future', 'mobile', 'net', 'auto', 'space', 'bio', 'logistics'];
 export interface Tier { name: string; spec: string; year?: number }
 export const RESEARCH: Record<Track, { name: string; effect: string; bonus: number; tiers: Tier[] }> = {
   gpu: { name: 'Data-centre GPU generation', effect: 'card price and GPU rent', bonus: 0.35, tiers: [
@@ -600,6 +600,60 @@ export const RESEARCH: Record<Track, { name: string; effect: string; bonus: numb
     { name: 'FUTURE: Molecular and DNA computing', spec: 'chemistry stores and processes data at atomic density (est.)', year: 2045 },
     { name: 'FUTURE: Room-temperature superconductors', spec: 'zero-loss wires and chips: power bills collapse (speculative)', year: 2050 },
     { name: 'FUTURE: Artificial superintelligence infrastructure', spec: 'self-designing chips and self-improving models (speculative)', year: 2055 },
+  ] },
+  mobile: { name: 'Mobile & edge chips', effect: 'phone chip, microcontroller and AR glasses price', bonus: 0.3, tiers: [
+    { name: '10 nm phone chips (2017)', spec: '8 CPU cores · the first on-chip neural engines', year: 2017 },
+    { name: '7 nm chip + NPU (2018)', spec: '5 TOPS neural engine · 5G modems follow in 2019', year: 2018.7 },
+    { name: '5 nm phone chips (2020)', spec: '15 billion transistors · 11 TOPS NPU', year: 2020.8 },
+    { name: '3 nm phone chips (2023)', spec: 'ray-traced mobile graphics · 35 TOPS', year: 2023 },
+    { name: 'On-device AI models (2024)', spec: '7B-parameter language models run on the phone · 45+ TOPS', year: 2024.8 },
+    { name: 'FUTURE: 2 nm gate-all-around', spec: 'nanosheet transistors: 30% less power at the same speed', year: 2026.5 },
+    { name: 'FUTURE: 1.4 nm + backside power', spec: 'an always-on AI assistant under 1 watt', year: 2028.5 },
+  ] },
+  net: { name: 'Networking & photonics', effect: 'network switch price and GPU rent (big jobs need fast links)', bonus: 0.12, tiers: [
+    { name: '100G Ethernet / InfiniBand (2017)', spec: '100 Gb/s per port', year: 2017 },
+    { name: '200G InfiniBand (2019)', spec: '200 Gb/s per port, in-network reductions', year: 2019 },
+    { name: '400G + NVLink switches (2022)', spec: '256 GPUs share memory over one switch fabric', year: 2022 },
+    { name: '800G + Ultra Ethernet (2024)', spec: 'Ethernet built for AI clusters of 100,000 GPUs', year: 2024.5 },
+    { name: '1.6T ports + co-packaged optics (2026)', spec: 'lasers inside the switch: 3.5x less power per link', year: 2026 },
+    { name: 'FUTURE: 3.2T optical fabric', spec: 'a million GPUs in one cluster', year: 2028 },
+    { name: 'FUTURE: all-optical data centre', spec: 'light from chip to chip: no electrical switching at all', year: 2030 },
+  ] },
+  auto: { name: 'Autonomous driving', effect: 'self-driving computer price', bonus: 0.3, tiers: [
+    { name: 'Level 2 driver assist (2017)', spec: 'lane keeping + adaptive cruise · 30 TOPS', year: 2017 },
+    { name: 'Hands-free highways (2019)', spec: 'Level 2+ · 250 TOPS car computer', year: 2019.5 },
+    { name: 'Level 3: eyes off in traffic jams (2021)', spec: 'the car is liable while it drives', year: 2021.5 },
+    { name: 'Driverless robotaxis (2023)', spec: 'Level 4 in whole cities · 1,000 TOPS', year: 2023 },
+    { name: 'End-to-end neural driving (2025)', spec: 'one network from cameras to steering', year: 2025 },
+    { name: 'FUTURE: Level 4 everywhere', spec: 'robotaxis on every highway and in rain and snow', year: 2027.5 },
+    { name: 'FUTURE: Level 5, no steering wheel', spec: 'cars built with no driver controls at all', year: 2030 },
+  ] },
+  space: { name: 'Space technology', effect: 'rocket engine, booster, satellite and satellite internet price', bonus: 0.3, tiers: [
+    { name: 'Expendable rockets (2017)', spec: 'every booster is thrown away after one flight', year: 2017 },
+    { name: 'Booster landing and reuse (2018)', spec: 'first stages land and fly 10+ times', year: 2018 },
+    { name: 'Mass-produced satellites (2020)', spec: 'a satellite a day off the production line', year: 2020 },
+    { name: 'Laser links between satellites (2022)', spec: 'data hops across orbit at 100 Gb/s', year: 2022 },
+    { name: 'Full-flow methane engines (2024)', spec: '230+ tonnes of thrust per engine', year: 2024 },
+    { name: 'FUTURE: fully reusable heavy lift', spec: '100 t to orbit: cost per kg falls 10x', year: 2026.5 },
+    { name: 'FUTURE: orbital data centres', spec: 'solar-powered GPU racks in orbit', year: 2029 },
+  ] },
+  bio: { name: 'Biotech & neurotech', effect: 'medicine, brain implant and bionic limb price', bonus: 0.3, tiers: [
+    { name: 'High-throughput screening (2017)', spec: 'robots test a million compounds a week', year: 2017 },
+    { name: 'AI protein structure prediction (2020)', spec: 'protein shapes in hours instead of years', year: 2020 },
+    { name: 'mRNA platforms (2021)', spec: 'a new vaccine designed in days', year: 2021 },
+    { name: 'AI-designed drugs in trials (2022)', spec: 'molecules invented by models reach patients', year: 2022 },
+    { name: 'Thought-to-text implants (2024)', spec: '1,000+ electrodes: typing by thought', year: 2024 },
+    { name: 'FUTURE: AI-designed drugs approved', spec: 'discovery to approval in half the time', year: 2026.5 },
+    { name: 'FUTURE: high-bandwidth brain links', spec: 'restore movement, speech and sight', year: 2029 },
+  ] },
+  logistics: { name: 'E-commerce & logistics', effect: 'online orders (+15% each tier) and 10% cheaper shipping each tier', bonus: 0.15, tiers: [
+    { name: 'Manual pick and pack (2017)', spec: 'people walk the aisles with a list', year: 2017 },
+    { name: 'Shelf-moving robots (2018)', spec: 'shelves come to the packer', year: 2018 },
+    { name: 'Same-day delivery (2020)', spec: 'warehouses next to every big city', year: 2020 },
+    { name: 'AI demand forecasting (2022)', spec: 'stock waits in the right place before you order', year: 2022 },
+    { name: 'Drone delivery (2024)', spec: 'small parcels flown to the door in 30 minutes', year: 2024 },
+    { name: 'FUTURE: robot pickers and packers', spec: 'humanoids run the warehouse day and night', year: 2026.5 },
+    { name: 'FUTURE: autonomous delivery fleets', spec: 'driverless vans and sidewalk robots', year: 2028.5 },
   ] },
 };
 export function resMult(g: Game, t: Track) { return 1 + g.res[t] * RESEARCH[t].bonus; }
