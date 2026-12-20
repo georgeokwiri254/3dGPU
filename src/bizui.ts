@@ -7,7 +7,7 @@ import {
 import {
   SPEEDS, dateText, year, companyValue, yourWorth, loanRate, loanOffer, LOAN_SHARES, debtLimit, ROUNDS, roundCash, IPO_MIN, IPO_PCTS, IPO_PRICES, ipoCash, marketCap,
   STOCKS, stockPx, stockPE, stockCap, portfolio, DIVS, DIV_PCTS, divValue, outside, type Div, revenueOf, opIncome, netIncome, quarterName, type Books, type Line,
-} from './finance.ts';
+  BUY_PCTS, ownPct } from './finance.ts';
 import { advice, BUDGETS, CEO_BUDGETS } from './execs.ts';
 import { ITEMS, STATIONS, SELLABLE, RESEARCH, DC_INCOME, basePrice, price, dcGross, dcIncome, runCost, fmt, type Game, type Key, type Item } from './game.ts';
 
@@ -231,11 +231,13 @@ function stockTable(g: Game): string {
   const k = stockSort.key, dir = stockSort.desc ? -1 : 1;
   rows.sort((a, b) => dir * (k === 'sym' ? a.st.sym.localeCompare(b.st.sym) : a[k] - b[k]));
   const th = (c: StockCol, t: string) => `<th><button data-ssort="${c}" class="${k === c ? 'on' : ''}">${t}${k === c ? (stockSort.desc ? ' ▼' : ' ▲') : ''}</button></th>`;
-  return `<div class="stkw"><table class="stk"><thead><tr>${th('sym', 'Stock')}${th('px', 'Price')}${th('pe', 'P/E')}${th('cap', 'Worth')}${th('held', 'Yours')}<th></th></tr></thead><tbody>
-    ${rows.map(r => `<tr${r.me ? ' class="me"' : ''}><td>${logo(r.st.co, r.me && (g.biz.logo ?? true))}<b>${esc(r.st.sym)}</b></td><td>$${r.px < 1000 ? r.px.toFixed(2) : fmt(r.px)}</td><td>${r.pe.toFixed(1)}</td><td>${money(r.cap)}</td><td>${r.held ? money(r.held) : '·'}</td>
+  const bp = f.buyPct ?? 0.01;
+  return `<div class="row-btns"><small class="muted">Each Buy gets:</small>${BUY_PCTS.map(x => `<button class="buy sm${x === bp ? '' : ' ghost'}" data-bpct="${x}">${pct(x)}</button>`).join('')}</div>
+  <div class="stkw"><table class="stk"><thead><tr>${th('sym', 'Stock')}${th('px', 'Price')}${th('pe', 'P/E')}${th('cap', 'Worth')}${th('held', 'Yours')}<th>Owned</th><th></th></tr></thead><tbody>
+    ${rows.map(r => `<tr${r.me ? ' class="me"' : ''}><td>${logo(r.st.co, r.me && (g.biz.logo ?? true))}<b>${esc(r.st.sym)}</b></td><td>$${r.px < 1000 ? r.px.toFixed(2) : fmt(r.px)}</td><td>${r.pe.toFixed(1)}</td><td>${money(r.cap)}</td><td>${r.held ? money(r.held) : '·'}</td><td>${r.me ? pct(f.stake) : r.sh ? `${(ownPct(g, r.st.sym) * 100).toFixed(r.held / r.cap < 0.1 ? 2 : 1)}%${f.stocks[r.st.sym]?.mine ? ' 🔒' : ''}` : '·'}</td>
       <td>${r.me ? `<button class="buy sm" data-fin="buyback" ${g.cash < r.cap * 0.02 ? 'disabled' : ''}>Buy 2%</button><button class="buy sm ghost" data-fin="offer">Sell 5%</button>`
-        : `<button class="buy sm" data-fin="buy:${r.st.sym}" ${g.cash < r.px ? 'disabled' : ''}>Buy</button><button class="buy sm ghost" data-fin="sell:${r.st.sym}" ${r.sh ? '' : 'disabled'}>Sell</button>`}</td></tr>`).join('')}
-  </tbody></table></div><small class="muted">Tap a column to sort. Buy spends 10% of your cash. P/E = share price ÷ a year's profit per share: lower is cheaper.</small>`;
+        : `<button class="buy sm" data-fin="buy:${r.st.sym}" ${g.cash < r.px || ownPct(g, r.st.sym) > 0.9999 ? 'disabled' : ''}>Buy ${pct(f.buyPct ?? 0.01)}</button><button class="buy sm ghost" data-fin="sell:${r.st.sym}" ${r.sh ? '' : 'disabled'}>Sell</button>`}</td></tr>`).join('')}
+  </tbody></table></div><small class="muted">Tap a column to sort. Buy gets the chosen share of the company, as far as your cash goes. 🔒 = you bought it: the CEO never sells it or adds to it. P/E = share price ÷ a year's profit per share: lower is cheaper.</small>`;
 }
 
 // real tech founders and CEOs, net worth in $B (about 2025)

@@ -7,7 +7,8 @@ export const SPEEDS = [1, 2, 5, 10]; // game days per real second
 export interface Fin {
   day: number; speed: number; debt: number; stake: number; round: number;
   ipo: { shares: number; px: number } | null;
-  stocks: Record<string, { px: number; sh: number }>;
+  stocks: Record<string, { px: number; sh: number; mine?: boolean }>; // mine: bought by the player, so the CEO leaves it alone
+  buyPct?: number; // share of a company each Buy gets
   revPS: number; lastEarned: number; qStart: number; quarter: number;
   books: Books; stmts: { q: number; b: Books }[]; opPS: number; opAcc: number; plant: number;
   divRev: Partial<Record<Div, number>>; divAcc: Partial<Record<Div, number>>; divs: Partial<Record<Div, { sold: number; px: number }>>;
@@ -184,10 +185,21 @@ export function buyStock(g: Game, sym: string, cash: number): string {
   st.sh += sh; g.cash -= sh * px; book(g, 'invest', sh * px);
   return '';
 }
+/** Your share of a company (0 to 1). */
+export const ownPct = (g: Game, sym: string) => (g.fin.stocks[sym]?.sh ?? 0) * stockPx(g, sym) / stockCap(g, sym);
+export const BUY_PCTS = [0.01, 0.05, 0.1, 0.25, 0.51, 1];
+/** The player's Buy: the chosen share of the company (as far as cash goes, never past 100%). The CEO never sells or adds to it. */
+export function buyPct(g: Game, sym: string): string {
+  const left = 1 - ownPct(g, sym);
+  if (left < 1e-6) return 'You already own all of it.';
+  const e = buyStock(g, sym, Math.min(g.fin.buyPct ?? 0.01, left) * stockCap(g, sym));
+  if (!e) g.fin.stocks[sym].mine = true;
+  return e;
+}
 export function sellStock(g: Game, sym: string): string {
   const st = g.fin.stocks[sym];
   if (!st?.sh) return 'You hold no shares.';
-  g.cash += st.sh * st.px; book(g, 'invest', -st.sh * st.px); st.sh = 0;
+  g.cash += st.sh * st.px; book(g, 'invest', -st.sh * st.px); st.sh = 0; st.mine = false;
   return '';
 }
 

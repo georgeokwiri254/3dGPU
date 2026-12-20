@@ -55,8 +55,9 @@ export function plan(g: Game, r: Role): Decision[] {
   const budget = e.budget ?? 0.1, out: Decision[] = [];
   if (r === 'ceo') {
     const target = (g.cash + portfolio(g)) * Math.min(budget, 0.45), picks = ceoPicks(g);
-    for (const s of STOCKS) { const st = g.fin.stocks[s.sym]; if (st?.sh && !picks.some(p => p.sym === s.sym)) out.push({ role: r, text: `Sell all ${s.co} (${s.sym}) shares, ${$(st.sh * st.px)}`, why: 'No longer among the best growth prospects.', act: ['sell', s.sym] }); }
+    for (const s of STOCKS) { const st = g.fin.stocks[s.sym]; if (st?.sh && !st.mine && !picks.some(p => p.sym === s.sym)) out.push({ role: r, text: `Sell all ${s.co} (${s.sym}) shares, ${$(st.sh * st.px)}`, why: 'No longer among the best growth prospects.', act: ['sell', s.sym] }); }
     for (const p of picks) {
+      if (g.fin.stocks[p.sym]?.mine) continue; // you bought it yourself: the CEO keeps out
       const have = (g.fin.stocks[p.sym]?.sh ?? 0) * stockPx(g, p.sym), want = target / picks.length;
       if (want > have * 1.05 && want - have > 100) out.push({ role: r, text: `Buy ${$(want - have)} of ${p.co} (${p.sym})`, why: `Expected growth about ${(p.v * 100).toFixed(0)}% a year.`, act: ['buy', p.sym, want - have] });
     }

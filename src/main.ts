@@ -3,7 +3,7 @@ import { PROCESSES, STATION_INFO } from './process.ts';
 import { MODELS } from './tools3d.ts';
 import { marketHtml, talentHtml, stationExtras, financeHtml, logo, stockSort, MARKS } from './bizui.ts';
 import { shopHtml, shopAct } from './shop.ts';
-import { listDivision, takePrivate, type Div } from './finance.ts';
+import { listDivision, takePrivate, buyPct, ownPct, type Div } from './finance.ts';
 import { apply as applyDecision, setPower } from './execs.ts';
 import { companyValue, borrow, repay, raise, goPublic, secondary, buyback, buyStock, sellStock, dateText, quarterOf, quarterName, SPEEDS, year } from './finance.ts';
 import { saleMult, candidates, hire, fire, maxTraits, buySub, train, buyLicence, study, ROLE_NAME, MODEL_SIZES, type Seg, type Role, type ModelSize } from './biz.ts';
@@ -263,7 +263,7 @@ const subPic = (id: string) => world.thumb(`sub:${id}`);
 function renderMarket() { setHtml('marketList', marketHtml(game)); }
 // one click handler for every business button (market, talent, station pop-up)
 document.addEventListener('click', e => {
-  const b = (e.target as HTMLElement).closest<HTMLElement>('[data-price],[data-mkt],[data-hire],[data-fire],[data-max],[data-sub],[data-train],[data-power],[data-budget],[data-fin],[data-speed],[data-dec],[data-autotrain],[data-ssort],[data-ip],[data-study],[data-shop]');
+  const b = (e.target as HTMLElement).closest<HTMLElement>('[data-price],[data-mkt],[data-hire],[data-fire],[data-max],[data-sub],[data-train],[data-power],[data-budget],[data-fin],[data-speed],[data-dec],[data-autotrain],[data-ssort],[data-bpct],[data-ip],[data-study],[data-shop]');
   if (!b) return;
   const d = b.dataset;
   let msg = '';
@@ -281,6 +281,7 @@ document.addEventListener('click', e => {
   else if (d.ip) msg = buyLicence(game, d.ip as Item) || 'IP licensed: you now make the best product';
   else if (d.shop) msg = shopAct(game, d.shop);
   else if (d.study) msg = study(game, d.study as Item) || 'Product knowledge +5';
+  else if (d.bpct) game.fin.buyPct = +d.bpct;
   else if (d.ssort) { stockSort.desc = stockSort.key === d.ssort ? !stockSort.desc : d.ssort !== 'sym'; stockSort.key = d.ssort as typeof stockSort.key; }
   else if (d.dec) { // HQ: approve or reject executives' decisions
     const [a, i] = d.dec.split(':'), p = game.biz.proposals;
@@ -293,7 +294,7 @@ document.addEventListener('click', e => {
     msg = a === 'loan' ? borrow(game, +x) || 'Loan received' : a === 'repay' ? repay(game) || 'Debt repaid' : a === 'vc' ? raise(game) || 'Investment received'
       : a === 'ipo' ? goPublic(game, +x, +d.fin.split(':')[2]) || 'You are now listed on the stock market!'
       : a === 'div' ? listDivision(game, x as Div, +d.fin.split(':')[2]) || 'Division listed' : a === 'priv' ? takePrivate(game, x as Div) || 'Division is fully yours again' : a === 'offer' ? secondary(game) || 'Shares sold' : a === 'buyback' ? buyback(game) || 'Shares bought back'
-      : a === 'buy' ? buyStock(game, x, game.cash * 0.1) || `Bought ${x}` : sellStock(game, x) || `Sold ${x}`;
+      : a === 'buy' ? buyPct(game, x) || `You now own ${(ownPct(game, x) * 100).toFixed(1)}% of ${x}` : sellStock(game, x) || `Sold ${x}`;
   }
   if (msg) toast(msg);
   save(); renderHud();
