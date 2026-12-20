@@ -178,9 +178,11 @@ const trend = (s: typeof STOCKS[number], days: number) => { const y = days / 365
 /** P/E now: the 2017 ratio moved by how far the price is above or below its profit trend. */
 export const stockPE = (g: Game, sym: string) => { const s = STOCKS.find(x => x.sym === sym)!; return s.pe * stockPx(g, sym) / s.px / trend(s, g.fin.day); };
 export const portfolio = (g: Game) => STOCKS.reduce((a, s) => a + (g.fin.stocks[s.sym]?.sh ?? 0) * stockPx(g, s.sym), 0);
+/** Shares a company has: its 2017 value at the 2017 price (fixed, so your % does not move with the price). */
+export const sharesOut = (sym: string) => { const s = STOCKS.find(x => x.sym === sym)!; return s.cap * 1e9 / s.px; };
 export function buyStock(g: Game, sym: string, cash: number): string {
-  const px = stockPx(g, sym), sh = Math.floor(Math.min(cash, g.cash) / px);
-  if (sh < 1) return 'Not enough cash for one share.';
+  const px = stockPx(g, sym), sh = Math.floor(Math.min(cash / px, g.cash / px, sharesOut(sym) - (g.fin.stocks[sym]?.sh ?? 0)));
+  if (sh < 1) return (g.fin.stocks[sym]?.sh ?? 0) >= sharesOut(sym) - 1 ? 'You already own all of it.' : 'Not enough cash for one share.';
   const st = g.fin.stocks[sym] ??= { px, sh: 0 };
   st.sh += sh; g.cash -= sh * px; book(g, 'invest', sh * px);
   return '';
@@ -209,6 +211,7 @@ const gauss = (rand: () => number) => Math.sqrt(-2 * Math.log(1 - rand())) * Mat
 export function finTick(g: Game, dt: number, rand: () => number): number {
   const f = g.fin, days = dt * SPEEDS[f.speed];
   f.day += days;
+  for (const [sym, st] of Object.entries(f.stocks)) { const over = st.sh - sharesOut(sym); if (over > 0) { g.cash += over * st.px; book(g, 'invest', -over * st.px); st.sh -= over; } } // old saves held more than the whole company: sell the excess
   // revenue rate (smoothed) for the valuation
   const rate = dt > 0 ? (g.earned - f.lastEarned) / dt : 0;
   f.lastEarned = g.earned;
