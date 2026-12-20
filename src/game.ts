@@ -210,7 +210,8 @@ export const runCost = (g: Game, k: Key) => STATIONS[k].makes ? 0.05 * ITEMS[STA
 /** Machines working side by side at a station: each extra scanner exposes another wafer every cycle. */
 export const machines = (g: Game, k: Key) => k === 'litho' ? 1 + g.up.lithoN : 1;
 /** Items per batch multiplier: in the GPU line every level adds 1x (a mask exposes more wafers, a wafer yields more dies, more cards per run): 11x at level 10, 21x at 20. */
-export const outMul = (g: Game, k: Key) => k === 'litho' || k === 'dicer' || k === 'assembly' ? 1 + g.up[k] : 1;
+/** Every production section makes 1 more batch's worth per run at each level (as the GPU lines always did): the same inputs give more products. */
+export const outMul = (g: Game, k: Key) => STATIONS[k].makes ? 1 + g.up[k] : 1;
 export const outCap = (g: Game, k: Key) => (12 + g.up[k] * 4) * machines(g, k) * outMul(g, k);
 export const inCap = (g: Game, k: Key) => (8 + g.up[k] * 2) * machines(g, k);
 export const carryCap = (g: Game) => 4 + g.up.carry * 2;

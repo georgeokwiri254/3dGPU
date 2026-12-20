@@ -210,7 +210,7 @@ function renderUpgrades() {
     const btn = lvl >= max ? '<button class="buy max" disabled>Max</button>' : `<button class="buy" data-buy="${u}" ${game.cash < c ? 'disabled' : ''}>$${fmt(c)}</button>`;
     const img = world.thumb(u);
     const name = u === 'litho' ? LITHO_TIERS[lithoTier(game)].name : UPGRADES[u].name;
-    return `<div class="up-row">${img ? `<img src="${img}" alt="">` : '<span class="img"></span>'}<div class="up-info"><b>${name}</b><small>${DESC[u]}</small>${u === 'litho' ? lithoNote() : ''}
+    return `<div class="up-row">${img ? `<img src="${img}" alt="">` : '<span class="img"></span>'}<div class="up-info"><b>${name}</b><small>${DESC[u]}${u in STATIONS && STATIONS[u as Key].makes && !['litho', 'dicer', 'assembly'].includes(u) ? ` · +1× output per run (now ×${1 + game.up[u]})` : ''}</small>${u === 'litho' ? lithoNote() : ''}
       <span class="lvl">Lv ${lvl + 1}/${max + 1}<span class="pips">${Array.from({ length: max }, (_, i) => `<i class="${i < lvl ? 'on' : ''}"></i>`).join('')}</span></span></div>${btn}</div>`;
   };
   const shown = (u: Up) => upAvailable(game, u) || game.up[u] >= UPGRADES[u].max;

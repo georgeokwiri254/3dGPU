@@ -321,3 +321,4 @@ console.log('finance screen renders');
   const carry: Item[] = ['pc', 'pc']; assert.ok(dropIt(w, 'warehouse', carry) && whStock(w) === 1);
   w.st.warehouse.inbox.pc = whCap(w); assert.equal(dropIt(w, 'warehouse', carry), null, 'a full warehouse takes no more');
   w.st.pcline.out = 0; w.shop.acc.pc = 0.99; tick(w, 1); assert.ok(whStock(w) < whCap(w) && w.shop.sold > 0, 'online orders ship from the warehouse'); console.log('warehouse checks passed'); }
+{ const { outMul } = await import('./game.ts'); const pm = newGame(); pm.zone = 9; pm.up.pcline = 4; assert.equal(outMul(pm, 'pcline'), 5, 'every section scales output like the GPU lines'); assert.equal(outMul(pm, 'dc'), 1); pm.st.pcline.inbox = { mobo: 1, cpu: 1, card: 1 }; for (let i = 0; i < 40; i++) tick(pm, 0.1); assert.equal(pm.st.pcline.out, 5, 'one set of parts makes 5 PCs at Lv 5'); console.log('productivity checks passed'); }
