@@ -305,6 +305,12 @@ console.log('finance screen renders');
   const pcN = d.find(x => x.act[0] === 'list' && x.act[1] === 'pc'); assert.ok(pcN && pcN.act[0] === 'list' && pcN.act[3] === 0, 'gaming PCs: nothing of ours uses them, keep none back');
   p.shop.list.card = true; p.shop.reserve.card = 10; p.st.assembly.out = 10; p.shop.acc.card = 0.9; tick(p, 1);
   assert.equal(p.st.assembly.out, 10, 'store never sells into the reserve');
-  p.shop.asked.pc = 20; p.shop.lost.pc = 15; p.shop.list.pc = true; const lv = p.up.pcline;
+  p.shop.asked.pc = 20; p.shop.lost.pc = 15; p.st.pcline.inbox = { mobo: 9, cpu: 9, card: 9 }; p.shop.list.pc = true; const lv = p.up.pcline;
   const up = storePlan(p, 1e12).find(x => x.act[0] === 'up' && x.act[1] === 'pcline'); assert.ok(up, 'unfilled PC orders: upgrade the PC line');
   assert.ok(applyStore(p, up!.act) && p.up.pcline === lv + 1); console.log('CEO store checks passed'); }
+{ const { storePlan, applyStore, itemRate, ordersPS } = await import('./shop.ts'); const { SUBS, SUB_MAX } = await import('./biz.ts');
+  const q = newGame(); q.zone = 99; q.shop.lvl = 1; q.shop.list.glasses = true; q.shop.asked.glasses = 100; q.shop.lost.glasses = 90; q.st.xr.inbox = { soc: 99, mcu: 99 } as never;
+  q.up.xr = 10; q.cash = 1e15; const sub = storePlan(q, 1e15).find(x => x.act[0] === 'sub'); assert.ok(sub && sub.act[1] === 'xr', 'maxed section: buy its speed/yield sub-upgrade');
+  for (const x of SUBS.xr) q.biz.sub[`xr.${x.id}`] = SUB_MAX; const pr = storePlan(q, 1e15).find(x => x.act[0] === 'price');
+  assert.ok(pr && pr.act[0] === 'price' && pr.act[2] === 1.35, 'nothing left to upgrade: raise the online price'); applyStore(q, pr!.act);
+  assert.ok(itemRate(q.shop, 'glasses') < ordersPS(q.shop), 'dearer means fewer orders'); console.log('CEO demand checks passed'); }

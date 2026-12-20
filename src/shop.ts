@@ -2,11 +2,12 @@
 // at a direct-to-consumer premium (no retailer cut), minus shipping for physical goods. No hauling to the dock needed.
 import { ITEMS, STATIONS, KEYS, UPGRADES, unlocked, price, sellItem, fmt, consumers, inCap, outCap, upCost, buyUpgrade, type Game, type Item, type Key } from './game.ts';
 import { book } from './finance.ts';
+import { SUBS, SUB_MAX, subCost, buySub } from './biz.ts';
 
 type Per = Partial<Record<Item, number>>;
 /** reserve: stock the store leaves for your own production (set by the CEO); asked/lost: orders this month and those that found no stock. */
-export interface Shop { lvl: number; ads: number; list: Partial<Record<Item, boolean>>; acc: Per; sold: number; rev: number; revPS: number; reserve: Per; asked: Per; lost: Per }
-export const newShop = (): Shop => ({ lvl: 0, ads: 0, list: {}, acc: {}, sold: 0, rev: 0, revPS: 0, reserve: {}, asked: {}, lost: {} });
+export interface Shop { lvl: number; ads: number; list: Partial<Record<Item, boolean>>; acc: Per; sold: number; rev: number; revPS: number; reserve: Per; asked: Per; lost: Per; mark: Per }
+export const newShop = (): Shop => ({ lvl: 0, ads: 0, list: {}, acc: {}, sold: 0, rev: 0, revPS: 0, reserve: {}, asked: {}, lost: {}, mark: {} });
 
 export const ONLINE: Item[] = ['pc', 'card', 'cpu', 'mobo', 'glasses', 'game', 'gamepass', 'app'];
 const DIGITAL: Item[] = ['game', 'gamepass', 'app'];
@@ -16,9 +17,12 @@ export const siteCost = (s: Shop) => Math.round(150_000 * 3 ** s.lvl);
 export const adsCost = (s: Shop) => Math.round(200_000 * 2.5 ** s.ads);
 /** Orders a second for one listed product. */
 export const ordersPS = (s: Shop) => s.lvl ? 0.2 * s.lvl ** 1.3 * (1 + 0.5 * s.ads) : 0;
+/** Online price over the dock price for one product (the CEO raises it when demand outruns supply), and its orders a second: dearer means fewer buyers. */
+export const markOf = (s: Shop, it: Item) => s.mark[it] ?? MARKUP;
+export const itemRate = (s: Shop, it: Item) => ordersPS(s) * (MARKUP / markOf(s, it)) ** 3;
 export const maker = (it: Item): Key | undefined => KEYS.find(k => STATIONS[k].makes === it);
 /** What one online sale brings in before marketing and minority shares. */
-export const onlinePrice = (g: Game, it: Item) => price(g, it) * (MARKUP - (DIGITAL.includes(it) ? 0 : SHIPPING));
+export const onlinePrice = (g: Game, it: Item) => price(g, it) * (markOf(g.shop, it) - (DIGITAL.includes(it) ? 0 : SHIPPING));
 
 export function shopTick(g: Game, dt: number) {
   const s = g.shop;
@@ -26,13 +30,13 @@ export function shopTick(g: Game, dt: number) {
   if (s.lvl) for (const it of ONLINE) {
     const k = maker(it);
     if (!s.list[it] || !k || !unlocked(g, k)) continue;
-    const want = (s.acc[it] ?? 0) + ordersPS(s) * dt, n = Math.min(Math.floor(want), Math.max(0, Math.floor(g.st[k].out - (s.reserve[it] ?? 0))));
+    const want = (s.acc[it] ?? 0) + itemRate(s, it) * dt, n = Math.min(Math.floor(want), Math.max(0, Math.floor(g.st[k].out - (s.reserve[it] ?? 0))));
     s.asked[it] = (s.asked[it] ?? 0) + Math.floor(want); s.lost[it] = (s.lost[it] ?? 0) + Math.floor(want) - n;
     s.acc[it] = n < Math.floor(want) ? want % 1 : want - n; // orders that find no stock go elsewhere
     g.st[k].out -= n;
     for (let i = 0; i < n; i++) {
       const ship = DIGITAL.includes(it) ? 0 : price(g, it) * SHIPPING;
-      const c = sellItem(g, it, MARKUP) - ship;
+      const c = sellItem(g, it, markOf(s, it)) - ship;
       g.cash -= ship; g.earned -= ship; book(g, 'cogs', ship);
       cash += c; s.sold++; s.rev += c;
     }
@@ -40,7 +44,21 @@ export function shopTick(g: Game, dt: number) {
   s.revPS += (cash / Math.max(dt, 1e-6) - s.revPS) * Math.min(1, dt / 5); // ~5 s average
 }
 
-export type StoreAct = ['list', Item, boolean, number] | ['up', Key] | ['site'] | ['ads'];
+export type StoreAct = ['list', Item, boolean, number] | ['up', Key] | ['sub', Key, string] | ['price', Item, number] | ['site'] | ['ads'];
+/** The section really holding a product back: if it sits idle for lack of an input that is itself scarce, look upstream. */
+function bottleneck(g: Game, k: Key, depth = 0): Key {
+  for (const [inp, n] of Object.entries(STATIONS[k].needs)) {
+    const m = maker(inp as Item);
+    if ((g.st[k].inbox[inp as Item] ?? 0) < n! && m && m !== k && unlocked(g, m) && depth < 4 && g.st[m].out < n! * 2) return bottleneck(g, m, depth + 1);
+  }
+  return k;
+}
+/** The cheapest way to make a section produce more: its level, or once that is maxed, its speed and yield sub-upgrades. */
+function moreOutput(g: Game, k: Key, left: number): { act: StoreAct; cost: number; name: string } | null {
+  if (g.up[k] < UPGRADES[k].max) return upCost(g, k) <= left ? { act: ['up', k], cost: upCost(g, k), name: `${STATIONS[k].name} to Lv ${g.up[k] + 2}` } : null;
+  const sub = SUBS[k].filter(x => (x.kind === 'speed' || x.kind === 'yield') && (g.biz.sub[`${k}.${x.id}`] ?? 0) < SUB_MAX).sort((a, b) => subCost(g, k, a.id) - subCost(g, k, b.id))[0];
+  return sub && subCost(g, k, sub.id) <= left ? { act: ['sub', k, sub.id], cost: subCost(g, k, sub.id), name: `${sub.name} at ${STATIONS[k].name}` } : null;
+}
 /**
  * The CEO's store plan for the month: keep enough of each product for your own production lines (the reserve), sell only
  * the surplus online, stop online sales where production needs it all, upgrade the making section when online orders
@@ -62,11 +80,16 @@ export function storePlan(g: Game, left: number): { text: string; why: string; a
       why: !list ? `${users.map(c => STATIONS[c].name).join(' and ')} need${users.length > 1 ? '' : 's'} all of it to keep producing.` : reserve ? `${users.map(c => STATIONS[c].name).join(' and ')} come${users.length > 1 ? '' : 's'} first; only the surplus goes online.` : 'Nothing of ours uses it: every unit can be sold.',
       act: ['list', it, list, reserve] });
     const asked = s.asked[it] ?? 0, lost = s.lost[it] ?? 0;
-    if (s.list[it] && asked >= 5 && lost / asked > 0.25 && g.up[k] < UPGRADES[k].max && upCost(g, k) <= left) {
-      left -= upCost(g, k);
-      out.push({ text: `Upgrade ${STATIONS[k].name} to Lv ${g.up[k] + 2}`, why: `${Math.round(lost / asked * 100)}% of online ${name} orders found no stock: more output gives a surplus to sell. Costs $${fmt(upCost(g, k))}.`, act: ['up', k] });
+    const m = markOf(s, it);
+    if (s.list[it] && asked >= 5 && lost / asked > 0.25) { // demand outruns supply: make more, or else charge more
+      const b = bottleneck(g, k), fix = moreOutput(g, b, left), pct = Math.round(lost / asked * 100);
+      if (fix) { left -= fix.cost; out.push({ text: `Upgrade ${fix.name}`, why: `${pct}% of online ${name} orders found no stock${b !== k ? `: ${STATIONS[k].name} waits on ${STATIONS[b].name}` : ''}. More output gives a surplus to sell. Costs $${fmt(fix.cost)}.`, act: fix.act }); }
+      else if (m < 1.8) out.push({ text: `Raise the online ${name} price to ×${Math.min(1.8, m + 0.1).toFixed(2)}`, why: `${pct}% of orders found no stock and ${STATIONS[b].name} cannot be upgraded further right now: a higher price earns more from what we make.`, act: ['price', it, Math.round(Math.min(1.8, m + 0.1) * 100) / 100] });
     }
-    if (s.list[it] && g.st[k].out >= cap * 0.9 && !lost) piling ||= name;
+    else if (s.list[it] && g.st[k].out >= cap * 0.9 && !lost) {
+      if (m > MARKUP + 0.001) out.push({ text: `Cut the online ${name} price to ×${Math.max(MARKUP, m - 0.1).toFixed(2)}`, why: 'Stock is piling up: a lower price brings back buyers.', act: ['price', it, Math.round(Math.max(MARKUP, m - 0.1) * 100) / 100] });
+      else piling ||= name;
+    }
   }
   if (piling && s.lvl < MAX_LVL && siteCost(s) <= left) out.push({ text: `Upgrade the online store to ${LEVELS[s.lvl + 1]}`, why: `${piling} is piling up unsold: a bigger store takes more orders. Costs $${fmt(siteCost(s))}.`, act: ['site'] });
   else if (piling && s.ads < MAX_LVL && adsCost(s) <= left) out.push({ text: `Run online ads (level ${s.ads + 1})`, why: `${piling} is piling up unsold: ads bring more orders. Costs $${fmt(adsCost(s))}.`, act: ['ads'] });
@@ -76,6 +99,8 @@ export function applyStore(g: Game, a: StoreAct): boolean {
   const s = g.shop;
   if (a[0] === 'list') { s.list[a[1]] = a[2]; s.reserve[a[1]] = a[3]; return true; }
   if (a[0] === 'up') return buyUpgrade(g, a[1]);
+  if (a[0] === 'sub') return buySub(g, a[1], a[2]);
+  if (a[0] === 'price') { s.mark[a[1]] = a[2]; return true; }
   const before = s.lvl + s.ads; shopAct(g, a[0]); return s.lvl + s.ads > before;
 }
 
@@ -90,12 +115,12 @@ export function shopAct(g: Game, a: string): string {
 export function shopHtml(g: Game): string {
   const s = g.shop, r = ordersPS(s);
   const head = `<div class="seg-card"><h3>🛒 ${LEVELS[s.lvl]}${s.lvl ? ` · Lv ${s.lvl}` : ''}</h3>
-    <p class="muted">${s.lvl ? `Each listed product gets ${r.toFixed(2)} orders/s. Online sales: <b class="up">$${fmt(s.revPS)}/s</b> · ${fmt(s.sold)} sold · $${fmt(s.rev)} total.<br>${g.biz.execs.ceo ? '👔 Your CEO runs the store each month: keeps what production needs, sells the surplus, stops online sales where production needs it all, and upgrades sections whose online orders go unfilled.' : '👔 Hire a CEO in HQ to run the store for you: they keep what production needs and sell only the surplus.'}` : 'Open a web shop to sell gaming PCs, graphics cards, CPUs and more straight to customers. Orders take stock from the section that makes it, so nothing has to be carried to the dock.'}</p>
+    <p class="muted">${s.lvl ? `Each listed product gets ${r.toFixed(2)} orders/s. Online sales: <b class="up">$${fmt(s.revPS)}/s</b> · ${fmt(s.sold)} sold · $${fmt(s.rev)} total.<br>${g.biz.execs.ceo ? '👔 Your CEO runs the store each month: keeps what production needs, sells the surplus, stops online sales where production needs it all, upgrades the section holding back products whose orders go unfilled (or its speed and yield once maxed), and raises the online price when nothing more can be made.' : '👔 Hire a CEO in HQ to run the store for you: they keep what production needs and sell only the surplus.'}` : 'Open a web shop to sell gaming PCs, graphics cards, CPUs and more straight to customers. Orders take stock from the section that makes it, so nothing has to be carried to the dock.'}</p>
     <div class="row-btns"><button class="buy" data-shop="site" ${s.lvl >= MAX_LVL || g.cash < siteCost(s) ? 'disabled' : ''}>${s.lvl ? `⬆ ${LEVELS[s.lvl + 1] ?? 'Max'}` : '🛒 Open the store'}${s.lvl < MAX_LVL ? `<br>$${fmt(siteCost(s))}` : ''}</button>
     ${s.lvl ? `<button class="buy" data-shop="ads" ${s.ads >= MAX_LVL || g.cash < adsCost(s) ? 'disabled' : ''}>📣 Ads Lv ${s.ads + 1}${s.ads < MAX_LVL ? `<br>$${fmt(adsCost(s))}` : ''}</button>` : ''}</div></div>`;
   const rows = ONLINE.map(it => {
     const k = maker(it), open = !!k && unlocked(g, k), stock = open ? Math.floor(g.st[k!].out) : 0;
-    return `<div class="dec"><span><b>${ITEMS[it].name}</b><small class="muted">${open ? `$${fmt(onlinePrice(g, it))} online (dock $${fmt(price(g, it))}) · ${stock} in stock at ${STATIONS[k!].name}${s.reserve[it] ? ` · ${s.reserve[it]} kept for production` : ''}${s.lost[it] ? ` · <b class="down">${s.lost[it]} orders missed this month</b>` : ''}` : `Unlock ${k ? STATIONS[k].name : 'its section'} first`}</small></span>
+    return `<div class="dec"><span><b>${ITEMS[it].name}</b><small class="muted">${open ? `$${fmt(onlinePrice(g, it))} online (dock $${fmt(price(g, it))}) · ${(itemRate(s, it) * 60).toFixed(0)} orders/min · ${stock} in stock at ${STATIONS[k!].name}${s.reserve[it] ? ` · ${s.reserve[it]} kept for production` : ''}${s.lost[it] ? ` · <b class="down">${s.lost[it]} orders missed this month</b>` : ''}` : `Unlock ${k ? STATIONS[k].name : 'its section'} first`}</small></span>
       <button class="buy sm${s.list[it] ? '' : ' ghost'}" data-shop="list:${it}" ${open && s.lvl ? '' : 'disabled'}>${s.list[it] ? '✓ Listed' : 'List it'}</button></div>`;
   }).join('');
   return head + `<h3>Products</h3>` + rows;
