@@ -373,6 +373,8 @@ setTimeout(() => { $('hint').style.opacity = '0'; }, 12000);
 
 // installable PWA + offline play; only in the built game, so the dev server never serves stale files
 if (import.meta.env.PROD && 'serviceWorker' in navigator) navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`);
+// dev server: drop any worker left by a built copy on this origin, its cache-first files would mix old CSS with new HTML
+else if ('serviceWorker' in navigator) navigator.serviceWorker.getRegistrations().then(rs => { if (rs.length) Promise.all([...rs.map(r => r.unregister()), caches.keys().then(ks => Promise.all(ks.map(k => caches.delete(k))))]).then(() => location.reload()); });
 
 // ---- Update button: every build has a new hashed script name, so compare ours with the live page's ----
 const BUILD_RE = /assets\/index-[\w-]+\.js/;

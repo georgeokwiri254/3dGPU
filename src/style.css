@@ -1,4 +1,4 @@
-﻿:root {
+:root {
   --cyan: #00e5ff; --mag: #ff2bd6; --acid: #b6ff00; --gold: #ffc857;
   --text: #eef5fb; --muted: #8597a8; --panel: rgba(8, 12, 18, 0.62); --panel-solid: #070b11; --line: rgba(255, 255, 255, 0.08);
   --glow: 0 0 0 1px rgba(0, 229, 255, 0.35), 0 8px 30px rgba(0, 0, 0, 0.5), 0 0 18px rgba(0, 229, 255, 0.18);
@@ -51,6 +51,34 @@ button:disabled { opacity: 0.4; cursor: not-allowed; }
 .zonebar .track { flex: 1; height: 4px; background: rgba(255, 255, 255, 0.1); border-radius: 2px; overflow: hidden; }
 .zonebar .track i { display: block; height: 100%; width: 0; border-radius: 3px; background: linear-gradient(90deg, var(--cyan), var(--mag)); box-shadow: 0 0 10px var(--cyan); transition: width 0.4s; }
 #zoneCost { color: var(--gold); font-weight: 700; }
+
+/* PC: bigger neon top bar */
+@media (min-width: 1001px) {
+  .top { top: 10px; left: 12px; right: 12px; gap: 10px; padding: 8px 10px; border-radius: 20px; background: rgba(4, 8, 16, 0.82);
+    border: 1px solid rgba(0, 229, 255, 0.55); box-shadow: 0 0 0 1px rgba(255, 43, 214, 0.25), 0 0 22px rgba(0, 229, 255, 0.45), 0 0 60px rgba(255, 43, 214, 0.18), inset 0 0 24px rgba(0, 229, 255, 0.08); }
+  .top small { font-size: 11.5px; color: #8fd8ff; text-shadow: 0 0 6px rgba(0, 229, 255, 0.6); }
+  .top .cash { padding: 2px 20px 2px 12px; border-right: 1px solid rgba(0, 229, 255, 0.3); }
+  .top .cash b { font-size: 32px; text-shadow: 0 0 8px var(--acid), 0 0 22px rgba(182, 255, 0, 0.6); }
+  .top .market { font-size: 20px; font-weight: 800; }
+  .top .market span { padding: 2px 18px; border-right-color: rgba(0, 229, 255, 0.3); }
+  .top .market span b { text-shadow: 0 0 10px currentColor; }
+  .top .market span:nth-child(2) b { color: var(--cyan); }
+  .top .market span:nth-child(3) b { color: var(--gold); }
+  .top .mission { padding: 8px 18px 8px 8px; border: 1px solid var(--mag); box-shadow: 0 0 14px rgba(255, 43, 214, 0.45), inset 0 0 20px rgba(255, 43, 214, 0.12); }
+  .mission .badge { width: 46px; height: 46px; border-radius: 12px; box-shadow: 0 0 18px var(--mag); }
+  .mission .badge svg { width: 22px; height: 22px; }
+  .mission .mtext > b { font-size: 17px; text-shadow: 0 0 10px rgba(255, 43, 214, 0.6); }
+  .zonebar { font-size: 13px; color: #c7d3de; }
+  .zonebar .track { height: 6px; }
+  #zoneCost { font-size: 15px; text-shadow: 0 0 10px var(--gold); }
+  .top .date { padding: 7px 16px; border: 1px solid rgba(0, 229, 255, 0.5); box-shadow: 0 0 12px rgba(0, 229, 255, 0.3); }
+  .top .date b { font-size: 19px; text-shadow: 0 0 10px rgba(0, 229, 255, 0.7); }
+  .top .icon { width: 50px; height: 50px; border: 1px solid rgba(0, 229, 255, 0.45); }
+  .top .icon svg { width: 24px; height: 24px; color: var(--cyan); filter: drop-shadow(0 0 6px var(--cyan)); }
+  .paused #pauseBtn svg { color: #071006; filter: none; }
+  .top .update { height: 50px; font-size: 15px; border: 1px solid rgba(0, 229, 255, 0.45); }
+  #toasts { top: 110px; }
+}
 
 .carry { position: fixed; left: 50%; bottom: 104px; transform: translateX(-50%); background: var(--panel); border: 1px solid rgba(0, 229, 255, 0.4); border-radius: 999px; padding: 4px 14px; font-weight: 800; color: var(--cyan); z-index: 2; }
 .carry:empty { display: none; }
@@ -259,7 +287,7 @@ details.proc ol b { color: #fff; }
   border-radius: 14px; background: rgba(4, 8, 14, 0.78); border: 1px solid rgba(0, 229, 255, 0.45); box-shadow: 0 0 18px rgba(0, 229, 255, 0.25); backdrop-filter: blur(4px); }
 .minimap.on { display: block; }
 /* PC: always shown, click a section to walk there */
-.minimap.pin { display: block; pointer-events: auto; top: 76px; width: 150px; height: min(420px, calc(100vh - 200px)); }
+.minimap.pin { display: block; pointer-events: auto; top: 104px; width: 150px; height: min(420px, calc(100vh - 200px)); }
 .minimap.pin span:not(.locked) { cursor: pointer; padding: 3px; border-radius: 8px; transition: background 0.15s, transform 0.15s; }
 .minimap.pin span:not(.locked):hover { background: rgba(0, 229, 255, 0.25); transform: translate(-50%, -50%) scale(1.25); z-index: 1; }
 @media (max-width: 1100px) { .minimap.pin { top: 150px; width: 110px; height: min(300px, calc(100vh - 280px)); } }
