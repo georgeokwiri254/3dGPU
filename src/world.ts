@@ -866,15 +866,6 @@ for (const d of DOCKS.slice(1)) {
     }
   }
 
-  // floating "+$" popups
-  function popCash(text: string, at: THREE.Vector3) {
-    const el = Object.assign(document.createElement('div'), { className: 'cash-pop', textContent: text });
-    const o = new CSS2DObject(el);
-    o.position.set(at.x, 2.2, at.z);
-    scene.add(o);
-    setTimeout(() => { scene.remove(o); el.remove(); }, 900);
-  }
-
   // what is under a spot on the floor
   type PadHit = { kind: 'take' | 'drop'; key: Key } | { kind: 'sell' } | { kind: 'unlock' } | null;
   function padAt(p: THREE.Vector3): PadHit {
@@ -896,7 +887,7 @@ for (const d of DOCKS.slice(1)) {
     if (hit.kind === 'drop') return !!drop(game, hit.key, carry);
     if (hit.kind === 'sell') {
       const cash = sell(game, carry);
-      if (cash) { popCash(`+$${fmt(cash)}`, pos); hooks.onSell(cash); }
+      if (cash) { hooks.onSell(cash); }
       return cash > 0;
     }
     if (!isPlayer) return false;
@@ -961,7 +952,7 @@ for (const d of DOCKS.slice(1)) {
     } else if (w.state === 'selling') {
       let cash = sell(game, w.carry);
       for (let c; (c = sell(game, w.carry)); ) cash += c; // sell the whole load at once
-      if (cash) { popCash(`+$${fmt(cash)}`, w.root.position); hooks.onSell(cash); }
+      if (cash) { hooks.onSell(cash); }
       if (!w.carry.length || !cash) { w.state = 'toPick'; w.carry.length = 0; } // unsellable leftovers are discarded
     }
   }

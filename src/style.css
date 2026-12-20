@@ -161,8 +161,6 @@ button.danger { color: #ff5c8a; border-color: rgba(255, 92, 138, 0.35); }
 .unlock-tag { text-align: center; font: 700 14px var(--font); color: #fff; background: rgba(40, 0, 32, 0.85); border: 1.5px solid var(--mag); padding: 5px 12px; border-radius: 12px; box-shadow: 0 0 16px var(--mag); white-space: nowrap; }
 .unlock-tag span { display: block; color: var(--gold); font-size: 16px; }
 .carry-tag { font: 600 10px var(--font); color: var(--acid); background: rgba(0, 0, 0, 0.6); padding: 1px 6px; border-radius: 8px; }
-.cash-pop { font: 800 20px var(--font); color: var(--acid); text-shadow: 0 0 8px #000, 0 0 12px var(--acid); animation: rise 0.9s forwards; }
-@keyframes rise { to { transform: translateY(-40px); opacity: 0; } }
 
 /* floating joystick: appears where you press */
 .joy { display: none; position: fixed; width: 110px; height: 110px; margin: -55px 0 0 -55px; border-radius: 50%; z-index: 1; pointer-events: none;
