@@ -714,16 +714,27 @@ export function createWorld(container: HTMLElement, game: Game, hooks: WorldHook
   const knob = joyEl.firstElementChild as HTMLElement;
   // mini map, shown while the joystick is held: an emoji per section, the dock, and you as an arrow pointing where you walk
   const MAP_EMOJI: Record<Key, string> = { arch: '📐', wafers: '💿', litho: '🔦', dicer: '✂️', assembly: '🎴', dc: '🗄️', cpufab: '🔲', mcufab: '🔌', socfab: '📱', mobo: '🟩', pcline: '🎮', robots: '🤖', lab: '🧪', qfab: '⚛️', xr: '🥽', net: '🔀', auto: '🚗', soft: '💾', stream: '📺', memfab: '🧠', equip: '🔭', eda: '📐', games: '🕹️', enginefab: '🔥', boosterfab: '🚀', satfab: '🛰️', launch: '📡', neuro: '⚡', bionics: '🦾', secops: '🛡️', biotech: '💊' };
-  const MAP = { x0: -12, x1: 24, z0: -9, z1: 91 }, mapAt = (x: number, z: number) => `left:${(x - MAP.x0) / (MAP.x1 - MAP.x0) * 100}%;top:${(z - MAP.z0) / (MAP.z1 - MAP.z0) * 100}%`;
+  const MAP = { x0: -12, x1: 24, z0: -9, z1: 91 }, mapAt = (x: number, z: number) => `left:${8 + (x - MAP.x0) / (MAP.x1 - MAP.x0) * 84}%;top:${4 + (z - MAP.z0) / (MAP.z1 - MAP.z0) * 92}%`; // inset so edge icons stay inside the frame
   const mapEl = document.createElement('div');
   mapEl.className = 'minimap';
   document.body.append(mapEl);
   let mapMe: HTMLElement | null = null;
   const drawMap = () => {
-    mapEl.innerHTML = KEYS.map(k => `<span class="${unlocked(game, k) ? '' : 'locked'}" style="${mapAt(SPOTS[k].pos.x, SPOTS[k].pos.z)}" title="${STATIONS[k].name}">${MAP_EMOJI[k]}<i>${STATIONS[k].name[0]}</i></span>`).join('')
+    mapEl.innerHTML = KEYS.map(k => `<span data-k="${k}" class="${unlocked(game, k) ? '' : 'locked'}" style="${mapAt(SPOTS[k].pos.x, SPOTS[k].pos.z)}" title="${STATIONS[k].name}">${MAP_EMOJI[k]}<i>${STATIONS[k].name[0]}</i></span>`).join('')
       + `<span style="${mapAt(DOCK.pos.x, DOCK.pos.z)}">🚚</span><b class="me">▲</b>`;
     mapMe = mapEl.querySelector('.me');
   };
+  // PC (mouse): the map stays up and clicking a section walks you there
+  const FINE = matchMedia('(pointer: fine)').matches, FLOOR = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+  const walk = { to: null as THREE.Vector3 | null, lastD: 0, check: 0, detour: 0, side: 1, time: 0 };
+  const stationSpot = (k: Key) => { const s = SPOTS[k]; return (s.inPad ?? s.outPad ?? V(s.pos.x, s.pos.z + s.size[1] / 2 + 1.2)).clone(); };
+  const walkTo = (p: THREE.Vector3) => { collide(p); Object.assign(walk, { to: p, lastD: Infinity, check: 0, detour: 0, time: 0 }); };
+  if (FINE) {
+    mapEl.classList.add('pin');
+    const hint = document.getElementById('hint');
+    if (hint) hint.textContent = 'Click a section on the map, or anywhere on the floor, to walk there (or use WASD). Click a machine next to you to learn what it does.';
+    mapEl.addEventListener('click', e => { const k = (e.target as Element).closest<HTMLElement>('[data-k]')?.dataset.k as Key | undefined; if (k && unlocked(game, k)) walkTo(stationSpot(k)); });
+  }
   const JOY_R = 55;
   let downAt = 0;
   renderer.domElement.addEventListener('pointerdown', e => {
@@ -751,6 +762,11 @@ export function createWorld(container: HTMLElement, game: Game, hooks: WorldHook
     const hits = KEYS.filter(k => unlocked(game, k)).map(k => ({ k, hit: ray.intersectObject(views[k].body, true)[0] }))
       .concat(ray.intersectObjects(hallSteps, true).slice(0, 1).map(hit => ({ k: 'dc' as Key, hit })))
       .filter(h => h.hit).sort((a, b) => a.hit!.distance - b.hit!.distance);
+    // PC: clicking a far section (or the floor) walks there; clicking it again once there explains it
+    if (FINE) {
+      const to = hits[0] ? stationSpot(hits[0].k) : ray.ray.intersectPlane(FLOOR, new THREE.Vector3());
+      if (to && (!hits[0] || Math.hypot(to.x - playerPos.x, to.z - playerPos.z) > 3)) { walkTo(to); return; }
+    }
     if (!hits[0]) return;
     // a process machine explains its step; the rest of a station opens the station
     for (let o: THREE.Object3D | null = hits[0].hit!.object; o; o = o.parent) if (o.userData.step && hooks.onProcess) { hooks.onProcess(...o.userData.step as [number, number, Key]); return; }
@@ -790,6 +806,7 @@ export function createWorld(container: HTMLElement, game: Game, hooks: WorldHook
     shownZone = game.zone;
     for (const k of KEYS) { const on = unlocked(game, k); views[k].group.visible = views[k].pads.visible = on; }
     zoneFloors.forEach((f, i) => { f.visible = i <= game.zone; });
+    if (FINE) drawMap();
     const next = ZONES[game.zone + 1];
     unlock.visible = !!next;
     if (next) unlock.position.copy(UNLOCK_AT[game.zone + 1]);
@@ -920,6 +937,14 @@ export function createWorld(container: HTMLElement, game: Game, hooks: WorldHook
     if (keys.has('d') || keys.has('arrowright')) mx += 1;
     if (keys.has('w') || keys.has('arrowup')) mz -= 1;
     if (keys.has('s') || keys.has('arrowdown')) mz += 1;
+    if (Math.hypot(mx, mz) > 0.12) walk.to = null; // any manual input cancels a click-walk
+    else if (walk.to) {
+      const dx = walk.to.x - playerPos.x, dz = walk.to.z - playerPos.z, d = Math.hypot(dx, dz), f = Math.min(1, d) / d;
+      mx = dx * f; mz = dz * f;
+      if (d < 0.15 || (walk.time += dt) > 25) walk.to = null;
+      else if (walk.detour > 0) { walk.detour -= dt; [mx, mz] = [mx * 0.3 - mz * walk.side, mz * 0.3 + mx * walk.side]; } // slide around a machine in the way
+      else if ((walk.check += dt) > 0.4) { if (walk.lastD - d < 0.15) { walk.detour = 0.8; walk.side *= -1; } walk.check = 0; walk.lastD = d; }
+    }
     const amt = Math.min(1, Math.hypot(mx, mz));
     const body = player?.root ?? ghost;
     if (amt > 0.12) {
@@ -929,7 +954,7 @@ export function createWorld(container: HTMLElement, game: Game, hooks: WorldHook
       body.rotation.y = Math.atan2(mx, mz);
     }
     body.position.copy(playerPos);
-    if (mapMe && mapEl.classList.contains('on')) { mapMe.style.cssText = `${mapAt(playerPos.x, playerPos.z)};transform:translate(-50%,-50%) rotate(${Math.PI - body.rotation.y}rad)`; }
+    if (mapMe && (FINE || mapEl.classList.contains('on'))) { mapMe.style.cssText = `${mapAt(playerPos.x, playerPos.z)};transform:translate(-50%,-50%) rotate(${Math.PI - body.rotation.y}rad)`; }
     if (player) { setWalking(player, amt > 0.12); player.walk.timeScale = 0.6 + amt * 0.8 * (walkSpeed(game) / 3.2); }
 
     // standing on a pad moves every item at once; the unlock pad still fills in steps

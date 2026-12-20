@@ -54,7 +54,7 @@ function renderHud() {
   $('carry').textContent = game.carry.length ? `${game.carry.length}/${carryCap(game)}` : '';
   // operating income, as in CPU vs GPU (revenue minus production, power, marketing, executives and R&D)
   const op = game.fin.opPS;
-  $('marketPill').innerHTML = `<span>Op. income <b class="${op >= 0 ? 'up' : 'down'}">${op < 0 ? '−' : '+'}$${fmt(Math.abs(op))}/s</b></span><span>Revenue <b>$${fmt(game.fin.revPS)}/s</b></span><span>Net worth <b>$${fmt(companyValue(game))}</b></span>`; // what the company is worth: cash − debt + value of its earnings
+  $('marketPill').innerHTML = `<span><small>Op. income</small> <b class="${op >= 0 ? 'up' : 'down'}">${op < 0 ? '−' : '+'}$${fmt(Math.abs(op))}/s</b></span><span><small>Revenue</small> <b>$${fmt(game.fin.revPS)}/s</b></span><span><small>Net worth</small> <b>$${fmt(companyValue(game))}</b></span>`; // what the company is worth: cash − debt + value of its earnings
   const canBuy = UP_KEYS.some(u => upAvailable(game, u) && game.up[u] < UPGRADES[u].max && game.cash >= upCost(game, u));
   document.querySelector('[data-open="upgrades"]')!.classList.toggle('can', canBuy);
   if (!$('upgrades').hidden) renderUpgrades();
