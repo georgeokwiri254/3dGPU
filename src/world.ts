@@ -701,6 +701,7 @@ export function createWorld(container: HTMLElement, game: Game, hooks: WorldHook
     p.root.position.copy(DOCK.pad).add(V(i * 0.6 - 1.5, bot ? -2.4 : -1.5));
     const w: Worker = { ...p, bot, route: null, dest: null, trip: workers.length, state: 'toPick', target: V(0, 0), wait: 0, timer: 0 };
     workers.push(w);
+    if (bot) return;
     const tag = document.createElement('div');
     tag.className = 'carry-tag';
     tag.textContent = bot ? 'Robot' : 'Worker';

@@ -167,9 +167,11 @@ export const UPGRADES: Record<Up, { name: string; base: number; max: number; gro
   workers: { name: 'Hire worker', base: 250, max: 6 },
   wspeed: { name: 'Worker speed', base: 400, max: 10 },
   wcarry: { name: 'Worker carry capacity', base: 350, max: 10 },
-  bots: { name: 'IoT factory robots', base: 1500, max: 45, grow: 1.22 }, // 3 per section
+  bots: { name: 'IoT factory robots', base: 1500, max: 5 * KEYS.length, grow: 1.1 }, // BOTS_PER per open section
   botsw: { name: 'Robot fleet control', base: 2500, max: 20, grow: 1.4 },
 };
+/** Floor robots each open section can have. */
+export const BOTS_PER = 5;
 export const UP_KEYS = Object.keys(UPGRADES) as Up[];
 
 export interface Station { inbox: Partial<Record<Item, number>>; out: number; t: number }
@@ -288,7 +290,7 @@ export const botSpeed = (g: Game) => 3.4 * (1 + g.up.botsw * 0.1);
 export const botCap = (g: Game) => 8 + g.up.botsw * 3;
 /** Upgrades for stations in locked zones are hidden; hiring is capped by how many stations there are to staff. */
 export const upAvailable = (g: Game, u: Up) => u in STATIONS ? unlocked(g, u as Key) : u === 'lithoN' ? unlocked(g, 'litho') : u === 'workers' ? g.up.workers < Math.min(UPGRADES.workers.max, g.zone + 2)
-  : u === 'bots' ? g.zone >= 1 && g.up.bots < Math.min(UPGRADES.bots.max, 3 * KEYS.filter(k => unlocked(g, k)).length) : u === 'botsw' ? g.up.bots > 0 : u === 'wcarry' ? g.up.workers > 0 : true;
+  : u === 'bots' ? g.zone >= 1 && g.up.bots < Math.min(UPGRADES.bots.max, BOTS_PER * KEYS.filter(k => unlocked(g, k)).length) : u === 'botsw' ? g.up.bots > 0 : u === 'wcarry' ? g.up.workers > 0 : true;
 
 /** The unlocked station that uses this item (the next step in the chain), if any. */
 export const consumer = (g: Game, it: Item): Key | null => KEYS.find(k => unlocked(g, k) && STATIONS[k].needs[it]) ?? null;
