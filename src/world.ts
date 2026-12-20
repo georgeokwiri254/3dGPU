@@ -855,7 +855,7 @@ for (const d of DOCKS.slice(1)) {
       const v = views[k], s = game.st[k], def = STATIONS[k];
       if (!unlocked(game, k)) continue;
       const stock = k === 'arch' ? `Phase ${archPhase(game) + 1}: ${ARCH_PHASES[archPhase(game)].name}` : k === 'dc' ? `${game.dc} GPUs rented out · $${fmt(dcIncome(game))}/s` : k === 'lab' ? `${game.lab} GPUs training · ${fmt(labRP(game))} research/s` : k === 'warehouse' ? `${whStock(game)}/${whCap(game)} stored for online orders` : Object.keys(def.needs).map(it => `${ITEMS[it as Item].name} ${s.inbox[it as Item] ?? 0}`).join(' · ');
-      v.title.innerHTML = `<b>${k === 'litho' ? LITHO_TIERS[lithoTier(game)].name + (machines(game, k) > 1 ? ` ×${machines(game, k)}` : '') : def.name}</b> <i>Lv ${game.up[k] + 1}</i>${stock ? `<span>${stock}</span>` : ''}`;
+      v.title.innerHTML = `<b>${k === 'litho' ? LITHO_TIERS[lithoTier(game)].name + (machines(game, k) > 1 ? ` ×${machines(game, k)}` : '') : def.name + (machines(game, k) > 1 ? ` ×${machines(game, k)}` : '')}</b> <i>Lv ${game.up[k] + 1}</i>${stock ? `<span>${stock}</span>` : ''}`;
       if (v.outPile) v.outPile.set(Array<Item>(s.out).fill(def.makes!));
       for (const [it, p] of Object.entries(v.inPiles)) p!.set(Array<Item>(s.inbox[it as Item] ?? 0).fill(it as Item));
     }
@@ -1075,6 +1075,7 @@ for (const d of DOCKS.slice(1)) {
       return { obj: o, done: () => scene.remove(o) };
     }
     if (u === 'lithoN') return subject('litho');
+    if (u === 'assemblyN') return subject('assembly');
     if (u in BACKWARD) return subject(BACKWARD[u as Bw]);
     if (u.startsWith('res:')) {
       if (u === 'res:quantum') { // a dilution refrigerator "chandelier": gold plates getting colder towards the qubit chip

@@ -120,12 +120,13 @@ export const DC_INCOME = 6; // $/s rent for each GPU card rented out as cloud co
 export const DC_SLOTS = 64; // cards that light every rack; the data centre holds any number (denser racks, same floor)
 
 export type Bw = 'bwMask' | 'bwSilicon' | 'bwResist' | 'bwSubstrate' | 'bwHbm';
-export type Up = Key | Bw | 'lithoN' | 'carry' | 'speed' | 'workers' | 'wspeed' | 'wcarry' | 'bots' | 'botsw';
+export type Up = Key | Bw | 'lithoN' | 'assemblyN' | 'carry' | 'speed' | 'workers' | 'wspeed' | 'wcarry' | 'bots' | 'botsw';
 export const UPGRADES: Record<Up, { name: string; base: number; max: number; grow?: number }> = { // grow: cost multiplier per level (default 1.85)
   arch: { name: 'Architecture lab', base: 60, max: 30 },
   wafers: { name: 'Wafer supply', base: 150, max: 30 },
   litho: { name: 'Lithography scanner', base: 300, max: 40 },
   lithoN: { name: 'Extra lithography scanner', base: 3000, max: 12 },
+  assemblyN: { name: 'Extra card assembly line', base: 40000, max: 12 },
   dicer: { name: 'Dicing & packaging', base: 1200, max: 40 },
   assembly: { name: 'Card assembly', base: 4000, max: 40 },
   dc: { name: 'Data centre cooling', base: 15000, max: 10 },
@@ -253,7 +254,7 @@ export const cycleTime = (g: Game, k: Key) => STATIONS[k].time * 0.85 ** g.up[k]
 /** Electricity, chemicals and gases for one batch (5% of what it sells for); the section's cost sub-system lowers it. */
 export const runCost = (g: Game, k: Key) => STATIONS[k].makes ? 0.05 * ITEMS[STATIONS[k].makes!].price * STATIONS[k].n * 0.88 ** subLvl(g, k, 'cost') * 0.9 ** bwLvl(g, k) : 0;
 /** Machines working side by side at a station: each extra scanner exposes another wafer every cycle. */
-export const machines = (g: Game, k: Key) => k === 'litho' ? 1 + g.up.lithoN : 1;
+export const machines = (g: Game, k: Key) => k === 'litho' ? 1 + g.up.lithoN : k === 'assembly' ? 1 + g.up.assemblyN : 1;
 /** Items per batch multiplier: in the GPU line every level adds 1x (a mask exposes more wafers, a wafer yields more dies, more cards per run): 11x at level 10, 21x at 20. */
 /** Every production section makes 1 more batch's worth per run at each level (as the GPU lines always did): the same inputs give more products. */
 export const outMul = (g: Game, k: Key) => STATIONS[k].makes ? 1 + g.up[k] + bwLvl(g, k) : 1;
@@ -308,7 +309,7 @@ export const botSpeed = (g: Game) => 3.4 * (1 + g.up.botsw * 0.1);
 /** Items a robot carries: 20, plus 5 a fleet-control level (120 at the top). */
 export const botCap = (g: Game) => 20 + g.up.botsw * 5;
 /** Upgrades for stations in locked zones are hidden; hiring is capped by how many stations there are to staff. */
-export const upAvailable = (g: Game, u: Up): boolean => u in BACKWARD ? g.up[BACKWARD[u as Bw]] >= BW_AT[u as Bw] : u in STATIONS ? unlocked(g, u as Key) : u === 'lithoN' ? unlocked(g, 'litho') : u === 'workers' || u === 'wspeed' || u === 'wcarry' ? false // only robots on the floor now
+export const upAvailable = (g: Game, u: Up): boolean => u in BACKWARD ? g.up[BACKWARD[u as Bw]] >= BW_AT[u as Bw] : u in STATIONS ? unlocked(g, u as Key) : u === 'lithoN' ? unlocked(g, 'litho') : u === 'assemblyN' ? unlocked(g, 'assembly') : u === 'workers' || u === 'wspeed' || u === 'wcarry' ? false // only robots on the floor now
   : u === 'bots' ? g.up.bots < Math.min(UPGRADES.bots.max, BOTS_PER * KEYS.filter(k => unlocked(g, k)).length) : u === 'botsw' ? g.up.bots > 0 : true;
 
 /** The unlocked station that uses this item (the next step in the chain), if any. */

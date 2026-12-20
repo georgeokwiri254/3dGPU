@@ -93,11 +93,11 @@ export function plan(g: Game, r: Role): Decision[] {
       out.push({ role: r, text: `Upgrade ${STATIONS[x.k].name}: ${x.s.name} to Lv ${at(x.k, x.s.id)}`, why: `${SUB_EFFECT[x.s.kind]}. Costs ${$(x.c)}.`, act: ['sub', x.k, x.s.id] });
     }
     // grow the GPU supply chain (sections and extra scanners) and bring its inputs in-house (backward integration), cheapest level first
-    const chain = ([...GPU_CHAIN, 'lithoN', ...BW_KEYS] as Up[]).filter(u => upAvailable(g, u) && g.up[u] < UPGRADES[u].max).sort((a, b) => upCost(g, a) - upCost(g, b));
+    const chain = ([...GPU_CHAIN, 'lithoN', 'assemblyN', ...BW_KEYS] as Up[]).filter(u => upAvailable(g, u) && g.up[u] < UPGRADES[u].max).sort((a, b) => upCost(g, a) - upCost(g, b));
     for (const u of chain) {
       const c = upCost(g, u); if (c > left) break;
       left -= c;
-      const bw = u in BACKWARD, name = bw ? UPGRADES[u].name.replace('Backward: ', 'Bring in-house: ') : u === 'lithoN' ? 'Add a lithography scanner' : `Upgrade ${STATIONS[u as Key].name}`;
+      const bw = u in BACKWARD, name = bw ? UPGRADES[u].name.replace('Backward: ', 'Bring in-house: ') : u === 'lithoN' ? 'Add a lithography scanner' : u === 'assemblyN' ? 'Add a card assembly line' : `Upgrade ${STATIONS[u as Key].name}`;
       out.push({ role: r, text: `${name} (Lv ${g.up[u] + 2})`, why: `${bw ? `+1× output at ${STATIONS[BACKWARD[u as Bw]].name}, −10% running cost` : 'Grows the GPU supply chain'}. Costs ${$(c)}.`, act: ['upgrade', u] });
     }
     const m = g.biz.training || g.biz.autoTrain === false ? '' : autoPlan(g), open = nextOpen(g);

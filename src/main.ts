@@ -127,11 +127,14 @@ function showStation(k: Key) {
     <div class="mk-row"><b>Makes</b><span>${out}</span><span></span></div>
     ${def.makes ? `<div class="mk-row"><b>Speed</b><span>every ${cycleTime(game, k).toFixed(1)} s · Lv ${game.up[k] + 1}</span><span></span></div>` : ''}
     <h3>In the real world</h3><p class="muted" style="font-size:14px">${info.real}</p>
+    ${k === 'assembly' ? `<button class="row" id="stAsmN" ${game.up.assemblyN >= UPGRADES.assemblyN.max || game.cash < upCost(game, 'assemblyN') ? 'disabled' : ''}>${game.up.assemblyN >= UPGRADES.assemblyN.max ? `All ${UPGRADES.assemblyN.max + 1} lines built` : `➕ Buy another assembly line ($${fmt(upCost(game, 'assemblyN'))}) · now ${game.up.assemblyN + 1}`}</button>` : ''}
     ${k === 'litho' ? `<button class="row" id="stLithoN" ${game.up.lithoN >= UPGRADES.lithoN.max || game.cash < upCost(game, 'lithoN') ? 'disabled' : ''}>${game.up.lithoN >= UPGRADES.lithoN.max ? `All ${UPGRADES.lithoN.max + 1} scanners built` : `➕ Buy another scanner ($${fmt(upCost(game, 'lithoN'))}) · now ${game.up.lithoN + 1}`}</button>` : ''}
     ${info.proc >= 0 ? `<button class="row" id="stMore">Read every step: ${PROCESSES[info.proc].name}</button>` : ''}<div id="stExtra"></div>`;
   setHtml('stExtra', stationExtras(game, k, subPic));
   const lb = document.getElementById('stLithoN');
   if (lb) lb.onclick = () => { if (buyUpgrade(game, 'lithoN')) { toast('New lithography scanner installed'); world.sync(); save(); renderHud(); showStation('litho'); } };
+  const ab = document.getElementById('stAsmN');
+  if (ab) ab.onclick = () => { if (buyUpgrade(game, 'assemblyN')) { toast('New card assembly line installed'); world.sync(); save(); renderHud(); showStation('assembly'); } };
   const more = document.getElementById('stMore');
   if (more) more.onclick = () => {
     $('stInfo').hidden = true;
@@ -196,7 +199,7 @@ document.querySelector('#gpuView .views')!.addEventListener('click', e => {
 
 const GENERAL: Up[] = ['carry', 'speed'], ROBOTICS: Up[] = ['bots', 'botsw'];
 const DESC: Record<Up, string> = {
-  arch: 'Faster photomasks, more engineers', wafers: 'Faster wafer deliveries', litho: '+1x wafers per exposure, faster', lithoN: 'Another scanner beside the first: one more wafer every cycle',
+  arch: 'Faster photomasks, more engineers', wafers: 'Faster wafer deliveries', litho: '+1x wafers per exposure, faster', lithoN: 'Another scanner beside the first: one more wafer every cycle', assemblyN: 'Another card assembly line beside the first: one more batch of graphics cards every cycle, and bigger chip and card bins',
   dicer: '+1x GPU chips per wafer, and faster', assembly: '+1x graphics cards per run, and faster', dc: '+15% data centre income', cpufab: 'Faster CPU production', mcufab: 'Faster microcontroller production', socfab: 'Faster phone chip production', mobo: 'Faster motherboard production', pcline: 'Faster gaming PC assembly', robots: 'Faster humanoid assembly', lab: '+20% research points', qfab: 'Faster quantum computer builds', xr: 'Faster AR glasses assembly', net: 'Faster network switch builds', auto: 'Faster self-driving computer builds', soft: 'More software licences, faster', stream: 'More streaming subscribers per rack', memfab: 'More memory chips, and a bigger boost to your GPUs', equip: 'More tools, and a bigger boost to your fabs', eda: 'More licences, and more research points', games: 'More games, and more graphics card and PC sales', enginefab: 'Faster rocket engine production', boosterfab: 'Faster booster production', satfab: 'Faster satellite production', launch: 'More launches and subscribers', neuro: 'Faster brain implant production', bionics: 'Faster bionic limb production', secops: 'More cybersecurity customers', biotech: 'More medicines found', phonefab: 'More smartphones', laptopline: 'More laptops', dronefab: 'More drones', serverfab: 'More AI server racks', solarfab: 'More solar panels', batteryfab: 'More battery packs', reactor: 'More reactors', robotaxi: 'More robotaxi rides', warehouse: '+200 storage slots for products waiting for online orders',
   carry: 'Carry more items', speed: 'Walk faster', workers: 'Workers carry items for you', wspeed: 'Workers walk faster and carry more', wcarry: 'Each worker carries 2 more items',
   bwMask: 'Write your own photomasks instead of waiting on Photronics or Toppan: +1× photomasks per run, −10% running cost', bwSilicon: 'Refine sand into polysilicon and grow your own ingots, like Shin-Etsu and SUMCO: +1× wafers per run, −10% running cost',
