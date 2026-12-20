@@ -15,7 +15,7 @@ import { MODELS } from './tools3d.ts';
 import {
   STATIONS, ZONES, ITEMS, KEYS, machines, DC_SLOTS, dcIncome, labRP, consumer, bestJob, neediest, unlocked, take, drop, sell, payUnlock, carryCap, walkSpeed, workerSpeed, workerCap, fmt, archPhase, ARCH_PHASES, lithoTier, LITHO_TIERS, botSpeed, botCap,
   type Up, type Track,
-  type Game, type Key, type Item, whCap, whStock, cardBots,
+  type Game, type Key, type Item, whCap, whStock, dcBots,
 } from './game.ts';
 
 const ASSET = `${import.meta.env.BASE_URL}assets/`;
@@ -900,8 +900,9 @@ export function createWorld(container: HTMLElement, game: Game, hooks: WorldHook
   let t = 0, actT = 0, labelT = 0, turn = 0;
   const camPos = new THREE.Vector3(), camLook = new THREE.Vector3(), tmp = new THREE.Vector3();
   /** A carrier picks the job that clears the worst bottleneck (fewest other carriers already on it). */
+  const isDcBot = (w: Worker) => !!w.bot && workers.filter(o => o.bot).indexOf(w) < dcBots(game);
   function replan(w: Worker) {
-    if (w.bot && workers.filter(o => o.bot).indexOf(w) < cardBots(game)) { w.route = 'assembly'; return; } // dedicated card robot
+    if (isDcBot(w)) { w.route = 'assembly'; return; } // data centre robot: card assembly → data centre only
     const busy: Partial<Record<Key, number>> = {};
     for (const o of workers) if (o !== w && o.route) busy[o.route] = (busy[o.route] ?? 0) + 1;
     const job = bestJob(game, busy);
@@ -936,7 +937,7 @@ export function createWorld(container: HTMLElement, game: Game, hooks: WorldHook
       w.wait = got ? 0 : w.wait + 0.18;
       if (!w.carry.length && w.wait > 0.9) { w.wait = 0; replan(w); return; }
       if (w.carry.length >= cap || (w.carry.length && w.wait > 1.5)) {
-        w.dest = neediest(game, item, turn++); // stations short of this item take turns
+        w.dest = isDcBot(w) ? 'dc' : neediest(game, item, turn++); // stations short of this item take turns; data centre robots go only there
         w.state = w.dest ? 'toDrop' : 'toDock';
       }
     } else if (w.state === 'dropping') {
@@ -1141,5 +1142,7 @@ export function createWorld(container: HTMLElement, game: Game, hooks: WorldHook
     /** Call after upgrades or unlocks so workers, engineers and zones match the game. */
     sync() { shownZone = -1; syncZones(); syncEngineers(); syncWorkers(); syncLabels(); },
     thumb,
+    /** What the robots are doing: robots per job (data centre robots counted apart). */
+    robotJobs() { const r: Record<string, number> = {}; for (const w of workers) if (w.bot) { const j = isDcBot(w) ? 'dcbots' : w.route ?? 'idle'; r[j] = (r[j] ?? 0) + 1; } return r; },
   };
 }
