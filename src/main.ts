@@ -9,7 +9,7 @@ import { companyValue, borrow, repay, raise, goPublic, secondary, buyback, buySt
 import { saleMult, candidates, hire, fire, maxTraits, buySub, train, buyLicence, study, ROLE_NAME, MODEL_SIZES, type Seg, type Role, type ModelSize } from './biz.ts';
 import {
   newGame, loadGame, tick, objective, whCap, whStock, buyUpgrade, upCost, upAvailable, price, carryCap, dcIncome, fmt,
-  cycleTime, offlineEarn, OFFLINE_CAP, archPhase, ARCH_PHASES, ROADMAP, RESEARCH, TRACKS, resCost, resYear, buyResearch, labRP, rpRate, DC_RP, secRP, dcBots, unlocked, unlockRP, type Track, lithoTier, LITHO_TIERS, NODE_BONUS, ZONES, ITEMS, UPGRADES, UP_KEYS, STATIONS, SELLABLE, type Game, type Up, type Key, type Item,
+  KEYS, inCap, outCap, cycleTime, offlineEarn, OFFLINE_CAP, archPhase, ARCH_PHASES, ROADMAP, RESEARCH, TRACKS, resCost, resYear, buyResearch, labRP, rpRate, DC_RP, secRP, dcBots, unlocked, unlockRP, type Track, lithoTier, LITHO_TIERS, NODE_BONUS, ZONES, ITEMS, UPGRADES, UP_KEYS, STATIONS, SELLABLE, type Game, type Up, type Key, type Item,
 } from './game.ts';
 
 const SAVE_KEY = 'gpu-tycoon-carry-v1';
@@ -62,6 +62,7 @@ function renderHud() {
   document.querySelector('[data-open="upgrades"]')!.classList.toggle('can', canBuy);
   if (!$('upgrades').hidden) renderUpgrades();
   if (!$('robots').hidden) renderRobots();
+  if (!$('stock').hidden) renderStock();
   if (!$('market').hidden) renderMarket();
   if (!$('talent').hidden) setHtml('talentList', talentHtml(game));
   if (!$('finance').hidden) setHtml('financeList', financeHtml(game));
@@ -223,6 +224,19 @@ function renderUpgrades() {
   const html = `<h3>Production</h3>${stations.map(row).join('')}<p class="muted">🤖 Factory robots are in the <b>Robots</b> tab.</p><h3>Team</h3>${GENERAL.filter(shown).map(row).join('')}`;
   const list = $('upList');
   if (list.dataset.html !== html) { list.innerHTML = html; list.dataset.html = html; }
+}
+/** Stock tab: every open section's input bins and finished products, and why it is stopped. */
+function renderStock() {
+  const rows = KEYS.filter(k => unlocked(game, k)).sort((a, b) => STATIONS[a].zone - STATIONS[b].zone).map(k => {
+    const d = STATIONS[k], s = game.st[k];
+    if (k === 'dc' || k === 'lab') return `<tr><td><b>${d.name}</b><br><small class="up">${k === 'dc' ? 'earning rent' : 'training and researching'}</small></td><td>${fmt(k === 'dc' ? game.dc : game.lab)} GPUs racked</td><td>·</td></tr>`;
+    if (k === 'warehouse') { const w = Object.entries(s.inbox).filter(([, n]) => n).map(([it, n]) => `${ITEMS[it as Item].name} ${fmt(n!)}`).join(', '); return `<tr><td><b>${d.name}</b><br><small class="muted">for online orders</small></td><td>${w || 'empty'}</td><td>${fmt(whStock(game))}/${fmt(whCap(game))}</td></tr>`; }
+    const cap = inCap(game, k), ins = Object.entries(d.needs).map(([it, n]) => { const have = s.inbox[it as Item] ?? 0; return `<span class="${have < n! ? 'down' : ''}">${ITEMS[it as Item].name} ${fmt(have)}/${fmt(cap)}</span>`; }).join('<br>');
+    const short = Object.entries(d.needs).filter(([it, n]) => (s.inbox[it as Item] ?? 0) < n!).map(([it]) => ITEMS[it as Item].name), full = s.out >= outCap(game, k) * 0.95;
+    const status = short.length ? `<span class="down">waiting for ${short.join(', ')}</span>` : full ? '<span class="down">output full: needs collecting</span>' : '<span class="up">working</span>';
+    return `<tr><td><b>${d.name}</b><br><small>${status}</small></td><td>${ins || '<span class="muted">no inputs</span>'}</td><td>${ITEMS[d.makes!].name}<br><b>${fmt(s.out)}/${fmt(outCap(game, k))}</b></td></tr>`;
+  }).join('');
+  setHtml('stockList', `<p class="muted">Every open section: what is in its input bins (red = not enough for the next batch), finished products waiting to be collected, and whether it is working.</p><div class="stkw"><table class="stk stock"><thead><tr><th>Section</th><th>Inputs</th><th>Products</th></tr></thead><tbody>${rows}</tbody></table></div>`);
 }
 /** Robots tab: fleet upgrades, data centre robots and what every robot is doing. */
 function renderRobots() {
