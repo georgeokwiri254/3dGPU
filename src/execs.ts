@@ -4,7 +4,7 @@
 import type { Game, Track, Key, Item } from './game.ts';
 import { TRACKS, RESEARCH, resCost, buyResearch, resYear, KEYS, unlocked, SELLABLE } from './game.ts';
 import { SUBS, SUB_MAX, SUB_EFFECT, subCost, buySub, autoPlan, nextOpen, train, buyLicence, knowGap, licenceCost, bestRival, knowSegs, segSection, MODEL_SIZES, type ModelSize, saleMult, priceLevel, activeSegs, shares, MKT_LEVELS, SEG_NAME, type Role, type Seg } from './biz.ts';
-import { ITEMS } from './game.ts';
+import { ITEMS, STATIONS } from './game.ts';
 import { STOCKS, stockPx, portfolio, buyStock, sellStock, year, companyValue } from './finance.ts';
 import { storePlan, applyStore, type StoreAct } from './shop.ts';
 
@@ -74,8 +74,16 @@ export function plan(g: Game, r: Role): Decision[] {
     for (const x of ips) if (x.c <= left) { left -= x.c; out.push({ role: r, text: `License ${bestRival(g, x.it)?.co}'s ${segName(x.it)} IP`, why: `Makes our ${segName(x.it)} the best on the market. Costs ${$(x.c)}.`, act: ['ip', x.it] }); }
     const res = TRACKS.filter(t => g.res[t] < RESEARCH[t].tiers.length - 1 && year(g) >= resYear(t, g.res[t] + 1)).sort((a, b) => resCost(g, a).cash - resCost(g, b).cash);
     for (const t of res) { const c = resCost(g, t); if (c.cash <= left && g.rp >= c.rp) { left -= c.cash; out.push({ role: r, text: `Research ${RESEARCH[t].tiers[g.res[t] + 1].name}`, why: `${RESEARCH[t].name}: boosts ${RESEARCH[t].effect}. Costs ${$(c.cash)} + ${Math.round(c.rp)} pts.`, act: ['research', t] }); } }
-    const subs = KEYS.filter(k => unlocked(g, k)).flatMap(k => SUBS[k].filter(s => (g.biz.sub[`${k}.${s.id}`] ?? 0) < SUB_MAX).map(s => ({ k, s, c: subCost(g, k, s.id) }))).sort((a, b) => a.c - b.c);
-    for (const x of subs.slice(0, 6)) if (x.c <= left) { left -= x.c; out.push({ role: r, text: `Upgrade ${x.s.name}`, why: `${SUB_EFFECT[x.s.kind]}. Costs ${$(x.c)}.`, act: ['sub', x.k, x.s.id] }); }
+    // section systems: keep buying the cheapest next level anywhere until the budget runs out (several levels a month)
+    const lv: Record<string, number> = {}, at = (k: Key, id: string) => lv[`${k}.${id}`] ?? g.biz.sub[`${k}.${id}`] ?? 0;
+    const cost = (k: Key, id: string) => subCost(g, k, id) * 1.85 ** (at(k, id) - (g.biz.sub[`${k}.${id}`] ?? 0));
+    const opts = KEYS.filter(k => unlocked(g, k)).flatMap(k => SUBS[k].map(s => ({ k, s })));
+    for (let n = 0; n < 1500; n++) { // every section system level fits (41 sections x 3 systems x 10 levels)
+      const x = opts.filter(o => at(o.k, o.s.id) < SUB_MAX).map(o => ({ ...o, c: cost(o.k, o.s.id) })).sort((a, b) => a.c - b.c)[0];
+      if (!x || x.c > left) break;
+      left -= x.c; lv[`${x.k}.${x.s.id}`] = at(x.k, x.s.id) + 1;
+      out.push({ role: r, text: `Upgrade ${STATIONS[x.k].name}: ${x.s.name} to Lv ${at(x.k, x.s.id)}`, why: `${SUB_EFFECT[x.s.kind]}. Costs ${$(x.c)}.`, act: ['sub', x.k, x.s.id] });
+    }
     const m = g.biz.training || g.biz.autoTrain === false ? '' : autoPlan(g), open = nextOpen(g);
     if (m in MODEL_SIZES) out.push({ role: r, text: `Train and release a ${MODEL_SIZES[m as ModelSize].name} (${open ? 'open weights' : 'closed API'})`, why: `Costs ${$(MODEL_SIZES[m as ModelSize].cost)}. ${open ? 'Open weights grow chip demand, brand and research.' : 'A closed API model earns money every second.'}`, act: ['train', m as ModelSize, open] });
   } else {
@@ -134,7 +142,11 @@ export function execTick(g: Game): string[] {
   for (const r of ['ceo', 'cto', 'cmo'] as Role[]) {
     const e = b.execs[r]; if (!e) continue;
     const ds = plan(g, r);
-    if (e.power !== 'advise') { for (const d of ds) if (apply(g, d)) log.push(`${r.toUpperCase()}: ${d.text}`); }
+    if (e.power !== 'advise') {
+      let subs = 0; // many system upgrades a month: one summary line instead of hundreds
+      for (const d of ds) if (apply(g, d)) { if (d.act[0] === 'sub') subs++; else log.push(`${r.toUpperCase()}: ${d.text}`); }
+      if (subs) log.push(`${r.toUpperCase()}: Upgraded ${subs} section system level${subs > 1 ? 's' : ''}`);
+    }
     else b.proposals.push(...ds);
   }
   g.shop.asked = {}; g.shop.lost = {}; // the CEO reads the store's orders month by month
