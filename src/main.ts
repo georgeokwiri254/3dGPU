@@ -1,7 +1,7 @@
 import { createWorld } from './world.ts';
 import { PROCESSES, STATION_INFO } from './process.ts';
 import { MODELS } from './tools3d.ts';
-import { marketHtml, talentHtml, stationExtras, financeHtml, logo, stockSort } from './bizui.ts';
+import { marketHtml, talentHtml, stationExtras, financeHtml, logo, stockSort, MARKS } from './bizui.ts';
 import { listDivision, takePrivate, type Div } from './finance.ts';
 import { apply as applyDecision, setPower } from './execs.ts';
 import { companyValue, borrow, repay, raise, goPublic, secondary, buyback, buyStock, sellStock, dateText, quarterOf, quarterName, SPEEDS, year } from './finance.ts';
@@ -329,11 +329,11 @@ $('slots').addEventListener('click', e => {
 $('menuBtn').addEventListener('click', renderSlots);
 // company and founder names: filled when the menu opens, saved as you type (blank keeps the old name)
 // your logo: an emoji (or your initials) on a colour, shown in the market and leaderboards
-const LOGO_ICONS = ['', '⚡', '🚀', '🧠', '💎', '🔷', '⚛️', '🛰️', '🦾', '🔥', '🌐', '🦅', '🐉', '👑'], LOGO_COLORS = ['#b6ff00', '#00e5ff', '#ff2bd6', '#ffd34d', '#ff6b35', '#8b5cf6', '#e8edf2'];
+const LOGO_ICONS = ['', ...Object.keys(MARKS)], LOGO_COLORS = ['#b6ff00', '#00e5ff', '#ff2bd6', '#ffd34d', '#ff6b35', '#8b5cf6', '#e8edf2', '#1d4ed8', '#0f766e', '#d62839', '#14161a'];
 function renderLogoPick() {
   const cur = game.biz.logo ?? { icon: '', color: LOGO_COLORS[0] };
   $('logoPick').innerHTML = `<span class="logo-now">${logo(game.biz.company, cur)}</span>`
-    + `<span class="logo-row">${LOGO_ICONS.map(i => `<button data-logo-icon="${i}" class="${i === cur.icon ? 'on' : ''}">${i || 'Aa'}</button>`).join('')}</span>`
+    + `<span class="logo-row">${LOGO_ICONS.map(i => `<button data-logo-icon="${i}" class="${i === cur.icon ? 'on' : ''}" aria-label="${i || 'initials'}">${i ? `<svg class="mark" viewBox="0 0 24 24" aria-hidden="true">${MARKS[i]}</svg>` : 'Aa'}</button>`).join('')}</span>`
     + `<span class="logo-row">${LOGO_COLORS.map(c => `<button data-logo-color="${c}" class="sw${c === cur.color ? ' on' : ''}" style="background:${c}" aria-label="colour"></button>`).join('')}</span>`;
 }
 $('logoPick').addEventListener('click', e => {

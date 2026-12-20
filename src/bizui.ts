@@ -15,8 +15,25 @@ const LOGO_URL = `${import.meta.env?.BASE_URL ?? "/"}assets/logos/`; // env is m
 const hue = (s: string) => [...s].reduce((a, c) => a * 31 + c.charCodeAt(0), 7) % 360;
 const initials = (co: string) => co.split(/\s+/).filter(Boolean).map(w => w[0]).join('').slice(0, 3).toUpperCase() || '?';
 export const esc = (s: string) => s.replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`); // player-typed names go into HTML
-/** A company's logo; `mine` draws the player's own (their chosen emoji on their colour, or their initials). */
-export const logo = (co: string, mine?: { icon: string; color: string } | boolean) => mine ? `<span class="logo me" style="${typeof mine === 'object' ? `background:${esc(mine.color)}` : ''}">${typeof mine === 'object' && mine.icon ? esc(mine.icon) : esc(initials(co))}</span>`
+/** Original geometric marks for the player's logo (24×24, drawn in one colour). */
+export const MARKS: Record<string, string> = {
+  die: '<rect x="4" y="4" width="16" height="16" rx="2.5" fill="none" stroke="currentColor" stroke-width="2.6"/><rect x="9" y="9" width="6" height="6" rx="1"/>',
+  hex: '<path fill-rule="evenodd" d="M12 2l8.7 5v10L12 22l-8.7-5V7zM12 8l-3.5 2v4l3.5 2 3.5-2v-4z"/>',
+  prism: '<path fill-rule="evenodd" d="M12 2l10 18H2zM12 10l-4 7h8z"/>',
+  bars: '<rect x="3" y="14" width="4.5" height="7" rx="1"/><rect x="9.75" y="9" width="4.5" height="12" rx="1"/><rect x="16.5" y="3" width="4.5" height="18" rx="1"/>',
+  orbit: '<circle cx="12" cy="12" r="4.5"/><ellipse cx="12" cy="12" rx="10.5" ry="4" transform="rotate(-30 12 12)" fill="none" stroke="currentColor" stroke-width="1.8"/>',
+  quad: '<rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="8" rx="4"/><rect x="3" y="13" width="8" height="8" rx="4"/><rect x="13" y="13" width="8" height="8" rx="1.5"/>',
+  arc: '<path d="M3 21A18 18 0 0 1 21 3v5A13 13 0 0 0 8 21z"/><path d="M12 21a9 9 0 0 1 9-9v5a4 4 0 0 0-4 4z"/>',
+  cube: '<path d="M12 2l9 5-9 5-9-5z"/><path d="M3 9l8 4.5V22l-8-4.5z" opacity=".75"/><path d="M21 9l-8 4.5V22l8-4.5z" opacity=".5"/>',
+  node: '<path d="M12 5L5 18h14z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="5" r="3"/><circle cx="5" cy="18" r="3"/><circle cx="19" cy="18" r="3"/>',
+  stack: '<path d="M7 3h14l-4 5H3zM7 9.5h14l-4 5H3zM7 16h14l-4 5H3z"/>',
+  chevron: '<path d="M2 4h7l6 8-6 8H2l6-8zM12 4h4l6 8-6 8h-4l6-8z"/>',
+};
+/** Dark ink on light colours, white ink on dark ones. */
+export const inkOn = (hex: string) => { const n = parseInt(hex.slice(1), 16) || 0; return ((n >> 16) * 0.3 + (n >> 8 & 255) * 0.59 + (n & 255) * 0.11) > 150 ? '#0a0d12' : '#fff'; };
+const markSvg = (k: string) => `<svg class="mark" viewBox="0 0 24 24" aria-hidden="true">${MARKS[k]}</svg>`;
+/** A company's logo; `mine` draws the player's own (their chosen mark on their colour, or their initials). */
+export const logo = (co: string, mine?: { icon: string; color: string } | boolean) => mine ? `<span class="logo me" style="${typeof mine === 'object' ? `background:${esc(mine.color)};color:${inkOn(mine.color)}` : ''}">${typeof mine === 'object' && MARKS[mine.icon] ? markSvg(mine.icon) : esc(initials(co))}</span>`
   : LOGO[co] ? `<span class="logo"><img src="${LOGO_URL}logo_${LOGO[co]}.png" alt="${co}"></span>`
   : `<span class="logo txt" style="background:hsl(${hue(co)},55%,38%)">${initials(co)}</span>`;
 const money = (n: number) => `$${fmt(n)}`;

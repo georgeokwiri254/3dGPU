@@ -290,3 +290,4 @@ console.log('finance screen renders');
 { const { quality, shares, MARKET } = await import('./biz.ts'); const sp = newGame(); sp.zone = 18;
   for (const it of ['engine', 'booster', 'sat', 'satnet', 'implant', 'bionic', 'cyber', 'drug'] as const) {
     assert.ok(MARKET[it] && quality(sp, it) > 0.5 && shares(sp, it).length > 2 && Number.isFinite(shares(sp, it)[0].share), it); } }
+{ const { logo, inkOn } = await import('./bizui.ts'); assert.equal(inkOn('#b6ff00'), '#0a0d12'); assert.equal(inkOn('#14161a'), '#fff'); assert.ok(logo('X Co', { icon: 'hex', color: '#1d4ed8' }).includes('class="mark"'), 'mark logo'); assert.ok(logo('X Co', { icon: '🔥', color: '#1d4ed8' }).includes('XC'), 'old emoji falls back to initials'); console.log('logo checks passed'); }
