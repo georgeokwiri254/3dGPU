@@ -262,6 +262,7 @@ export interface Biz {
   models: Model[]; training: { size: ModelSize; open: boolean; left: number; total: number } | null;
   sub: Record<string, number>; frac: Partial<Record<Key, number>>;
   execMonth: number; execLog: string[]; proposals: Decision[];
+  ctoUps?: { spent: number; n: number; secs: [string, [string, number][]][] }; // the CTO's latest month of section system upgrades, for HQ
   company: string; founder: string; // the player's company and their own name, shown in the market, HQ and leaderboards
   logo?: { icon: string; color: string }; // your logo: an emoji (or your initials) on a colour
   autoTrain?: boolean; // default on: the CTO trains and releases models

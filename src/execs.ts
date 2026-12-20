@@ -143,8 +143,12 @@ export function execTick(g: Game): string[] {
     const e = b.execs[r]; if (!e) continue;
     const ds = plan(g, r);
     if (e.power !== 'advise') {
-      let subs = 0; // many system upgrades a month: one summary line instead of hundreds
-      for (const d of ds) if (apply(g, d)) { if (d.act[0] === 'sub') subs++; else log.push(`${r.toUpperCase()}: ${d.text}`); }
+      let subs = 0; const c0 = g.cash, secs = new Map<Key, Map<string, number>>(); // many system upgrades a month: one summary line instead of hundreds
+      for (const d of ds) if (apply(g, d)) {
+        const a = d.act; if (a[0] !== 'sub') { log.push(`${r.toUpperCase()}: ${d.text}`); continue; }
+        subs++; const s = SUBS[a[1]].find(x => x.id === a[2])!; (secs.get(a[1]) ?? secs.set(a[1], new Map()).get(a[1])!).set(s.name, b.sub[`${a[1]}.${a[2]}`] ?? 0);
+      }
+      if (r === 'cto' && subs) b.ctoUps = { spent: c0 - g.cash, n: subs, secs: [...secs].map(([k, m]) => [STATIONS[k].name, [...m]]) };
       if (subs) log.push(`${r.toUpperCase()}: Upgraded ${subs} section system level${subs > 1 ? 's' : ''}`);
     }
     else b.proposals.push(...ds);

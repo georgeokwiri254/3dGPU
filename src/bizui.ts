@@ -83,7 +83,9 @@ const skills = (sk: Skills) => `<div class="skills">${SK.map(([k, n]) => `<span>
 /** HQ: this month's decisions from executives without power to act, waiting for your approval. */
 function hqHtml(g: Game): string {
   const p = g.biz.proposals ?? [], any = ROLES.some(r => g.biz.execs[r]);
-  return `<div class="seg-card"><h3>🏢 ${esc(g.biz.company)}</h3><small class="muted">Founder & chair: <b>${esc(g.biz.founder)}</b> · rename in Menu</small></div>` + hqDecisions(g, p, any);
+  const u = g.biz.ctoUps;
+  const ups = u ? `<div class="seg-card"><h3>🔧 CTO upgrades <small class="muted">latest month: ${u.n} levels in ${u.secs.length} sections, $${fmt(u.spent)}</small></h3>${u.secs.map(([sec, ss]) => `<small>• <b>${esc(sec)}</b>: ${ss.map(([n, l]) => `${esc(n)} → Lv ${l}`).join(' · ')}</small>`).join('')}</div>` : '';
+  return `<div class="seg-card"><h3>🏢 ${esc(g.biz.company)}</h3><small class="muted">Founder & chair: <b>${esc(g.biz.founder)}</b> · rename in Menu</small></div>` + hqDecisions(g, p, any) + ups;
 }
 function hqDecisions(g: Game, p: typeof g.biz.proposals, any: boolean): string {
   if (!any) return '<div class="seg-card"><h3>🏢 HQ decisions</h3><small class="muted">Hire a CEO, CTO or CMO below. They act on their own each month; set one to Advise only and their decisions wait here for your approval.</small></div>';
