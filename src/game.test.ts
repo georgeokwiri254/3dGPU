@@ -209,8 +209,9 @@ const g1 = dcGross(mk); assert.ok(buySub(mk, 'dc', 'power')); assert.ok(dcGross(
 // smart robots: go where output piles up and the next step is short
 const sr = newGame(); sr.zone = 2; sr.st.arch.out = 1; sr.st.dicer.out = 30;
 assert.equal(bestJob(sr), 'dicer'); assert.equal(neediest(sr, 'pwafer'), 'dicer');
-{ const h = newGame(); h.zone = 9; h.dc = 50; assert.equal(neediest(h, 'card'), 'lab', 'an empty lab gets cards first');
-  const got = new Set([0, 1, 2].map(i => neediest(h, 'card', i))); assert.ok(got.has('dc') && got.has('lab') && got.has('pcline'), 'cards are shared'); }
+{ const h = newGame(); h.zone = 9; h.dc = 50; assert.equal(neediest(h, 'card'), 'pcline', 'a starved production line gets cards first');
+  h.st.pcline.inbox.card = 99; assert.equal(neediest(h, 'card'), 'lab', 'then an empty lab'); h.lab = 50; h.fin.day = 365 * 20;
+  const { researchOpen } = await import('./game.ts'); if (!researchOpen(h)) assert.equal(neediest(h, 'card'), 'dc', 'nothing to research: spare cards earn rent'); h.lab = 5; assert.equal(neediest(h, 'card', 1), researchOpen(h) ? 'lab' : 'dc'); }
 console.log('business checks passed');
 function rpRateOf(x: Game) { x.lab = Math.max(x.lab, 1); return rpRate(x); }
 
