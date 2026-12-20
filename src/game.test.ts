@@ -192,7 +192,7 @@ assert.equal(mk.biz.models.length, 1); assert.ok(mk.biz.models[0].open && mk.biz
   const r = newGame(); r.zone = 9; r.cash = 1e15; r.rp = 1e9; r.fin.day = 365 * 12; const cap = knowCap(r, 'chip');
   assert.ok(buyResearch(r, 'gpu')); assert.equal(knowCap(r, 'chip'), cap + 10); assert.equal(knowOf(r, 'chip'), 10);
   r.st.dicer.t = 1; buyLicence(r, 'chip'); assert.ok(royalty(r, 'chip') > 0, 'the leader earns royalties');
-  const q0 = bestRival(r, 'chip')!.q; r.biz.ry = 2000; for (let i = 0; i < 20 && (r.biz.rgen?.chip ?? 0) === 0; i++) { r.biz.ry = 2000; bizTick(r, 0, Math.random, 0); }
+  const q0 = bestRival(r, 'chip')!.q; let seed = 7; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647; r.biz.ry = 2000; for (let i = 0; i < 20 && (r.biz.rgen?.chip ?? 0) === 0; i++) { r.biz.ry = 2000; bizTick(r, 0, rnd, 0); } // seeded: the same rival launches every run
   assert.ok(bestRival(r, 'chip')!.q > q0, 'rivals improve');
   const { shares: sh } = await import('./biz.ts'); r.biz.know = { ...r.biz.know, ai: 102 }; r.biz.models = [{ name: 'x', size: 'x', open: false, q: 99 }]; r.biz.price.ai = 2; r.biz.brand = 100; r.biz.mkt = 4;
   const { ceoPrice } = await import('./execs.ts'); const cp = ceoPrice(r, 'ai'); assert.ok(cp.top && cp.p >= 0.5 && cp.p <= 2, 'the CEO keeps the lead');
