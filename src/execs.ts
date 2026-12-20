@@ -1,17 +1,17 @@
 // Executive decisions (as in CPU vs GPU): once a game month each executive drafts concrete decisions within their
 // budget. Executives act on their own by default; one set to advise only sends them to HQ for you to approve or reject.
 // CEO: stock portfolio. CTO: research, section upgrades and AI model training. CMO: prices, marketing level and brand campaigns.
-import type { Game, Track, Key, Item } from './game.ts';
-import { TRACKS, RESEARCH, resCost, buyResearch, resYear, KEYS, unlocked, SELLABLE } from './game.ts';
+import type { Game, Track, Key, Item, Up, Bw } from './game.ts';
+import { TRACKS, RESEARCH, resCost, buyResearch, resYear, KEYS, unlocked, SELLABLE, buyUpgrade } from './game.ts';
 import { SUBS, SUB_MAX, SUB_EFFECT, subCost, buySub, autoPlan, nextOpen, train, buyLicence, knowGap, licenceCost, bestRival, knowSegs, segSection, MODEL_SIZES, type ModelSize, saleMult, priceLevel, activeSegs, shares, MKT_LEVELS, SEG_NAME, type Role, type Seg } from './biz.ts';
-import { ITEMS, STATIONS, rpNeed, LAB_KEEP, fmt } from './game.ts';
+import { ITEMS, STATIONS, rpNeed, LAB_KEEP, fmt, GPU_CHAIN, BW_KEYS, BACKWARD, UPGRADES, upAvailable, upCost } from './game.ts';
 import { STOCKS, stockPx, portfolio, buyStock, sellStock, year, companyValue } from './finance.ts';
 import { storePlan, applyStore, type StoreAct } from './shop.ts';
 
 export type Power = 'advise' | 'act';
 export const BUDGETS = [0.1, 0.25, 0.5];
 export const CEO_BUDGETS = [0.1, 0.25, 0.45]; // the CEO can put up to 45% of cash + shares into stocks
-export type Act = ['buy', string, number] | ['sell', string] | ['research', Track] | ['sub', Key, string] | ['price', Seg, number] | ['mkt', number] | ['brand', number] | ['train', ModelSize, boolean] | ['ip', Seg] | ['store', StoreAct] | ['labShare', number] | ['toDc', number];
+export type Act = ['buy', string, number] | ['sell', string] | ['research', Track] | ['sub', Key, string] | ['price', Seg, number] | ['mkt', number] | ['brand', number] | ['train', ModelSize, boolean] | ['ip', Seg] | ['store', StoreAct] | ['labShare', number] | ['toDc', number] | ['upgrade', Up];
 export interface Decision { role: Role; text: string; why: string; act: Act }
 const month = (g: Game) => Math.floor(g.fin.day / 30);
 const $ = (n: number) => `$${n >= 1e9 ? `${(n / 1e9).toFixed(2)}B` : n >= 1e6 ? `${(n / 1e6).toFixed(2)}M` : n >= 1e3 ? `${(n / 1e3).toFixed(1)}K` : Math.round(n)}`;
@@ -91,6 +91,14 @@ export function plan(g: Game, r: Role): Decision[] {
       left -= x.c; lv[`${x.k}.${x.s.id}`] = at(x.k, x.s.id) + 1;
       out.push({ role: r, text: `Upgrade ${STATIONS[x.k].name}: ${x.s.name} to Lv ${at(x.k, x.s.id)}`, why: `${SUB_EFFECT[x.s.kind]}. Costs ${$(x.c)}.`, act: ['sub', x.k, x.s.id] });
     }
+    // grow the GPU supply chain (sections and extra scanners) and bring its inputs in-house (backward integration), cheapest level first
+    const chain = ([...GPU_CHAIN, 'lithoN', ...BW_KEYS] as Up[]).filter(u => upAvailable(g, u) && g.up[u] < UPGRADES[u].max).sort((a, b) => upCost(g, a) - upCost(g, b));
+    for (const u of chain) {
+      const c = upCost(g, u); if (c > left) break;
+      left -= c;
+      const bw = u in BACKWARD, name = bw ? UPGRADES[u].name.replace('Backward: ', 'Bring in-house: ') : u === 'lithoN' ? 'Add a lithography scanner' : `Upgrade ${STATIONS[u as Key].name}`;
+      out.push({ role: r, text: `${name} (Lv ${g.up[u] + 2})`, why: `${bw ? `+1× output at ${STATIONS[BACKWARD[u as Bw]].name}, −10% running cost` : 'Grows the GPU supply chain'}. Costs ${$(c)}.`, act: ['upgrade', u] });
+    }
     const m = g.biz.training || g.biz.autoTrain === false ? '' : autoPlan(g), open = nextOpen(g);
     if (m in MODEL_SIZES) out.push({ role: r, text: `Train and release a ${MODEL_SIZES[m as ModelSize].name} (${open ? 'open weights' : 'closed API'})`, why: `Costs ${$(MODEL_SIZES[m as ModelSize].cost)}. ${open ? 'Open weights grow chip demand, brand and research.' : 'A closed API model earns money every second.'}`, act: ['train', m as ModelSize, open] });
   } else {
@@ -117,6 +125,7 @@ export function apply(g: Game, d: Decision): boolean {
     case 'ip': return !buyLicence(g, a[1]);
     case 'store': return applyStore(g, a[1]);
     case 'labShare': g.biz.labShare = a[1]; return true;
+    case 'upgrade': return buyUpgrade(g, a[1]);
     case 'toDc': { const n = Math.min(a[1], g.lab); if (n <= 0) return false; g.lab -= n; g.dc += n; return true; }
     case 'brand': {
       if (g.cash < a[1]) return false;

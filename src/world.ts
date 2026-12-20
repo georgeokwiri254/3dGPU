@@ -15,7 +15,7 @@ import { MODELS } from './tools3d.ts';
 import {
   STATIONS, ZONES, ITEMS, KEYS, machines, DC_SLOTS, dcIncome, labRP, consumer, bestJob, neediest, unlocked, take, drop, sell, payUnlock, carryCap, walkSpeed, workerSpeed, workerCap, fmt, archPhase, ARCH_PHASES, lithoTier, LITHO_TIERS, botSpeed, botCap,
   type Up, type Track,
-  type Game, type Key, type Item, whCap, whStock, dcBots,
+  type Game, type Key, type Item, whCap, whStock, BACKWARD, type Bw, dcBots,
 } from './game.ts';
 
 const ASSET = `${import.meta.env.BASE_URL}assets/`;
@@ -1074,6 +1074,7 @@ export function createWorld(container: HTMLElement, game: Game, hooks: WorldHook
       return { obj: o, done: () => scene.remove(o) };
     }
     if (u === 'lithoN') return subject('litho');
+    if (u in BACKWARD) return subject(BACKWARD[u as Bw]);
     if (u.startsWith('res:')) {
       if (u === 'res:quantum') { // a dilution refrigerator "chandelier": gold plates getting colder towards the qubit chip
         const g = new THREE.Group(), gold = std(0xd4a24a, 0.25, 1);
