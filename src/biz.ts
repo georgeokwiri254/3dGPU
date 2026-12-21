@@ -246,6 +246,8 @@ export const SUBS: Record<Key, Sub[]> = {
     S('lib', 'cost', 'Game library deals', 'Cheaper licences for the games in the catalogue.')],
 };
 export const SUB_MAX = 10;
+/** Levels a system can reach: data centre power goes to 25 so millions of GPUs never throttle. */
+export const subMax = (k: Key, id: string) => k === 'dc' && id === 'power' ? 25 : SUB_MAX;
 export const subLvl = (g: Game, k: Key, kind: SubKind) => SUBS[k].filter(s => s.kind === kind).reduce((a, s) => a + (g.biz.sub[`${k}.${s.id}`] ?? 0), 0);
 export const subCost = (g: Game, k: Key, id: string) => Math.round(UPGRADES[k].base * 2.4 * 1.85 ** (g.biz.sub[`${k}.${id}`] ?? 0)); // in step with upCost: 3x table price x 0.8
 export const SUB_EFFECT: Record<SubKind, string> = {
@@ -578,7 +580,7 @@ export function autoPlan(g: Game): ModelSize | string {
 /** Station sub-system purchase. */
 export function buySub(g: Game, k: Key, id: string): boolean {
   const key = `${k}.${id}`, lvl = g.biz.sub[key] ?? 0, c = subCost(g, k, id);
-  if (lvl >= SUB_MAX || g.cash < c || !SUBS[k].some(s => s.id === id) || STATIONS[k].zone > g.zone) return false;
+  if (lvl >= subMax(k, id) || g.cash < c || !SUBS[k].some(s => s.id === id) || STATIONS[k].zone > g.zone) return false;
   g.cash -= c; g.biz.sub[key] = lvl + 1; book(g, 'capex', c);
   return true;
 }

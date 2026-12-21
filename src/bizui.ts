@@ -1,6 +1,6 @@
 // HTML for the Market, Talent and station pop-ups (business layer). Buttons carry data-* attributes; main.ts handles clicks.
 import {
-  RIVALS, EVENTS, LOGO, WORTH, SEG_NAME, MKT_LEVELS, ROLES, ROLE_NAME, ROLE_EFFECT, MODEL_SIZES, SUBS, SUB_MAX, SUB_EFFECT, GPU_WATTS,
+  RIVALS, EVENTS, LOGO, WORTH, SEG_NAME, MKT_LEVELS, ROLES, ROLE_NAME, ROLE_EFFECT, MODEL_SIZES, SUBS, subMax, SUB_EFFECT, GPU_WATTS,
   shares, saleMult, activeSegs, MARKET, marketGrowth, reach, maker, worldSales, knowOf, knowCap, royalty, rivalQ, SEG_TRACKS, bestRival, segSection, knowGap, licenceCost, studyCost, quality, priceLevel, brandTarget, candidates, execFee, execSalary, maxTraitsCost, subCost, dcPower, trainTime, apiIncome, autoPlan,
   type Seg, type Role, type ModelSize, type Skills,
 } from './biz.ts';
@@ -118,8 +118,8 @@ function subsHtml(g: Game, k: Key, pic?: (id: string) => string): string {
     const lvl = g.biz.sub[`${k}.${s.id}`] ?? 0, c = subCost(g, k, s.id);
     const img = pic?.(`${k}.${s.id}`);
     return `<div class="up-row sub">${img ? `<img src="${img}" alt="">` : ''}<div class="up-info"><b>${s.name}</b><small>${s.real}</small><em class="tier">${SUB_EFFECT[s.kind]}</em>
-      <span class="lvl">Lv ${lvl}/${SUB_MAX}<span class="pips">${Array.from({ length: SUB_MAX }, (_, i) => `<i class="${i < lvl ? 'on' : ''}"></i>`).join('')}</span></span></div>
-      ${lvl >= SUB_MAX ? '<button class="buy max" disabled>Max</button>' : `<button class="buy" data-sub="${k}.${s.id}" ${g.cash < c ? 'disabled' : ''}>${money(c)}</button>`}</div>`;
+      <span class="lvl">Lv ${lvl}/${subMax(k, s.id)}<span class="pips">${Array.from({ length: subMax(k, s.id) }, (_, i) => `<i class="${i < lvl ? 'on' : ''}"></i>`).join('')}</span></span></div>
+      ${lvl >= subMax(k, s.id) ? '<button class="buy max" disabled>Max</button>' : `<button class="buy" data-sub="${k}.${s.id}" ${g.cash < c ? 'disabled' : ''}>${money(c)}</button>`}</div>`;
   }).join('');
 }
 

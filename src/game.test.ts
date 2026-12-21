@@ -205,6 +205,7 @@ mk.biz.sub = {}; // the CTO may have maxed these systems already
 const t1 = cycleTime(mk, 'litho'); assert.ok(buySub(mk, 'litho', 'source')); assert.ok(cycleTime(mk, 'litho') < t1);
 assert.ok(subCost(mk, 'litho', 'source') > 0);
 mk.dc = 50000; const p1 = dcPower(mk); assert.ok(p1.throttle < 1 && p1.mw > 0);
+{ const h = newGame(); h.dc = 8_935_503; h.res.gpu = 5; h.biz.sub['dc.power'] = 25; h.biz.sub['dc.cool'] = 10; assert.equal(dcPower(h).throttle, 1, 'power Lv 25 runs ~9M Blackwell GPUs at full speed'); }
 const g1 = dcGross(mk); assert.ok(buySub(mk, 'dc', 'power')); assert.ok(dcGross(mk) > g1);
 // smart robots: go where output piles up and the next step is short
 const sr = newGame(); sr.zone = 2; sr.st.arch.out = 1; sr.st.dicer.out = 30;

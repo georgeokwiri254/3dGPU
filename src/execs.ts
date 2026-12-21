@@ -3,7 +3,7 @@
 // CEO: stock portfolio. CTO: research, section upgrades and AI model training. CMO: prices, marketing level and brand campaigns.
 import type { Game, Track, Key, Item, Up, Bw } from './game.ts';
 import { TRACKS, RESEARCH, resCost, buyResearch, resYear, KEYS, unlocked, SELLABLE, buyUpgrade } from './game.ts';
-import { SUBS, SUB_MAX, SUB_EFFECT, subCost, buySub, autoPlan, nextOpen, train, buyLicence, knowGap, licenceCost, bestRival, knowSegs, segSection, MODEL_SIZES, type ModelSize, saleMult, priceLevel, activeSegs, shares, MKT_LEVELS, SEG_NAME, type Role, type Seg } from './biz.ts';
+import { SUBS, subMax, SUB_EFFECT, subCost, buySub, autoPlan, nextOpen, train, buyLicence, knowGap, licenceCost, bestRival, knowSegs, segSection, MODEL_SIZES, type ModelSize, saleMult, priceLevel, activeSegs, shares, MKT_LEVELS, SEG_NAME, type Role, type Seg } from './biz.ts';
 import { ITEMS, STATIONS, rpNeed, LAB_KEEP, fmt, GPU_CHAIN, BW_KEYS, BACKWARD, UPGRADES, upAvailable, upCost } from './game.ts';
 import { STOCKS, stockPx, portfolio, buyStock, sellStock, year, companyValue } from './finance.ts';
 import { storePlan, applyStore, type StoreAct } from './shop.ts';
@@ -87,7 +87,7 @@ export function plan(g: Game, r: Role): Decision[] {
     const cost = (k: Key, id: string) => subCost(g, k, id) * 1.85 ** (at(k, id) - (g.biz.sub[`${k}.${id}`] ?? 0));
     const opts = KEYS.filter(k => unlocked(g, k)).flatMap(k => SUBS[k].map(s => ({ k, s })));
     for (let n = 0; n < 1500; n++) { // every section system level fits (41 sections x 3 systems x 10 levels)
-      const x = opts.filter(o => at(o.k, o.s.id) < SUB_MAX).map(o => ({ ...o, c: cost(o.k, o.s.id) })).sort((a, b) => a.c - b.c)[0];
+      const x = opts.filter(o => at(o.k, o.s.id) < subMax(o.k, o.s.id)).map(o => ({ ...o, c: cost(o.k, o.s.id) })).sort((a, b) => a.c - b.c)[0];
       if (!x || x.c > left) break;
       left -= x.c; lv[`${x.k}.${x.s.id}`] = at(x.k, x.s.id) + 1;
       out.push({ role: r, text: `Upgrade ${STATIONS[x.k].name}: ${x.s.name} to Lv ${at(x.k, x.s.id)}`, why: `${SUB_EFFECT[x.s.kind]}. Costs ${$(x.c)}.`, act: ['sub', x.k, x.s.id] });
