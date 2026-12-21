@@ -86,7 +86,7 @@ function renderPlan() {
       <span class="facts"><span>🖥 ${p.stations} workstations</span><span>🔬 ${p.labs} research lab${p.labs > 1 ? 's' : ''} (${p.lab})</span><span>👥 ~${p.team} engineers</span><span>⏱ ${p.months} months</span></span></div>`;
   }).join('');
   const list = $('planList');
-  if (list.dataset.html !== html) { list.innerHTML = html; list.dataset.html = html; }
+  if (list.dataset.html !== html) { const top = list.scrollTop; list.innerHTML = html; list.dataset.html = html; list.scrollTop = top; } // keep your place after a buy
 }
 
 const VIEW_SPECS: Record<string, string> = {
@@ -109,7 +109,7 @@ function renderResearch() {
       <details class="roadmap"><summary>Full roadmap</summary>${R.tiers.map((x, k) => `<small class="${k <= i ? 'done' : ''}">${k <= i ? '✓' : Math.floor(resYear(t, k))} · <b>${x.name}</b> — ${x.spec}</small>`).join('')}</details></div>${btn}</div>`;
   }).join('');
   const list = $('resList');
-  if (list.dataset.html !== html) { list.innerHTML = html; list.dataset.html = html; }
+  if (list.dataset.html !== html) { const top = list.scrollTop; list.innerHTML = html; list.dataset.html = html; list.scrollTop = top; } // keep your place after a buy
 }
 $('resList').addEventListener('click', e => {
   const t = (e.target as HTMLElement).closest<HTMLElement>('[data-res]')?.dataset.res as Track | undefined;
@@ -231,7 +231,7 @@ function renderUpgrades() {
   const extra = stations.filter(u => u.endsWith('N') && u.slice(0, -1) in STATIONS);
   const html = `<h3>Production</h3>${stations.filter(u => !extra.includes(u)).map(row).join('')}<h3>Extra machines</h3><p class="muted">Each one adds another machine beside the first: one more batch every cycle.</p>${extra.map(row).join('')}<p class="muted">🤖 Factory robots are in the <b>Robots</b> tab.</p><h3>Team</h3>${GENERAL.filter(shown).map(row).join('')}`;
   const list = $('upList');
-  if (list.dataset.html !== html) { list.innerHTML = html; list.dataset.html = html; }
+  if (list.dataset.html !== html) { const top = list.scrollTop; list.innerHTML = html; list.dataset.html = html; list.scrollTop = top; } // keep your place after a buy
 }
 /** Stock tab: every open section's input bins and finished products, and why it is stopped. */
 function renderStock() {

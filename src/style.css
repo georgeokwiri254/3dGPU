@@ -110,7 +110,7 @@ button:disabled { opacity: 0.4; cursor: not-allowed; }
 .sheet h2 { flex: 1; margin: 0; font-size: 22px; font-weight: 800; letter-spacing: -0.01em; background: linear-gradient(90deg, #fff, var(--cyan)); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .x { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; padding: 0; }
 .x svg { width: 18px; height: 18px; }
-.list { overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding-bottom: 6px; scrollbar-width: thin; scrollbar-color: #1d3440 transparent; }
+.list { overflow-y: auto; overflow-anchor: none; display: flex; flex-direction: column; gap: 8px; padding-bottom: 6px; scrollbar-width: thin; scrollbar-color: #1d3440 transparent; }
 .list h3 { margin: 12px 2px 2px; font-size: 11px; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase; color: var(--cyan); opacity: 0.8; }
 .card, .up-row, .mk-row, .phase { border: 1px solid var(--line); border-radius: var(--r); background: linear-gradient(180deg, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0.015)); }
 .up-row { display: flex; gap: 12px; align-items: center; padding: 10px; }
