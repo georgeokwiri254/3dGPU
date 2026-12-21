@@ -48,6 +48,7 @@ const world = createWorld($('stage'), game, {
 let modelsSeen = game.biz.models.length; // announce each model the lab releases
 function renderHud() {
   if (game.biz.models.length > modelsSeen) { const m = game.biz.models[game.biz.models.length - 1]; modelsSeen = game.biz.models.length; toast(`🧠 Your lab released ${m.name} (${m.open ? 'open weights' : 'closed API'}), quality ${m.q}`); }
+  if (game.fin.news) { toast(`🆕 ${game.fin.news} just listed on the stock market: buy in from the stock table`); game.fin.news = undefined; }
   $('cash').textContent = `$${fmt(game.cash)}`;
   $('goal').textContent = objective(game);
   const next = ZONES[game.zone + 1];

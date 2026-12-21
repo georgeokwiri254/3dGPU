@@ -338,6 +338,13 @@ console.log('finance screen renders');
 { const G = await import('./game.ts'); const ic = G.newGame(); ic.zone = 3; ic.up.assembly = 26; assert.equal(G.inCap(ic, 'assembly'), 60 * 27, 'card assembly at Lv 26 stocks 27x the chips'); console.log('input bin checks passed'); }
 { const F = await import('./finance.ts'); const E = await import('./execs.ts'); const B = await import('./biz.ts'); const o = newGame(); o.cash = 1e13; o.fin.buyPct = 0.05; assert.equal(F.buyPct(o, 'INTC'), ''); assert.ok(Math.abs(F.ownPct(o, 'INTC') - 0.05) < 0.001, 'buys 5% of Intel'); o.fin.buyPct = 1; F.buyPct(o, 'INTC'); assert.ok(F.ownPct(o, 'INTC') <= 1 + 1e-9 && F.ownPct(o, 'INTC') > 0.999, 'never past 100%'); o.biz.execs.ceo = { ...B.candidates(o, 'ceo')[0], power: 'act', budget: 0.5 } as never; assert.ok(!E.plan(o, 'ceo').some(d => (d.act[0] === 'sell' || d.act[0] === 'buy') && d.act[1] === 'INTC'), 'the CEO leaves your purchase alone'); console.log('own stake checks passed'); }
 { const F = await import('./finance.ts'); const c = newGame(); c.cash = 1e15; F.buyStock(c, 'AMD', 1e15); assert.ok(F.ownPct(c, 'AMD') <= 1 + 1e-9, 'a CEO buy stops at 100%'); c.fin.stocks.AMD.sh = F.sharesOut('AMD') * 7.759; const cash = c.cash; F.finTick(c, 0.01, () => 0.5); assert.ok(Math.abs(F.ownPct(c, 'AMD') - 1) < 1e-9 && c.cash > cash, 'an old 775% holding is cut to 100% and the excess sold'); console.log('100% cap checks passed'); }
+{ const F = await import('./finance.ts'); const c = newGame(); c.cash = 1e12; F.syncCos(c); let s = 7; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  let co = null; for (let i = 0; i < 20 && !co; i++) co = F.spawnCo(c, r);
+  assert.ok(co && F.STOCKS.includes(co) && c.fin.news === co.co, 'a startup lists and is announced');
+  assert.equal(F.buyPct(c, co.sym), '', 'you can buy into it'); assert.ok(F.ownPct(c, co.sym) > 0, 'and own part of it');
+  const d = newGame(); F.syncCos(d); assert.ok(!F.STOCKS.includes(co), 'another game does not see it');
+  F.syncCos(c); assert.ok(F.STOCKS.includes(co), 'it comes back with its own game'); F.syncCos(d);
+  console.log('new company checks passed'); }
 
 { // smarter robots: a stopped line first, online stock left for orders, the warehouse is not production
   const G = await import('./game.ts'), S = await import('./shop.ts'); const s = G.newGame(); s.zone = 20;
