@@ -1,6 +1,6 @@
 # Blacktop Deuces
 
-Original 3D two-on-two street basketball: 16 ballers, 3 courts, Quick Game and Street Run. Installable, works offline.
+Original cel-shaded pixel two-on-two street basketball: 16 ballers, 3 courts, Quick Game and Street Run. Installable, works offline.
 
 - Play: https://georgeokwiri254.github.io/3dGPU/hoops/
 - Local: `npm run dev` in the parent folder, then open http://localhost:5173/And%20NBA/index.html

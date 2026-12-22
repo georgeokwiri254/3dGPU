@@ -56,7 +56,7 @@ function show(html, acts, onBack) {
 const soundLabel = () => `Sound: ${sound.on ? 'on' : 'off'}`;
 function title() {
   if (!demo || !g) attract(); music(false);
-  show(`<h1>BLACKTOP<b>DEUCES</b></h1><p>Two on two. First to 11 owns the night.</p>
+  show(`<h1>BLACKTOP<b>DEUCES</b></h1><p>Two on two. First to 11 owns the block.</p>
     <button data-a="run">Street Run <small>${run >= STAGES ? 'complete' : `match ${run + 1} of ${STAGES}`}</small></button>
     <button data-a="quick">Quick Game</button><button data-a="how">How to play</button><button data-a="snd">${soundLabel()}</button>
     ${installer ? '<button data-a="inst">Install app</button>' : ''}`,
@@ -112,7 +112,7 @@ function result() {
 // ---------- match on screen ----------
 const SHOUT = { dunk: ['SLAMMED!', 'RIM BENDER!', 'SIT DOWN!'], block: ['NOT TODAY!', 'SWATTED!'], steal: ['PICKED CLEAN!'], ankles: ['LOST HIS SHOES!', 'WOBBLE!'], deep: ['FROM THE STREET!'], airball: ['ALL AIR!'], perfect: ['PURE!'], lit: ['LIT!'], shove: ['MOVE OVER!'], violation: ['TOO SLOW!'], sudden: ['NEXT BUCKET WINS!'] };
 SHOUT.ankles[0] = 'LOST THE SHOES!';
-function yell(text) { shout.textContent = text; shout.classList.remove('pop'); void shout.offsetWidth; shout.classList.add('pop'); says = 1.1; }
+function yell(text) { shout.innerHTML = [...text].map((ch, i) => `<i style="--r:${(i * 53 % 17) - 8}deg;--y:${(i * 29 % 9 - 4) / 40}em">${ch === ' ' ? '&nbsp;' : ch}</i>`).join(''); shout.classList.remove('pop'); void shout.offsetWidth; shout.classList.add('pop'); says = 1.1; }
 function tick() {
   if (demo) { step(g); for (const e of g.events.splice(0)) if (['dunk', 'deep', 'swish'].includes(e.type)) { shake[1 - g.players[e.i].team] = .8; hype = 2; } hype -= 1 / 60; shake = shake.map(s => Math.max(0, s - 1 / 60)); if (g.over) attract(); return; }
   if (replay) { replay.at += .5; if (replay.at >= replay.frames.length) replay = null; return; }
@@ -125,6 +125,7 @@ function tick() {
     if (e.type === 'block' || e.type === 'ankles') hype = 1.2;
     if (e.type === 'dunk') g.replayAt = Math.random() < .4 || g.players[e.i].lit > 0 ? g.t + .5 : 0;
   }
+  if (g.phase === 'check' && g.pt < .75 && !g.called && Math.max(...g.score) === g.target - 1) { g.called = true; yell('GAME POINT!'); }
   if (g.replayAt && g.t >= g.replayAt) { g.replayAt = 0; replay = { frames: tape.slice(-90), at: 0 }; }
   if (g.phase === 'check' && g.pt > .95) tape = [];
   hype -= 1 / 60; shake = shake.map(s => Math.max(0, s - 1 / 60)); says -= 1 / 60; if (says <= 0) shout.textContent = '';
