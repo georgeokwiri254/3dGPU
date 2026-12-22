@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite --host",
-    "build": "tsc && vite build --base=./ && node -e \"fs.cpSync('And NBA','dist/hoops',{recursive:true})\"",
+    "build": "tsc && vite build --base=./ && node -e \"fs.cpSync('And NBA','dist/hoops',{recursive:true});for(const f of ['module','core'])fs.copyFileSync('node_modules/three/build/three.'+f+'.js','dist/hoops/three.'+f+'.js')\"",
     "test": "node src/game.test.ts && node \"And NBA/sim.test.js\""
   },
   "dependencies": {

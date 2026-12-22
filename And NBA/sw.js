@@ -1,5 +1,5 @@
 // Network first so updates arrive; the cached copy is used offline.
-const CACHE = 'deuces-v1', FILES = ['./', './main.js', './sim.js', './art.js', './sound.js', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
+const CACHE = 'deuces-v2', FILES = ['./', './main.js', './sim.js', './courts.js', './rig.js', './view.js', './three.module.js', './three.core.js', './sound.js', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(n => n.startsWith('deuces-') && n !== CACHE).map(n => caches.delete(n)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {

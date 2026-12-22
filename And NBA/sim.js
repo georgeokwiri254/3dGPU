@@ -13,7 +13,7 @@ export const BALLERS = [
   c('Pogo', 'Allergic to the ground', .94, 68, 86, 55, 92, 58, '#c98d62', 7, '#38e07b', '#38e07b', 1, 2),
   c('Tollbooth', 'Nobody drives for free', 1.12, 48, 60, 58, 76, 95, '#6d4329', 1, '#1c1420', '#ffffff', 0, 1),
   c('Zigzag', 'Straight lines are boring', .93, 95, 90, 60, 45, 60, '#f0c39c', 1, '#c8502a', '#ff4fa3', 2, 0),
-  c('Uncle Thunder', 'Old bones, loud rims', 1.08, 60, 55, 74, 90, 72, '#5b3823', 1, '#c9c9d4', '#222222', 3, 1),
+  c('Uncle Thunder', 'Old bones, loud rims', 1.08, 60, 55, 74, 90, 72, '#5b3823', 1, '#85858f', '#222222', 3, 1),
   c('Metronome', 'Same shot. Every time.', 1.02, 74, 68, 96, 50, 64, '#d49b70', 6, '#1c1420', '#40d9ff', 0, 0),
   c('Moss', 'Grows on his man', 1.05, 62, 70, 62, 66, 93, '#8d5a3a', 3, '#2f7d4f', '#8ac926', 1, 0),
   c('Domino', 'One falls, all fall', 1.0, 90, 80, 74, 70, 68, '#4a2c1b', 2, '#160e12', '#ffffff', 2, 3),
