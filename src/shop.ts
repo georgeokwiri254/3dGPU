@@ -2,7 +2,8 @@
 // at a direct-to-consumer premium (no retailer cut), minus shipping for physical goods. No hauling to the dock needed.
 import { ITEMS, STATIONS, KEYS, UPGRADES, unlocked, price, sellItem, fmt, consumers, inCap, outCap, upCost, buyUpgrade, whCap, whStock, resMult, type Game, type Item, type Key } from './game.ts';
 import { book } from './finance.ts';
-import { SUBS, SUB_MAX, subCost, buySub, subLvl } from './biz.ts';
+import { SUBS, SUB_MAX, subCost, buySub, subLvl, shares, evMul, marketGrowth, MARKET } from './biz.ts';
+import { fxMul } from './missions.ts';
 
 type Per = Partial<Record<Item, number>>;
 /** reserve: stock the store leaves for your own production (set by the CEO); asked/lost: orders this month and those that found no stock. */
@@ -15,11 +16,18 @@ export const MARKUP = 1.25, SHIPPING = 0.1, MAX_LVL = 8;
 const LEVELS = ['Closed', 'Basic web shop', 'Own domain + checkout', 'Mobile app', 'Same-day delivery', 'Regional warehouses', 'Global marketplace', 'Subscription & bundles', 'Superstore'];
 export const siteCost = (s: Shop) => Math.round(150_000 * 3 ** s.lvl);
 export const adsCost = (s: Shop) => Math.round(200_000 * 2.5 ** s.ads);
-/** Orders a second for one listed product. */
+/** Orders a second for one listed product from the shop's own regulars, whatever the market: keeps a small store busy. */
 export const ordersPS = (s: Shop) => s.lvl ? 0.2 * s.lvl ** 1.3 * (1 + 0.5 * s.ads) : 0;
 /** Online price over the dock price for one product (the CEO raises it when demand outruns supply), and its orders a second: dearer means fewer buyers. */
 export const markOf = (s: Shop, it: Item) => s.mark[it] ?? MARKUP;
-export const itemRate = (s: Shop, it: Item) => ordersPS(s) * (MARKUP / markOf(s, it)) ** 3;
+export const itemRate = (g: Game, it: Item) => Math.max(ordersPS(g.shop), onlineDemand(g, it) / Math.max(1, price(g, it))) * (MARKUP / markOf(g.shop, it)) ** 3
+  * resMult(g, 'logistics') * (1 + 0.05 * (subLvl(g, 'warehouse', 'speed') + subLvl(g, 'warehouse', 'yield'))); // warehouse robots and software speed up orders
+/** Part of each world market the store can reach: a quarter of all sales happen online, and a small store with no ads sees almost none of it. */
+export const storeReach = (s: Shop) => 0.25 * (s.lvl / MAX_LVL) ** 3 * (1 + s.ads) / (1 + MAX_LVL);
+/** Money a second that online shoppers want to spend on your product: the real market x the store's reach x your share (quality, brand, price, marketing). */
+export const onlineDemand = (g: Game, it: Item) => MARKET[it]!.b * 1e9 * marketGrowth(g, it) / 365 * storeReach(g.shop) * shares(g, it)[0].share * evMul(g, it) * fxMul(g, 'sales');
+/** Stock left for your own production: the CEO sets it; without one, half the bin of anything your other sections use. */
+const reserveOf = (g: Game, it: Item, k: Key) => g.shop.reserve[it] ?? (consumers(g, it).length ? Math.round(outCap(g, k) / 2) : 0);
 export const maker = (it: Item): Key | undefined => KEYS.find(k => STATIONS[k].makes === it);
 /** What one online sale brings in before marketing and minority shares. */
 export const onlinePrice = (g: Game, it: Item) => price(g, it) * (markOf(g.shop, it) - (DIGITAL.includes(it) ? 0 : SHIPPING));
@@ -30,18 +38,18 @@ export function shopTick(g: Game, dt: number) {
   if (s.lvl) for (const it of ONLINE) {
     const k = maker(it);
     if (!s.list[it] || !k || !unlocked(g, k)) continue;
-    // stock above the production reserve comes first, then the warehouse; warehouse robots and software speed up orders
-    const spare = Math.max(0, Math.floor(g.st[k].out - (s.reserve[it] ?? 0))), wh = g.st.warehouse.inbox[it] ?? 0;
-    const want = (s.acc[it] ?? 0) + itemRate(s, it) * resMult(g, 'logistics') * (1 + 0.05 * (subLvl(g, 'warehouse', 'speed') + subLvl(g, 'warehouse', 'yield'))) * dt, n = Math.min(Math.floor(want), spare + wh);
+    // stock above the production reserve comes first, then the warehouse
+    const spare = Math.max(0, Math.floor(g.st[k].out - reserveOf(g, it, k))), wh = g.st.warehouse.inbox[it] ?? 0;
+    const want = (s.acc[it] ?? 0) + itemRate(g, it) * dt, n = Math.min(Math.floor(want), spare + wh);
     s.asked[it] = (s.asked[it] ?? 0) + Math.floor(want); s.lost[it] = (s.lost[it] ?? 0) + Math.floor(want) - n;
     s.acc[it] = n < Math.floor(want) ? want % 1 : want - n; // orders that find no stock go elsewhere
     g.st[k].out -= Math.min(n, spare);
     if (n > spare) g.st.warehouse.inbox[it] = wh - (n - spare);
-    for (let i = 0; i < n; i++) {
-      const ship = DIGITAL.includes(it) ? 0 : price(g, it) * SHIPPING * 0.88 ** subLvl(g, 'warehouse', 'cost') * 0.9 ** g.res.logistics; // automated packing ships cheaper
-      const c = sellItem(g, it, markOf(s, it)) - ship;
+    if (n) {
+      const ship = DIGITAL.includes(it) ? 0 : n * price(g, it) * SHIPPING * 0.88 ** subLvl(g, 'warehouse', 'cost') * 0.9 ** g.res.logistics; // automated packing ships cheaper
+      const c = sellItem(g, it, markOf(s, it) * n) - ship;
       g.cash -= ship; g.earned -= ship; book(g, 'cogs', ship);
-      cash += c; s.sold++; s.rev += c;
+      cash += c; s.sold += n; s.rev += c;
     }
   }
   s.revPS += (cash / Math.max(dt, 1e-6) - s.revPS) * Math.min(1, dt / 5); // ~5 s average
@@ -120,14 +128,14 @@ export function shopAct(g: Game, a: string): string {
 }
 
 export function shopHtml(g: Game): string {
-  const s = g.shop, r = ordersPS(s);
+  const s = g.shop;
   const head = `<div class="seg-card"><h3>🛒 ${LEVELS[s.lvl]}${s.lvl ? ` · Lv ${s.lvl}` : ''}</h3>
-    <p class="muted">${s.lvl ? `Each listed product gets ${r.toFixed(2)} orders/s. Online sales: <b class="up">$${fmt(s.revPS)}/s</b> · ${fmt(s.sold)} sold · $${fmt(s.rev)} total.<br>${g.biz.execs.ceo ? '👔 Your CEO runs the store each month: keeps what production needs, sells the surplus, stops online sales where production needs it all, upgrades the section holding back products whose orders go unfilled (or its speed and yield once maxed), and raises the online price when nothing more can be made.' : '👔 Hire a CEO in HQ to run the store for you: they keep what production needs and sell only the surplus.'}` : 'Open a web shop to sell gaming PCs, graphics cards, CPUs and more straight to customers. Orders take stock from the section that makes it, so nothing has to be carried to the dock.'}</p>
+    <p class="muted">${s.lvl ? `The store reaches <b>${(storeReach(s) * 100).toFixed(storeReach(s) < 0.01 ? 3 : 1)}%</b> of each product's world market (25% at the top level with full ads). Your quality, brand and price decide how many of those shoppers buy yours. Online sales: <b class="up">$${fmt(s.revPS)}/s</b> · ${fmt(s.sold)} sold · $${fmt(s.rev)} total.<br>${g.biz.execs.ceo ? '👔 Your CEO runs the store each month: keeps what production needs, sells the surplus, stops online sales where production needs it all, upgrades the section holding back products whose orders go unfilled (or its speed and yield once maxed), and raises the online price when nothing more can be made.' : '👔 Hire a CEO in HQ to run the store for you: they keep what production needs and sell only the surplus.'}` : 'Open a web shop to sell gaming PCs, graphics cards, CPUs and more straight to customers. Orders take stock from the section that makes it, so nothing has to be carried to the dock.'}</p>
     <div class="row-btns"><button class="buy" data-shop="site" ${s.lvl >= MAX_LVL || g.cash < siteCost(s) ? 'disabled' : ''}>${s.lvl ? `⬆ ${LEVELS[s.lvl + 1] ?? 'Max'}` : '🛒 Open the store'}${s.lvl < MAX_LVL ? `<br>$${fmt(siteCost(s))}` : ''}</button>
-    ${s.lvl ? `<button class="buy" data-shop="ads" ${s.ads >= MAX_LVL || g.cash < adsCost(s) ? 'disabled' : ''}>📣 Ads Lv ${s.ads + 1}${s.ads < MAX_LVL ? `<br>$${fmt(adsCost(s))}` : ''}</button>` : ''}</div></div>`;
+    ${s.lvl ? `<button class="buy" data-shop="ads" ${s.ads >= MAX_LVL || g.cash < adsCost(s) ? 'disabled' : ''}>📣 ${s.ads < MAX_LVL ? `Ads Lv ${s.ads + 1}` : 'Ads max'}${s.ads < MAX_LVL ? `<br>$${fmt(adsCost(s))}` : ''}</button>` : ''}</div></div>`;
   const rows = ONLINE.map(it => {
     const k = maker(it), open = !!k && unlocked(g, k), stock = open ? Math.floor(g.st[k!].out) : 0;
-    return `<div class="dec"><span><b>${ITEMS[it].name}</b><small class="muted">${open ? `$${fmt(onlinePrice(g, it))} online (dock $${fmt(price(g, it))}) · ${(itemRate(s, it) * 60).toFixed(0)} orders/min · ${stock} in stock at ${STATIONS[k!].name}${g.st.warehouse.inbox[it] ? ` · ${g.st.warehouse.inbox[it]} in the warehouse` : ''}${s.reserve[it] ? ` · ${s.reserve[it]} kept for production` : ''}${s.lost[it] ? ` · <b class="down">${s.lost[it]} orders missed this month</b>` : ''}` : `Unlock ${k ? STATIONS[k].name : 'its section'} first`}</small></span>
+    return `<div class="dec"><span><b>${ITEMS[it].name}</b><small class="muted">${open ? `$${fmt(onlinePrice(g, it))} online (dock $${fmt(price(g, it))}) · ${fmt(itemRate(g, it) * 60)} orders/min, worth <b class="up">$${fmt(itemRate(g, it) * onlinePrice(g, it))}/s</b> if stock keeps up · you win ${(shares(g, it)[0].share * 100).toFixed(0)}% of buyers · ${fmt(stock)} in stock at ${STATIONS[k!].name}${g.st.warehouse.inbox[it] ? ` · ${g.st.warehouse.inbox[it]} in the warehouse` : ''}${reserveOf(g, it, k!) ? ` · ${fmt(reserveOf(g, it, k!))} kept for production` : ''}${s.lost[it] ? ` · <b class="down">${fmt(s.lost[it]!)} orders missed this month: make more</b>` : ''}` : `Unlock ${k ? STATIONS[k].name : 'its section'} first`}</small></span>
       <button class="buy sm${s.list[it] ? '' : ' ghost'}" data-shop="list:${it}" ${open && s.lvl ? '' : 'disabled'}>${s.list[it] ? '✓ Listed' : 'List it'}</button></div>`;
   }).join('');
   return head + `<h3>Products</h3>` + rows;

@@ -311,12 +311,12 @@ console.log('finance screen renders');
   p.shop.asked.pc = 20; p.shop.lost.pc = 15; p.st.pcline.inbox = { mobo: 9, cpu: 9, card: 9 }; p.shop.list.pc = true; const lv = p.up.pcline;
   const up = storePlan(p, 1e12).find(x => x.act[0] === 'up' && x.act[1] === 'pcline'); assert.ok(up, 'unfilled PC orders: upgrade the PC line');
   assert.ok(applyStore(p, up!.act) && p.up.pcline === lv + 1); console.log('CEO store checks passed'); }
-{ const { storePlan, applyStore, itemRate, ordersPS } = await import('./shop.ts'); const { SUBS, SUB_MAX } = await import('./biz.ts');
+{ const { storePlan, applyStore, itemRate } = await import('./shop.ts'); const { SUBS, SUB_MAX } = await import('./biz.ts');
   const q = newGame(); q.zone = 99; q.shop.lvl = 1; q.shop.list.glasses = true; q.shop.asked.glasses = 100; q.shop.lost.glasses = 90; q.st.xr.inbox = { soc: 99, mcu: 99 } as never;
   q.up.xr = 10; q.cash = 1e15; const sub = storePlan(q, 1e15).find(x => x.act[0] === 'sub'); assert.ok(sub && sub.act[1] === 'xr', 'maxed section: buy its speed/yield sub-upgrade');
   for (const x of SUBS.xr) q.biz.sub[`xr.${x.id}`] = SUB_MAX; const pr = storePlan(q, 1e15).find(x => x.act[0] === 'price');
-  assert.ok(pr && pr.act[0] === 'price' && pr.act[2] === 1.35, 'nothing left to upgrade: raise the online price'); applyStore(q, pr!.act);
-  assert.ok(itemRate(q.shop, 'glasses') < ordersPS(q.shop), 'dearer means fewer orders'); console.log('CEO demand checks passed'); }
+  assert.ok(pr && pr.act[0] === 'price' && pr.act[2] === 1.35, 'nothing left to upgrade: raise the online price'); const base = itemRate(q, 'glasses'); applyStore(q, pr!.act);
+  assert.ok(itemRate(q, 'glasses') < base, 'dearer means fewer orders'); console.log('CEO demand checks passed'); }
 { const { whCap, whStock, neediest, drop: dropIt } = await import('./game.ts'); const w = newGame(); w.zone = 9; w.cash = 1e12;
   assert.equal(neediest(w, 'pc'), null, 'store closed: surplus PCs go to the dock');
   w.shop.lvl = 1; w.shop.list.pc = true; assert.equal(neediest(w, 'pc'), 'warehouse', 'listed surplus goes to the warehouse');
@@ -385,3 +385,14 @@ console.log('finance screen renders');
   e.biz.execs.ceo.power = 'act'; M.missionTick(e, 0.1, half); assert.deepEqual(e.miss.deals.map(d => d.it), ['cpu', 'pc'], 'the CEO signs the best-paid offers, not the tight one');
   e.miss.deals[0].left = 40; e.st.cpufab.out = 10; M.missionTick(e, 0.1, half); assert.ok(e.miss.done === 1 && e.st.cpufab.out === 0, 'and ships stock near the deadline');
   console.log('missions checks passed'); }
+
+{ // online orders come from the real market
+  const S = await import('./shop.ts'), B = await import('./biz.ts'); const o = newGame(); o.zone = 9; o.fin.day = 365 * 3; o.shop.lvl = 1;
+  const small = S.itemRate(o, 'pc'); o.shop.lvl = 8; o.shop.ads = 8; const big = S.itemRate(o, 'pc');
+  assert.ok(Math.abs(S.storeReach(o.shop) - 0.25) < 1e-9 && big > small * 100, 'a maxed store reaches a quarter of the market');
+  o.biz.brand = 100; const branded = S.itemRate(o, 'pc'); assert.ok(branded > big, 'a stronger brand wins more online buyers');
+  const day = B.MARKET.pc!.b * 1e9 * B.marketGrowth(o, 'pc') / 365; assert.ok(S.onlineDemand(o, 'pc') < day * 0.25, 'never more than the online part of the market');
+  o.shop.list.pc = true; o.st.pcline.out = 1000; const c = o.cash, e = S.onlinePrice(o, 'pc'); S.shopTick(o, 1);
+  const n = 1000 - o.st.pcline.out; assert.ok(n > 100 && o.shop.sold === n && Math.abs(o.cash - c - n * e) < n, 'a batch of orders pays the same as one by one');
+  o.shop.list.card = true; o.st.assembly.out = 5; S.shopTick(o, 1); assert.equal(o.st.assembly.out, 5, 'without a CEO, cards your own lines need are kept back');
+  assert.ok(S.shopHtml(o).includes('25.0%')); console.log('online market checks passed'); }
