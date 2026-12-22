@@ -354,6 +354,9 @@ body:has(.modal:not([hidden])) #toasts { top: auto; bottom: max(14px, env(safe-a
   .grab { display: none; }
   .list { padding-right: 8px; }
 }
+/* wide content never stretches the window off the screen */
+.modal { grid-template-columns: minmax(0, 1fr); }
+.lvl .track.miss { flex: 1; max-width: 240px; }
 /* missions */
 .ask { border-color: rgba(255, 200, 87, 0.45); background: linear-gradient(135deg, rgba(255, 200, 87, 0.14), rgba(255, 43, 214, 0.08)); }
 .ask p { font-size: 17px; font-weight: 700; }
@@ -379,3 +382,4 @@ body:has(.modal:not([hidden])) #toasts { top: auto; bottom: max(14px, env(safe-a
 .tiles i { font-style: normal; font-size: 24px; line-height: 1.2; } .tiles small { color: var(--muted); font-weight: 500; font-size: 12px; }
 .prices { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 8px; margin-top: 12px; }
 @media (prefers-reduced-motion: reduce) { .sheet, .modal { animation: none; } }
+@media (max-width: 520px) { .up-row .row-btns { width: 88px; } .up-row .row-btns .buy { flex: 1 0 38px; padding: 8px 4px; } }
