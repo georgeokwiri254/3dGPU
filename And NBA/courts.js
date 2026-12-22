@@ -13,7 +13,7 @@ const shine = (color, size, x, y, z, o = .8) => { const s = new T.Sprite(new T.S
 const sky = (stops, extra) => mesh(new T.SphereGeometry(2600, 32, 24), new T.MeshBasicMaterial({ side: T.BackSide, fog: false, depthWrite: false, map: canvas(2048, 1024, (c, w, h) => { const g = c.createLinearGradient(0, 0, 0, h); stops.forEach(([k, v]) => g.addColorStop(k, v)); c.fillStyle = g; c.fillRect(0, 0, w, h); extra?.(c, w, h); }) }));
 
 const FLOOR = [
-  { base: '#6fb7ae', lane: '#f2784b', line: '#fffbea', out: '#d9b98c', rough: 1 },
+  { base: '#7fb3b8', lane: '#4d8f9b', line: '#fffbea', out: '#d9b98c', rough: 1 },
   { base: '#c9826a', lane: '#3f6fa8', line: '#fff3d6', out: '#8f6a6a', rough: 1 },
   { base: '#dba25a', lane: '#cf4034', line: '#fff8e6', out: '#4f7a72', rough: .9, wood: true },
 ];
@@ -33,7 +33,6 @@ function floor(k) {
     c.fillStyle = f.lane; c.beginPath(); c.arc(X(300), Z(0), 34 * S, 0, 7); c.fill(); c.stroke(); c.fillStyle = f.line; c.font = `italic 900 ${38 * S}px Impact, "Arial Black", sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('BD', X(298), Z(1)); c.globalAlpha = 1;
     for (let i = 0; i < (f.wood ? 700 : 5000); i++) { const v = r(); c.fillStyle = v < .5 ? `rgba(0,0,0,${r() * .13})` : `rgba(255,255,255,${r() * .16})`; const n = 3 + r() * 4; c.fillRect(r() * W, r() * H, f.wood ? n * 8 : n, n); }
     if (!f.wood) for (let i = 0; i < 16; i++) { c.strokeStyle = 'rgba(0,0,0,.28)'; c.lineWidth = 1.5; c.beginPath(); let x = r() * W, y = r() * H; c.moveTo(x, y); for (let j = 0; j < 9; j++) c.lineTo(x += (r() - .5) * 90, y += (r() - .4) * 45); c.stroke(); }
-    for (let i = 0; i < 26; i++) { const x = r() * W, y = r() * H, n = 40 + r() * 130, g = c.createRadialGradient(x, y, 0, x, y, n); g.addColorStop(0, `rgba(0,0,0,${f.wood ? .07 : .17})`); g.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = g; c.fillRect(x - n, y - n, n * 2, n * 2); }
   });
   const m = mesh(new T.PlaneGeometry(720, 270), new T.MeshStandardMaterial({ map: tex, roughness: f.rough }), 300, 0, 0); m.rotation.x = -Math.PI / 2; return m;
 }
@@ -108,19 +107,28 @@ function hoops(g, k) {
 }
 function crowd(g) { // eight bystanders with their own pose, each baked idle and cheering, then instanced in loose groups
   const r = rng(91), shirts = ['#e8574a', '#f5f1e6', '#ffc53a', '#8a63c9', '#4fb06d', '#f59ab0', '#ff8a3c', '#46708f'], pants = ['#3c4a6b', '#6b5442', '#2d2d38', '#7d8fa8'], sets = [];
+  const edge = ink.clone(); edge.onBeforeCompile = ink.onBeforeCompile; edge.color.set('#5a4650');
   const spots = []; for (let x = -45, n = 0; x < 640; n++) { spots.push({ x, z: -108 - (n * 7 % 3) * 9, i: (n * 5 + (r() * 3 | 0)) % 8, ph: r() * 6, s: .8 + r() * .16, q: (r() - .5) * .7 }); x += n % 4 === 3 ? 34 + r() * 16 : 15 + r() * 6; }
   for (let i = 0; i < 8; i++) {
     const ch = { ...BALLERS[(i * 5 + 2) % 16], h: 1, hairCol: ['#2a1a16', '#5b3a22', '#e0b050', '#c9452e'][i % 4], shoe: '#f4f4f4' }, rig = makeRig(ch, 0, 9, { shirt: shirts[i], shorts: pants[i % 4], trim: shirts[(i + 3) % 8], num: '#fff' });
     const bake = cheer => { poseRig(rig, { ch, i, x: 0, y: 52, z: 0, vx: 0, vy: 0, face: 1, state: 'free', t: 0, run: 0 }, false, { t: i, cheer, idle: i, yaw: -Math.PI / 2 }, 0); return merge(Object.values(rig.bone).map(b => b.geometry.clone().applyMatrix4(b.matrixWorld))); };
-    const mine = spots.filter(f => f.i === i), m = cel({ color: '#b5a9ae' }), two = [false, true].map(c => { const q = bake(c); return [m, ink].map(k => { const im = new T.InstancedMesh(q, k, mine.length); im.frustumCulled = false; g.add(im); return im; }); }); freeRig(rig); sets.push({ mine, two, i });
+    const mine = spots.filter(f => f.i === i), m = cel({ color: '#b5a9ae' }), two = [false, true].map(c => { const q = bake(c); return [m, edge].map(k => { const im = new T.InstancedMesh(q, k, mine.length); im.frustumCulled = false; g.add(im); return im; }); }); freeRig(rig); sets.push({ mine, two, i });
     if (i === 0 || i === 5) for (const f of mine) g.add(box(20, 9, 11, std(i ? '#c97b3a' : '#d9574a'), f.x, 4.5, f.z - 5));
   }
   const M = new T.Matrix4(), Q = new T.Quaternion(), P = new T.Vector3(), S = new T.Vector3(), E = new T.Euler();
   return (t, hype) => { for (const { mine, two, i } of sets) { two.forEach((p, n) => p.forEach(im => { im.visible = hype ? n === 1 : n === 0; })); const pair = two[hype ? 1 : 0]; mine.forEach((f, n) => { const j = hype ? Math.abs(Math.sin(t * 7 + f.ph)) * 6 : i === 1 ? Math.abs(Math.sin(t * 5 + f.ph)) * 2 : 0, sway = i === 1 && !hype ? .5 : .05; M.compose(P.set(f.x, j, f.z), Q.setFromEuler(E.set(0, f.q + Math.sin(t * 2.5 + f.ph) * sway, hype || i === 1 ? Math.sin(t * 5 + f.ph) * .07 : 0)), S.setScalar(f.s)); pair.forEach(im => im.setMatrixAt(n, M)); }); pair.forEach(im => { im.instanceMatrix.needsUpdate = true; }); } };
 }
+// Pull scenery towards one soft tone so the players stand out. keep = how much of its own colour stays.
+function hush(o, tone, keep, lift) {
+  const c = new T.Color(tone), key = [tone, keep, lift].join(); o.traverse(q => { const m = q.material; if (!m || m.userData.hush) return; m.userData.hush = true; const old = m.onBeforeCompile;
+    m.onBeforeCompile = (s, r) => { old.call(m, s, r); s.fragmentShader = s.fragmentShader.replace('#include <tonemapping_fragment>', `float lum = dot(gl_FragColor.rgb, vec3(.3, .59, .11)); vec3 tone = vec3(${c.r.toFixed(4)}, ${c.g.toFixed(4)}, ${c.b.toFixed(4)}); gl_FragColor.rgb = mix(mix(tone * lum * 1.9, gl_FragColor.rgb, ${keep.toFixed(3)}), tone, ${lift.toFixed(3)});
+      #include <tonemapping_fragment>`); };
+    m.customProgramCacheKey = () => old.toString() + key; m.needsUpdate = true; });
+}
+const TONE = ['#e9cfae', '#c99a94', '#a9b8a6'];
 export function buildCourt(k, renderer) {
   const scene = new T.Scene(), g = new T.Group(); scene.add(g); const L = [block, harbour, depot][k](g); g.add(floor(k)); const skirt = mesh(new T.PlaneGeometry(1800, 700), std(FLOOR[k].out, { roughness: .95 }), 300, -.4, 190); skirt.rotation.x = -Math.PI / 2; if (k !== 1) g.add(skirt); else { const q = mesh(new T.PlaneGeometry(1800, 620), std('#5a5a62'), 300, -.4, 70); q.rotation.x = -Math.PI / 2; g.add(q); }
-  const nets = hoops(g, k), fans = crowd(g);
+  const people = new T.Group(), fans = crowd(people); hush(g, TONE[k], .42, .16); hush(people, TONE[k], .5, .2); g.add(people); const nets = hoops(g, k);
   scene.fog = new T.Fog(L.fog[0], L.fog[1], L.fog[2]); scene.add(new T.HemisphereLight(...L.hemi)); const back = new T.DirectionalLight(L.rim[0], L.rim[1]); back.position.set(260, 160, -260); back.target.position.set(300, 0, 0); scene.add(back, back.target);
   const key = new T.DirectionalLight(L.key[0], L.key[1]); key.castShadow = true; key.shadow.mapSize.set(2048, 2048); Object.assign(key.shadow.camera, { left: -230, right: 230, top: 170, bottom: -150, near: 40, far: 800 }); key.shadow.bias = -.0006; key.shadow.normalBias = .5; key.shadow.radius = 3; scene.add(key, key.target);
   const env = new T.Scene(); env.add(new T.HemisphereLight(L.hemi[0], L.hemi[1], 2), mesh(new T.SphereGeometry(400), new T.MeshBasicMaterial({ color: new T.Color(L.hemi[1]).lerp(new T.Color(L.hemi[0]), .35), side: T.BackSide }))); for (const [x, z, c] of [[-120, 60, L.key[0]], [120, 60, '#ffffff'], [0, -150, L.rim[0]]]) { const p = box(90, 40, 4, glow(c, 5), x, 130, z); p.lookAt(0, 0, 0); env.add(p); }

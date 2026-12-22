@@ -112,7 +112,7 @@ function result() {
 // ---------- match on screen ----------
 const SHOUT = { dunk: ['SLAMMED!', 'RIM BENDER!', 'SIT DOWN!'], block: ['NOT TODAY!', 'SWATTED!'], steal: ['PICKED CLEAN!'], ankles: ['LOST HIS SHOES!', 'WOBBLE!'], deep: ['FROM THE STREET!'], airball: ['ALL AIR!'], perfect: ['PURE!'], lit: ['LIT!'], shove: ['MOVE OVER!'], violation: ['TOO SLOW!'], sudden: ['NEXT BUCKET WINS!'] };
 SHOUT.ankles[0] = 'LOST THE SHOES!';
-function yell(text) { shout.innerHTML = [...text].map((ch, i) => `<i style="--r:${(i * 53 % 17) - 8}deg;--y:${(i * 29 % 9 - 4) / 40}em">${ch === ' ' ? '&nbsp;' : ch}</i>`).join(''); shout.classList.remove('pop'); void shout.offsetWidth; shout.classList.add('pop'); says = 1.1; }
+function yell(text) { shout.innerHTML = [...text].map((ch, i) => `<i style="--r:${(i * 53 % 17) - 8}deg;--y:${(i * 29 % 9 - 4) / 40}em">${ch === ' ' ? '&nbsp;' : ch}</i>`).join(''); shout.style.setProperty('--fit', 150 / Math.max(10, text.length) + 'cqw'); shout.classList.remove('pop'); void shout.offsetWidth; shout.classList.add('pop'); says = 1.1; }
 function tick() {
   if (demo) { step(g); for (const e of g.events.splice(0)) if (['dunk', 'deep', 'swish'].includes(e.type)) { shake[1 - g.players[e.i].team] = .8; hype = 2; } hype -= 1 / 60; shake = shake.map(s => Math.max(0, s - 1 / 60)); if (g.over) attract(); return; }
   if (replay) { replay.at += .5; if (replay.at >= replay.frames.length) replay = null; return; }

@@ -5,6 +5,7 @@ export const KIT = [{ shirt: '#ffb400', shorts: '#b3261e', trim: '#fff6df', num:
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), clamp = T.MathUtils.clamp, lerp = T.MathUtils.lerp, ease = k => k * k * (3 - 2 * k);
 
 // ---------- sculpting ----------
+const LEG = 14.4, LIFT = (LEG - 12.5) * 2; // poses are written for 12.5 long bones and lifted to fit
 let RAD = 20; // radial detail; the crowd is built with less
 export function part(geo, col, { p = [0, 0, 0], r = [0, 0, 0], s = [1, 1, 1], warp } = {}) {
   if (warp) { const a = geo.attributes.position, v = V(); for (let i = 0; i < a.count; i++) { warp(v.fromBufferAttribute(a, i)); a.setXYZ(i, v.x, v.y, v.z); } geo.computeVertexNormals(); }
@@ -26,7 +27,7 @@ const curve = (rows, n) => new T.SplineCurve(rows.map(([y, r]) => new T.Vector2(
 const lathe = (rows, n = RAD, a, b) => new T.LatheGeometry(curve(rows, Math.ceil(n * .9)), n, a, b); // rows run bottom to top
 const orb = (r, n = RAD) => new T.SphereGeometry(r, n, Math.ceil(n * .7));
 const rod = (r, l) => new T.CapsuleGeometry(r, l, 3, Math.max(5, RAD >> 1));
-const TORSO = [[-1.5, 5.5], [2, 5.3], [6, 6.6], [10, 8.1], [13, 8], [15, 6.3], [16.4, 3.9], [17.5, 2.7]];
+const TORSO = [[-1.5, 5], [2, 4.7], [6, 5.6], [10, 6.8], [13, 6.8], [15, 5.4], [16.4, 3.4], [17.5, 2.4]];
 
 function hairParts(ch) {
   const c = ch.hairCol, h = ch.hair, cap = (grow, th) => part(new T.SphereGeometry(3.95 + grow, RAD, RAD, 0, Math.PI * 2, 0, th), c, { p: [-.35, 5.5, 0], r: [0, 0, .32], s: [1.02, 1.2, .9] }), out = [];
@@ -43,8 +44,8 @@ const dark = (hex, k) => '#' + new T.Color(hex).multiplyScalar(k).getHexString()
 
 function shapes(ch, kit) {
   const sk = ch.skin, { shirt, shorts, trim } = kit, lip = dark(sk, .55), side = (x, z) => Math.abs(z) > 4.4 && Math.abs(x) < .8;
-  const torso = [part(lathe(TORSO, RAD * 3), (x, y, z) => y > 16.1 || (y > 10.6 && Math.abs(z) > 5.5 - (y - 10.6) * .12) ? sk : (y > 15.5 ? trim : side(x, z) ? trim : shirt), { s: [.68, 1, 1] }), part(new T.CylinderGeometry(2.15, 2.6, 4.5, RAD), sk, { p: [.2, 18, 0] })];
-  for (const z of [-1, 1]) torso.push(part(orb(3.35), sk, { p: [-.4, 13.9, z * 7.3], s: [.86, .92, .95] }));
+  const torso = [part(lathe(TORSO, RAD * 3), (x, y, z) => y > 16.1 || (y > 10.6 && Math.abs(z) > 5.1 - (y - 10.6) * .12) ? sk : (y > 15.5 ? trim : side(x, z) ? trim : shirt), { s: [.68, 1, 1] }), part(new T.CylinderGeometry(2.15, 2.6, 4.5, RAD), sk, { p: [.2, 18, 0] })];
+  for (const z of [-1, 1]) torso.push(part(orb(2.65), sk, { p: [-.4, 13.9, z * 6.2], s: [.86, .92, .95] }));
   const hips = [part(lathe([[-6, 4.6], [-3, 6.2], [0, 6.1], [2.6, 5.5]]), (x, y, z) => y > 1.7 ? trim : side(x, z) ? trim : shorts, { s: [.76, 1, 1] })];
   const jaw = v => { if (v.y < 0) { const k = -v.y / 4; v.z *= 1 - k * .26; v.x += k * .5; } };
   const head = [part(orb(3.9, RAD * 1.3 | 0), sk, { p: [0, 5.2, 0], s: [.98, 1.22, .86], warp: jaw }),
@@ -54,14 +55,14 @@ function shapes(ch, kit) {
     part(rod(.4, 1.5), '#1c1210', { p: [3.5, 6.75, z * 1.45], r: [Math.PI / 2 + z * .12, 0, 0] }), part(orb(1, 8), dark(sk, .9), { p: [-.2, 5, z * 3.35], s: [.7, 1.1, .4] }));
   if (ch.hair === 0 || ch.hair === 5 || ch.speed < 62) head.push(part(new T.SphereGeometry(3.98, RAD, RAD, 0, Math.PI * 2, 2.25, .9), '#1a1110', { p: [.12, 5.2, 0], s: [.99, 1.22, .86], warp: jaw }));
   head.push(...hairParts(ch));
-  const buff = .86 + ch.dunk / 420, armU = [part(lathe([[-9.4, 1.55], [-7, 1.8], [-4.5, 2.75], [-1.5, 2.95], [.6, 2.4], [2, .3]]), sk, { s: [buff, 1, buff] })];
+  const buff = .86 + ch.dunk / 420, armU = [part(lathe([[-9.4, 1.55], [-7, 1.8], [-4.5, 2.15], [-1.5, 2.4], [.6, 2.05], [2, .3]]), sk, { s: [buff, 1, buff] })];
   const hand = (z, open) => { const o = [part(orb(1.55, 10), sk, { p: [.1, -9.9, 0], s: [.62, 1.15, .95] })]; for (let i = 0; i < 4; i++) o.push(part(rod(.36, 1.9), sk, { p: [.25, -12.3 + Math.abs(i - 1.4) * .25, (i - 1.5) * .76], r: [(i - 1.5) * -open, 0, .16] })); o.push(part(rod(.42, 1.4), sk, { p: [.7, -10.3, z * -1.55], r: [z * .75, 0, .3] })); return o; };
-  const armL = z => [part(lathe([[-9, 1.05], [-7.5, 1.12], [-4.5, 1.95], [-2, 2.3], [0, 1.8], [1.2, .3]]), sk, { s: [buff, 1, buff] }), part(new T.CylinderGeometry(1.4, 1.4, 1.7, RAD), z > 0 ? trim : sk, { p: [0, -7.4, 0], s: [z > 0 ? 1 : .7, 1, z > 0 ? 1 : .7] }), ...hand(z, .12)];
-  const thigh = [part(lathe([[-13, 2.15], [-10, 2.5], [-6, 3.3], [0, 3.6]]), sk), part(lathe([[-12.6, 5.5], [-11.4, 5.5], [-6, 5], [0, 4.4], [2.4, 2.4]]), (x, y, z) => y < -11 ? trim : Math.abs(z) > 3.6 && Math.abs(x) < .8 ? trim : shorts, { s: [.95, 1, .9] })];
-  const shin = [part(lathe([[-12.3, 1.2], [-9.5, 1.35], [-5.5, 2.35], [-3, 2.65], [0, 2.25], [1.6, .4]]), sk, { warp: v => { v.x -= Math.max(0, 1 - Math.abs(v.y + 4) / 5) * .55; } }), part(lathe([[-12.4, 1.65], [-9, 1.6], [-7.6, 1.72], [-7.4, 1.4]]), (x, y) => y > -8.6 && y < -8 ? trim : '#f6f6f6')];
+  const armL = z => [part(lathe([[-9, 1.05], [-7.5, 1.12], [-4.5, 1.55], [-2, 1.85], [0, 1.55], [1.2, .3]]), sk, { s: [buff, 1, buff] }), part(new T.CylinderGeometry(1.4, 1.4, 1.7, RAD), z > 0 ? trim : sk, { p: [0, -7.4, 0], s: [z > 0 ? 1 : .7, 1, z > 0 ? 1 : .7] }), ...hand(z, .12)];
+  const thigh = [part(lathe([[-13, 2.15], [-10, 2.5], [-6, 3.3], [0, 3.6]]), sk), part(lathe([[-11.6, 4.8], [-10.6, 4.8], [-6, 4.4], [0, 3.9], [2.4, 2.2]]), (x, y, z) => y < -10.4 ? trim : Math.abs(z) > 3.6 && Math.abs(x) < .8 ? trim : shorts, { s: [.95, 1, .9] })];
+  const shin = [part(lathe([[-12.3, 1.2], [-9.5, 1.35], [-5.5, 1.95], [-3, 2.2], [0, 1.95], [1.6, .4]]), sk, { warp: v => { v.x -= Math.max(0, 1 - Math.abs(v.y + 4) / 5) * .55; } }), part(lathe([[-12.4, 1.65], [-9, 1.6], [-7.6, 1.72], [-7.4, 1.4]]), (x, y) => y > -8.6 && y < -8 ? trim : '#f6f6f6')];
   const sole = v => { v.z *= 1 + (v.x > 1 ? .12 : -.06); };
-  const foot = [part(new T.SphereGeometry(1, RAD, RAD >> 1, 0, Math.PI * 2, 0, Math.PI / 2), ch.shoe, { p: [1.6, -1.6, 0], s: [5.1, 3.5, 2.5], warp: sole }), part(new T.CylinderGeometry(1.95, 2.25, 3, RAD), ch.shoe, { p: [-.7, -.1, 0], s: [1.1, 1, .88] }),
-    part(new T.CylinderGeometry(1, 1, .85, RAD), '#ffffff', { p: [1.6, -1.8, 0], s: [5.3, 1.15, 2.65], warp: sole }), part(rod(.32, 2.2), trim, { p: [1.2, .1, 1.72], r: [0, 0, -.75] }), part(rod(.32, 2.2), trim, { p: [1.2, .1, -1.72], r: [0, 0, -.75] })];
+  const foot = [part(new T.SphereGeometry(1, RAD, RAD >> 1, 0, Math.PI * 2, 0, Math.PI / 2), ch.shoe, { p: [1.6, -1.6, 0], s: [4.7, 3, 2.15], warp: sole }), part(new T.CylinderGeometry(1.95, 2.25, 3, RAD), ch.shoe, { p: [-.7, -.1, 0], s: [1.1, 1, .88] }),
+    part(new T.CylinderGeometry(1, 1, .85, RAD), '#ffffff', { p: [1.6, -1.8, 0], s: [4.9, 1, 2.3], warp: sole }), part(rod(.32, 2.2), trim, { p: [1.2, .1, 1.72], r: [0, 0, -.75] }), part(rod(.32, 2.2), trim, { p: [1.2, .1, -1.72], r: [0, 0, -.75] })];
   return { hips, torso, head, armUL: armU, armUR: armU, armLL: armL(-1), armLR: armL(1), thighL: thigh, thighR: thigh, shinL: shin, shinR: shin, footL: foot, footR: foot };
 }
 const ramp = new T.DataTexture(new Uint8Array([95, 95, 168, 255, 255]), 5, 1, T.RedFormat); ramp.minFilter = ramp.magFilter = T.NearestFilter; ramp.needsUpdate = true;
@@ -69,7 +70,7 @@ export const cel = (o = {}) => new T.MeshToonMaterial({ vertexColors: true, grad
 const mat = cel();
 // Outline: the back faces, swollen along the normals and pushed away so they only show around the silhouette.
 export const ink = new T.MeshBasicMaterial({ color: '#1a0f1c', side: T.BackSide, fog: false, toneMapped: false });
-ink.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed = position + normal * .62;').replace('#include <project_vertex>', `#include <project_vertex>
+ink.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed = position + normal * .5;').replace('#include <project_vertex>', `#include <project_vertex>
   vec4 far = projectionMatrix * vec4(mvPosition.xy, mvPosition.z - 5., 1.); gl_Position.z = far.z / far.w * gl_Position.w;`); };
 function numberTex(n, col) {
   const cv = document.createElement('canvas'); cv.width = cv.height = 128; const c = cv.getContext('2d'); c.font = '900 104px Impact, "Arial Black", sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineWidth = 9; c.strokeStyle = '#fff'; c.lineWidth = 16; c.strokeText(n, 64, 70); c.fillStyle = col; c.fillText(n, 64, 70);
@@ -77,7 +78,7 @@ function numberTex(n, col) {
 }
 export function makeRig(ch, team, detail = 20, kit = KIT[team]) {
   RAD = detail; const root = new T.Group(), bone = {}, parts = shapes(ch, kit);
-  for (const k in parts) { const m = new T.Mesh(merge(parts[k]), mat); m.castShadow = true; m.receiveShadow = false; if (detail > 12) m.add(new T.Mesh(m.geometry, ink)); root.add(bone[k] = m); }
+  for (const k in parts) { const m = new T.Mesh(merge(parts[k]), mat); m.castShadow = true; m.receiveShadow = false; if (detail > 12) m.add(new T.Mesh(m.geometry, ink)); if (/thigh|shin/.test(k)) m.scale.y = LEG / 12.5; root.add(bone[k] = m); }
   if (detail > 12) {
     const tex = numberTex(String((ch.handle * 7 + ch.dunk) % 90 + 1), kit.num), m = new T.MeshBasicMaterial({ map: tex, transparent: true, polygonOffset: true, polygonOffsetFactor: -2 });
     const band = curve(TORSO, 40).filter(v => v.y > 4.6 && v.y < 12.2).map(v => new T.Vector2(v.x + .13, v.y));
@@ -141,6 +142,7 @@ function want(p, has, w, rig) {
     if (i === 6) Object.assign(P, { ax: 5, ay: 24, az: -9, bx: 6, by: 53, bz: 9 }); // one hand up
     if (i === 7) Object.assign(P, { ax: 1, ay: 24.5, az: -8, bx: 1, by: 24.5, bz: 8, pit: 0 }); // hands on hips
   } else if (w.cheer && !has) { const j = Math.abs(Math.sin(t * 7 + p.i)); Object.assign(P, { hy: 24.5 + j, ax: 5, ay: 46 + j * 5, az: -12, bx: 7, by: 48 + j * 5, bz: 11, hp: .25, pit: -.05 }); }
+  if (s !== 'down') { P.hy += LIFT; P.ay += LIFT; if (s !== 'hang' && !(has && (s === 'free' || s === 'reach'))) P.by += LIFT; }
   return P;
 }
 
@@ -160,12 +162,12 @@ export function poseRig(rig, p, has, w, dt) { // dt 0 snaps straight to the pose
   bone.hips.position.copy(hip); bone.hips.rotation.set(o.rol * .5, -o.twi * .5, -o.pit * .35, 'YXZ');
   bone.torso.position.set(o.hx, o.hy + 1.5, o.hz); bone.torso.rotation.set(o.rol, o.twi, -o.pit, 'YXZ'); bone.torso.updateMatrix();
   const on = (x, y, z) => V(x, y, z).applyMatrix4(bone.torso.matrix);
-  bone.head.position.copy(on(.4, 17.4, 0)); bone.head.scale.setScalar(.87); bone.head.rotation.set(0, o.ht + o.twi * .3, -o.pit - o.hp, 'YXZ');
+  bone.head.position.copy(on(.4, 17.4, 0)); bone.head.scale.setScalar(.8); bone.head.rotation.set(0, o.ht + o.twi * .3, -o.pit - o.hp, 'YXZ');
   for (const [n, z, fx, fy, fz, pitch] of [['L', -3.3, o.lx, o.ly, o.lz, o.lp], ['R', 3.3, o.rx, o.ry, o.rz, o.rp]]) {
-    const end = limb(bone['thigh' + n], bone['shin' + n], hip.clone().add(V(0, -1.5, z)), V(fx, 2.2 + fy, fz), 12.5, 12.4, V(1, .12, z * .06), 1), f = bone['foot' + n]; f.position.copy(end); f.rotation.set(0, -z * .05, pitch); if (pitch < 0 && fy < 1) f.position.y += -pitch * 1.6;
+    const end = limb(bone['thigh' + n], bone['shin' + n], hip.clone().add(V(0, -1.5, z)), V(fx, 2.2 + fy, fz), LEG, LEG - .1, V(1, .12, z * .06), 1), f = bone['foot' + n]; f.position.copy(end); f.rotation.set(0, -z * .05, pitch); if (pitch < 0 && fy < 1) f.position.y += -pitch * 1.6;
   }
   for (const [i, n, z, x, y, zz] of [[0, 'L', -1, o.ax, o.ay, o.az], [1, 'R', 1, o.bx, o.by, o.bz]]) {
-    const sh = on(-.3, 13.6, z * 7.8), low = bone['armL' + n], end = limb(bone['armU' + n], low, sh, V(x, y, zz), 9, 8.6, y > 40 ? V(.5, -.2, z * 1) : V(-.75, -.75, z * .55), -1);
+    const sh = on(-.3, 13.6, z * 6.6), low = bone['armL' + n], end = limb(bone['armU' + n], low, sh, V(x, y, zz), 9, 8.6, y > 40 ? V(.5, -.2, z * 1) : V(-.75, -.75, z * .55), -1);
     rig.hand[i].copy(end).addScaledVector(V(0, -1, 0).applyQuaternion(low.quaternion), 3.4);
   }
   root.updateMatrixWorld(true);
