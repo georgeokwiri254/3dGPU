@@ -88,7 +88,7 @@ export function goPublic(g: Game, pct = 0.15, k = 1): string {
 }
 
 // ---------------------------------------------------------------- the books (as in CPU vs GPU: income statement, balance sheet, cash flow)
-export type Line = 'sales' | 'cloud' | 'ai' | 'cogs' | 'power' | 'marketing' | 'salaries' | 'rnd' | 'interest' | 'minority' | 'capex' | 'invest' | 'debt' | 'equity';
+export type Line = 'sales' | 'cloud' | 'ai' | 'cogs' | 'power' | 'marketing' | 'salaries' | 'rnd' | 'interest' | 'minority' | 'capex' | 'invest' | 'debt' | 'equity' | 'oneoff'; // oneoff: contracts, decisions and milestones
 export type Books = Partial<Record<Line, number>>;
 export const REVENUE: Line[] = ['sales', 'cloud', 'ai'], OPEX: Line[] = ['cogs', 'power', 'marketing', 'salaries', 'rnd'];
 /** Record money in this quarter's books. Revenue and costs both count as positive amounts. */
@@ -100,7 +100,7 @@ export function book(g: Game, l: Line, v: number) {
 const sum = (b: Books, ls: Line[]) => ls.reduce((a, l) => a + (b[l] ?? 0), 0);
 export const revenueOf = (b: Books) => sum(b, REVENUE);
 export const opIncome = (b: Books) => revenueOf(b) - sum(b, OPEX);
-export const netIncome = (b: Books) => opIncome(b) - (b.interest ?? 0) - (b.minority ?? 0);
+export const netIncome = (b: Books) => opIncome(b) - (b.interest ?? 0) - (b.minority ?? 0) + (b.oneoff ?? 0);
 
 // ---------------------------------------------------------------- divisions: spin off and list them on their own
 export type Div = 'gpu' | 'cpu' | 'mobile' | 'pc' | 'robots' | 'cloud' | 'ai' | 'quantum' | 'xr' | 'net' | 'soft' | 'mem' | 'eda' | 'space' | 'body' | 'secbio' | 'devices' | 'energy';

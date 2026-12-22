@@ -3,6 +3,7 @@ import { PROCESSES, STATION_INFO } from './process.ts';
 import { MODELS } from './tools3d.ts';
 import { marketHtml, talentHtml, stationExtras, financeHtml, logo, stockSort, MARKS } from './bizui.ts';
 import { shopHtml, shopAct } from './shop.ts';
+import { missionsHtml, missionAct, attention } from './missions.ts';
 import { listDivision, takePrivate, buyPct, ownPct, type Div } from './finance.ts';
 import { apply as applyDecision, setPower } from './execs.ts';
 import { companyValue, borrow, repay, raise, goPublic, secondary, buyback, buyStock, sellStock, dateText, quarterOf, quarterName, SPEEDS, year } from './finance.ts';
@@ -48,6 +49,9 @@ const world = createWorld($('stage'), game, {
 let modelsSeen = game.biz.models.length; // announce each model the lab releases
 function renderHud() {
   if (game.biz.models.length > modelsSeen) { const m = game.biz.models[game.biz.models.length - 1]; modelsSeen = game.biz.models.length; toast(`🧠 Your lab released ${m.name} (${m.open ? 'open weights' : 'closed API'}), quality ${m.q}`); }
+  if (game.miss.news) { toast(game.miss.news); game.miss.news = undefined; }
+  document.querySelector('[data-open="missions"]')!.classList.toggle('can', attention(game));
+  if (!$('missions').hidden) setHtml('missionList', missionsHtml(game));
   if (game.fin.news) { toast(`🆕 ${game.fin.news} just listed on the stock market: buy in from the stock table`); game.fin.news = undefined; }
   $('cash').textContent = `$${fmt(game.cash)}`;
   $('goal').textContent = objective(game);
@@ -75,7 +79,7 @@ function renderHud() {
 }
 
 /** Replace a list's HTML only when it changed, so buttons keep working while the HUD refreshes. */
-function setHtml(id: string, html: string) { const el = $(id); if (el.dataset.html !== html) { el.innerHTML = html; el.dataset.html = html; } }
+function setHtml(id: string, html: string) { const el = $(id); if (el.dataset.html !== html) { const top = el.scrollTop; el.innerHTML = html; el.dataset.html = html; el.scrollTop = top; } }
 function renderPlan() {
   const now = archPhase(game);
   const html = ARCH_PHASES.map((p, i) => {
@@ -273,7 +277,7 @@ function renderMarket() { setHtml('marketList', marketHtml(game)); }
 document.addEventListener('change', e => { const el = e.target as HTMLInputElement; if (el.id !== 'bpctIn') return; const v = +el.value; if (v >= 0.1 && v <= 100) { game.fin.buyPct = v / 100; toast(`Each Buy now gets ${v}% of the company`); save(); renderHud(); } else toast('Type a percentage from 0.1 to 100'); });
 // one click handler for every business button (market, talent, station pop-up)
 document.addEventListener('click', e => {
-  const b = (e.target as HTMLElement).closest<HTMLElement>('[data-price],[data-mkt],[data-hire],[data-fire],[data-max],[data-sub],[data-train],[data-power],[data-budget],[data-fin],[data-speed],[data-dec],[data-autotrain],[data-ssort],[data-bpct],[data-ip],[data-study],[data-shop]');
+  const b = (e.target as HTMLElement).closest<HTMLElement>('[data-price],[data-mkt],[data-hire],[data-fire],[data-max],[data-sub],[data-train],[data-power],[data-budget],[data-fin],[data-speed],[data-dec],[data-autotrain],[data-ssort],[data-bpct],[data-ip],[data-study],[data-shop],[data-miss]');
   if (!b) return;
   const d = b.dataset;
   let msg = '';
@@ -290,6 +294,7 @@ document.addEventListener('click', e => {
   else if (d.speed) game.fin.speed = +d.speed;
   else if (d.ip) msg = buyLicence(game, d.ip as Item) || 'IP licensed: you now make the best product';
   else if (d.shop) msg = shopAct(game, d.shop);
+  else if (d.miss) msg = missionAct(game, d.miss);
   else if (d.study) msg = study(game, d.study as Item) || 'Product knowledge +5';
   else if (d.bpct) game.fin.buyPct = +d.bpct;
   else if (d.ssort) { stockSort.desc = stockSort.key === d.ssort ? !stockSort.desc : d.ssort !== 'sym'; stockSort.key = d.ssort as typeof stockSort.key; }

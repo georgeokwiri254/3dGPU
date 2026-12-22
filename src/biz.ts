@@ -3,6 +3,7 @@
 import type { Game, Item, Key, Track } from './game.ts';
 import type { Decision } from './execs.ts';
 import { book, year } from './finance.ts';
+import { fxMul } from './missions.ts';
 import { lithoTier, machines, outMul, STATIONS, UPGRADES, SELLABLE, synergy } from './game.ts';
 
 // ---------------------------------------------------------------- market: real companies
@@ -378,9 +379,10 @@ export function shares(g: Game, s: Seg): Share[] {
 /** What each sale earns vs the base price: your price level × how many buyers you win (more than a fair share pays off). */
 export function saleMult(g: Game, s: Seg): number {
   const sh = shares(g, s), n = sh.length;
-  if (n < 2) return priceLevel(g, s);
+  const boost = fxMul(g, 'sales');
+  if (n < 2) return priceLevel(g, s) * boost;
   const d = Math.min(2, Math.max(0.3, (sh[0].share * n) ** 0.4 * 1.3));
-  return priceLevel(g, s) * d;
+  return priceLevel(g, s) * d * boost;
 }
 export const mktPct = (g: Game) => MKT_LEVELS[g.biz.mkt].pct;
 
@@ -489,7 +491,7 @@ export function worldSales(g: Game, it: Item): number {
   const m = MARKET[it], k = maker(it);
   if (!m || STATIONS[k].zone > g.zone || !(g.st[k].t > 0)) return 0;
   const games = it === 'card' || it === 'pc' || it === 'gamepass' ? 1 + 0.25 * synergy(g, 'games') : 1; // great games sell graphics cards and PCs
-  return m.b * 1e9 * marketGrowth(g, it) / 365 * shares(g, it)[0].share * priceLevel(g, it) * reach(g, k) * games * evMul(g, it);
+  return m.b * 1e9 * marketGrowth(g, it) / 365 * shares(g, it)[0].share * priceLevel(g, it) * reach(g, k) * games * evMul(g, it) * fxMul(g, 'sales');
 }
 
 // ---------------------------------------------------------------- data centre power

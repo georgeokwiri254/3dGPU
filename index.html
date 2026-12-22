@@ -37,6 +37,7 @@
 
   <nav class="bottom">
     <button data-open="upgrades"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>Upgrades</button>
+    <button data-open="missions"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 21V4M6 5h12l-3 4 3 4H6"/></svg>Missions</button>
     <button data-open="robots"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="8" width="14" height="11" rx="2"/><path d="M12 8V4M9 13h.01M15 13h.01M9 16.5h6M3 12v3M21 12v3"/><circle cx="12" cy="3.5" r="1"/></svg>Robots</button>
       <button data-open="stock"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8l9-5 9 5v10l-9 5-9-5zM3 8l9 5 9-5M12 13v10"/></svg>Stock</button>
       <button data-open="market"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"/></svg>Market</button>
@@ -81,6 +82,12 @@
     <div class="sheet"><i class="grab"></i>
       <header><h2>Upgrades</h2><button class="x" data-close aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
       <div class="list" id="upList"></div>
+    </div>
+  </section>
+  <section class="modal" id="missions" hidden>
+    <div class="sheet"><i class="grab"></i>
+      <header><h2>Missions</h2><button class="x" data-close aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
+      <div class="list" id="missionList"></div>
     </div>
   </section>
   <section class="modal" id="robots" hidden>

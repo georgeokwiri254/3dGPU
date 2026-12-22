@@ -176,7 +176,7 @@ function statementsHtml(g: Game): string {
   return `<div class="seg-card"><h3>📊 Income statement</h3><div class="fs-wrap"><table class="fs">${head}
       ${tr('Product sales', ln('sales'))}${tr('Cloud compute', ln('cloud'))}${tr('AI model API', ln('ai'))}${tr('Revenue', revenueOf, 'tot')}
       ${tr('Production costs', ln('cogs', -1))}${tr('Data-centre power', ln('power', -1))}${tr('Marketing', ln('marketing', -1))}${tr('Executives', ln('salaries', -1))}${tr('R&D', ln('rnd', -1))}
-      ${tr('Operating income', opIncome, 'tot')}${tr('Interest', ln('interest', -1))}${tr('Minority shareholders', ln('minority', -1))}${tr('Net income', netIncome, 'tot')}</table></div></div>
+      ${tr('Operating income', opIncome, 'tot')}${tr('Interest', ln('interest', -1))}${tr('Minority shareholders', ln('minority', -1))}${tr('Contracts & one-offs', ln('oneoff'))}${tr('Net income', netIncome, 'tot')}</table></div></div>
     <div class="seg-card"><h3>💵 Cash flow</h3><div class="fs-wrap"><table class="fs">${head}
       ${tr('From operations', netIncome)}${tr('Plant & upgrades', ln('capex', -1))}${tr('Shares bought / sold', ln('invest', -1))}
       ${tr('Loans', ln('debt'))}${tr('Equity raised', ln('equity'))}

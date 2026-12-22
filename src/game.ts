@@ -2,6 +2,7 @@
 import { type Fin, newFin, finTick, year, divOf, outside, noteRevenue, book } from './finance.ts';
 import { execTick } from './execs.ts';
 import { type Shop, newShop, shopTick } from './shop.ts';
+import { type Missions, newMissions, missionTick, noteMade, fxMul } from './missions.ts';
 import { type Biz, newBiz, saleMult, mktPct, worldSales, subLvl, execSpeed, execRP, execResCost, dcPower, apiIncome, modelRP, bizTick, royalty, knowSegs, addKnow, SEG_TRACKS } from './biz.ts';
 // Carry-and-drop tycoon: stations make items, you (and hired workers) carry them to the next station or the dock.
 
@@ -204,6 +205,7 @@ export interface Game {
   dc: number; earned: number;
   biz: Biz; // market, executives, AI models, section sub-systems
   shop: Shop; // online store
+  miss: Missions; // contracts, decisions, milestones
   fin: Fin; // calendar, loans, investors, shares
   lab: number; rp: number; res: Record<Track, number>; // GPUs training in the lab, research points, research tier per track
   dcBots?: number; // robots that only carry graphics cards from card assembly to the data centre; unset = a fifth of the fleet
@@ -226,7 +228,7 @@ function actOnOwn(b: Biz): Biz {
 
 export function newGame(): Game {
   return {
-    cash: 0, zone: 0, unlockPaid: 0, carry: [], dc: 0, earned: 0, lab: 0, rp: 0, biz: newBiz(), fin: newFin(), shop: newShop(),
+    cash: 0, zone: 0, unlockPaid: 0, carry: [], dc: 0, earned: 0, lab: 0, rp: 0, biz: newBiz(), fin: newFin(), shop: newShop(), miss: newMissions(),
     res: Object.fromEntries(TRACKS.map(t => [t, 0])) as Record<Track, number>,
     st: Object.fromEntries(KEYS.map(k => [k, { inbox: {}, out: 0, t: 0 }])) as Record<Key, Station>,
     up: Object.fromEntries(UP_KEYS.map(k => [k, 0])) as Record<Up, number>,
@@ -236,7 +238,7 @@ export function newGame(): Game {
 export const loadGame = (saved: Partial<Game>): Game => {
   const g = newGame(), up = { ...g.up, ...saved.up };
   if (up.workers) { up.bots = Math.min(UPGRADES.bots.max, up.bots + 2 * up.workers); up.workers = 0; } // human haulers retired: each becomes two robots
-  return { ...g, ...saved, up, st: { ...g.st, ...saved.st }, res: { ...g.res, ...saved.res }, biz: actOnOwn({ ...g.biz, ...saved.biz }), shop: { ...g.shop, ...saved.shop }, fin: { ...g.fin, ...saved.fin, lastEarned: saved.earned ?? 0 } };
+  return { ...g, ...saved, up, st: { ...g.st, ...saved.st }, res: { ...g.res, ...saved.res }, biz: actOnOwn({ ...g.biz, ...saved.biz }), shop: { ...g.shop, ...saved.shop }, miss: { ...g.miss, ...saved.miss }, fin: { ...g.fin, ...saved.fin, lastEarned: saved.earned ?? 0 } };
 };
 
 /** Real GPU design phases. The Architecture lab upgrade level moves the project through them (2 levels a phase). */
@@ -256,7 +258,7 @@ export const archPhase = (g: Game) => Math.min(ARCH_PHASES.length - 1, Math.floo
 
 
 export const unlocked = (g: Game, k: Key) => STATIONS[k].zone <= g.zone;
-export const cycleTime = (g: Game, k: Key) => STATIONS[k].time * 0.85 ** g.up[k] * 0.92 ** g.res.fab * 0.94 ** subLvl(g, k, 'speed') * execSpeed(g);
+export const cycleTime = (g: Game, k: Key) => STATIONS[k].time * 0.85 ** g.up[k] * 0.92 ** g.res.fab * 0.94 ** subLvl(g, k, 'speed') * execSpeed(g) / fxMul(g, 'speed');
 /** Electricity, chemicals and gases for one batch (5% of what it sells for); the section's cost sub-system lowers it. */
 export const runCost = (g: Game, k: Key) => STATIONS[k].makes ? 0.05 * ITEMS[STATIONS[k].makes!].price * STATIONS[k].n * 0.88 ** subLvl(g, k, 'cost') * 0.9 ** bwLvl(g, k) : 0;
 /** Machines working side by side at a station: each extra scanner exposes another wafer every cycle. */
@@ -281,7 +283,7 @@ export const labRP = (g: Game) => g.lab * (1 + g.up.lab * 0.2) * (1 + g.res.mode
 export const DC_RP = 0.1; // research points a second per rented-out data centre GPU (customers' workloads teach you what to build next)
 /** Research points a second from the R&D team in every production section: grows with the square of its level, and later zones do more advanced research. */
 export const secRP = (g: Game) => KEYS.reduce((a, k) => a + (STATIONS[k].makes && unlocked(g, k) ? 0.2 * (1 + g.up[k]) ** 2 * (1 + STATIONS[k].zone / 2) : 0), 0);
-export const rpRate = (g: Game) => (labRP(g) + g.dc * DC_RP + secRP(g)) * execRP(g) * modelRP(g) * resMult(g, 'quantum') * (1 + 0.3 * synergy(g, 'eda'));
+export const rpRate = (g: Game) => (labRP(g) + g.dc * DC_RP + secRP(g)) * execRP(g) * modelRP(g) * resMult(g, 'quantum') * (1 + 0.3 * synergy(g, 'eda')) * fxMul(g, 'rp');
 /** Subsidiary synergy (as in CPU vs GPU): 0 while a section is locked, then 0.5 rising to 1 at upgrade level 10. */
 export const synergy = (g: Game, k: Key) => unlocked(g, k) ? 0.5 + g.up[k] / 20 : 0;
 // UPGRADE_SCALE: upgrades cost 3x their table price and climb 1.85x a level, so they take real saving
@@ -383,6 +385,7 @@ export function tick(g: Game, dt: number, rand: () => number = Math.random) {
       const extra = (g.biz.frac[k] ?? 0) + n * batches * 0.05 * subLvl(g, k, 'yield'); // better yield: some batches give an extra item
       s.out += n * batches + Math.floor(extra);
       g.biz.frac[k] = extra % 1;
+      noteMade(g, def.makes, n * batches + Math.floor(extra));
       const rc = Math.min(g.cash, runCost(g, k) * batches); g.cash -= rc; book(g, 'cogs', rc);
     }
   }
@@ -403,6 +406,7 @@ export function tick(g: Game, dt: number, rand: () => number = Math.random) {
   g.rp += rpRate(g) * dt;
   shopTick(g, dt); // online orders
   bizTick(g, dt, rand, Math.max(0, income)); // marketing budget, executive pay, rival prices, model training
+  missionTick(g, dt, rand); // contracts, decisions
   finTick(g, dt, rand); // calendar, loan interest, share prices
   const acts = execTick(g); // executives with power to act spend their budget once a month
   if (acts.length) g.biz.execLog = [...acts, ...g.biz.execLog].slice(0, 12);

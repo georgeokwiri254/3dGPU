@@ -332,3 +332,5 @@ svg.mark { fill: currentColor; stroke: none; width: 20px; height: 20px; }
 
 .stk.stock td { white-space: normal; vertical-align: top; }
 .stk.stock td:first-child { min-width: 120px; }
+.track.miss { display: block; height: 6px; margin: 3px 0; border-radius: 6px; background: rgba(255, 255, 255, 0.1); overflow: hidden; }
+.track.miss i { display: block; height: 100%; background: var(--acid); }

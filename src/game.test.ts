@@ -356,3 +356,26 @@ console.log('finance screen renders');
   assert.notEqual(G.bestJob(s), 'pcline', 'PCs stay at the line for online orders');
   const pc = S.storePlan(s, 0).find(d => d.act[0] === 'list' && d.act[1] === 'pc'); assert.ok(!pc || pc.act[3] === 0, 'no PCs held back for production');
   console.log('smart robot checks passed'); }
+{ // missions: contracts, decisions, milestones
+  const M = await import('./missions.ts'), G = await import('./game.ts');
+  const half = () => 0.5;
+  const c = newGame(); c.zone = 1; c.miss.rate.mask = 1; c.st.arch.out = 0;
+  const o = M.makeOffer(c, half)!; assert.ok(o && o.it === 'mask' && o.n > 0 && o.n <= o.left / 2, 'half of production can fill it in time');
+  c.miss.offers = [o]; M.missionAct(c, 'take:mask'); assert.equal(c.miss.deals.length, 1);
+  c.st.arch.out = 10; M.noteMade(c, 'mask', 10); assert.ok(o.got === 5 && c.st.arch.out === 5, 'half goes to the contract');
+  c.cash = 0; c.st.arch.out = o.n; const earned = c.earned; M.missionAct(c, 'ship:mask');
+  assert.ok(c.cash === o.pay && c.st.arch.out === 5 && c.miss.streak === 1 && c.earned === earned, 'paid once, only what was needed is shipped, not counted as recurring revenue');
+  assert.ok(Math.abs((c.fin.books.oneoff ?? 0) - o.pay) < 1e-6, 'booked');
+  c.miss.deals = [{ ...o, got: 0, left: 1 }]; c.cash = 5; M.missionTick(c, 2, half); assert.ok((c.miss.deals.length as number) === 0 && (c.miss.streak as number) === 0 && (c.cash as number) === 0, 'late: streak lost, the penalty never puts cash below zero');
+  M.DECISIONS.forEach((d, i) => d.opts.forEach((_, j) => [0, 0.99].forEach(r => {
+    const g2 = newGame(); g2.cash = 1e6; g2.miss.ask = { i, left: 9 }; assert.equal(M.decide(g2, j, () => r), ''); assert.ok(g2.miss.ask === null && g2.cash >= 0 && g2.miss.askT > 0); })));
+  for (const d of M.DECISIONS) assert.ok(!d.opts[d.opts.length - 1].cost, 'the option nobody chose is always affordable');
+  const f = newGame(); const t0 = G.cycleTime(f, 'arch'), p0 = G.basePrice(f, 'mask') * saleMult(f, 'mask'); f.miss.fx = [{ kind: 'speed', m: 2, left: 1, t: '' }, { kind: 'sales', m: 2, left: 1, t: '' }];
+  assert.ok(Math.abs(G.cycleTime(f, 'arch') - t0 / 2) < 1e-9 && Math.abs(G.basePrice(f, 'mask') * saleMult(f, 'mask') - p0 * 2) < 1e-9); M.missionTick(f, 2, half); assert.equal(f.miss.fx.length, 0, 'effects wear off');
+  const z = newGame(); z.zone = 4; assert.ok(M.attention(z)); M.missionAct(z, 'claim:z4'); const cash = z.cash; M.missionAct(z, 'claim:z4'); assert.ok(cash > 0 && z.cash === cash, 'a milestone pays once');
+  M.missionAct(z, 'claim:z20'); assert.equal(z.cash, cash, 'and only when reached');
+  const old = loadGame({ cash: 5 } as never); assert.equal(old.miss.deals.length, 0, 'old saves get missions');
+  const run = newGame(); run.zone = 3; run.cash = 1e5; let sd = 9; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 6000; i++) { tick(run, 0.1, rnd); run.st.arch.out = Math.min(run.st.arch.out, 5); } // someone keeps hauling
+  assert.ok(run.miss.offers.length > 0 && run.miss.seen.length > 0, 'ten minutes of play bring offers and decisions'); assert.ok(M.missionsHtml(loadGame(JSON.parse(JSON.stringify(run)))).includes('Sign'));
+  console.log('missions checks passed'); }
