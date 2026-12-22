@@ -4,8 +4,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite --host",
-    "build": "tsc && vite build --base=./",
-    "test": "node src/game.test.ts"
+    "build": "tsc && vite build --base=./ && node -e \"fs.cpSync('And NBA','dist/hoops',{recursive:true})\"",
+    "test": "node src/game.test.ts && node \"And NBA/sim.test.js\""
   },
   "dependencies": {
     "three": "^0.187.0"

@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Blacktop Deuces</title>
+<meta name="description" content="Pixel two-on-two street basketball.">
+<meta name="theme-color" content="#120d1c">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" href="./icon-192.png"><link rel="apple-touch-icon" href="./icon-192.png">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%;overflow:hidden;background:#120d1c;color:#f4f1ff;font:700 16px/1.35 ui-monospace,Menlo,Consolas,monospace;overscroll-behavior:none;user-select:none;-webkit-user-select:none}
+body{display:flex;flex-direction:column;align-items:center;justify-content:center}
+body.touch.tall{justify-content:flex-start}
+#stage{position:relative;container-type:size;flex:none}
+#game{width:100%;height:100%;display:block;image-rendering:pixelated;touch-action:none}
+#hud{position:absolute;inset:0;pointer-events:none;font-size:4.2cqh}
+#bar{position:absolute;top:max(1.5cqh,env(safe-area-inset-top));left:2cqw;right:2cqw;display:grid;grid-template-columns:1fr auto 1fr;gap:2cqw;align-items:start}
+.side{background:#120d1ce6;border-left:.8cqh solid #ffb020;padding:.6cqh 1.2cqh;display:grid;grid-template-columns:1fr auto;align-items:center;min-width:0}
+.side:last-child{border-left:0;border-right:.8cqh solid #2fd3e8}
+.side span{font-size:.62em;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.side b{font-size:1.25em;line-height:1}
+.heat{grid-column:1/3;height:1cqh;margin-top:.5cqh;background:linear-gradient(90deg,#ff5d73 var(--v,0%),#4a4260 0)}
+.heat.lit{background:linear-gradient(90deg,#ffe14a var(--v),#4a4260 0)}
+#mid{text-align:center;background:#120d1ce6;padding:.4cqh 1cqh;line-height:1.1;font-size:.85em}#shot{color:#46f0c8}#shot.low{color:#ff5d73}
+#pause{pointer-events:auto;position:absolute;right:2cqw;top:calc(13cqh + env(safe-area-inset-top));width:44px;height:44px;min-height:0;padding:0;text-align:center;background:#120d1cb0;border:0;color:#fff;font-size:18px}
+#shout{position:absolute;top:24%;left:0;right:0;text-align:center;font-size:min(2em,8.5cqw);white-space:nowrap;font-style:italic;color:#ffe14a;-webkit-text-stroke:.25em #120d1c;paint-order:stroke fill}
+.pop{animation:pop .25s ease-out}@keyframes pop{from{transform:scale(1.8) rotate(-4deg)}}
+#replay{position:absolute;left:4cqw;bottom:3cqh;color:#46f0c8}
+#menu{position:fixed;inset:0;z-index:2;overflow:auto;padding:max(20px,env(safe-area-inset-top)) 16px max(20px,env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:center;gap:10px;background:repeating-linear-gradient(115deg,#1c1430 0 38px,#211839 38px 76px)}
+#menu>:first-child{margin-top:auto}#menu>:last-child{margin-bottom:auto}
+#menu>*{width:min(100%,440px);flex:none}
+h1{margin:0;font-size:clamp(38px,13vw,62px);line-height:.88;letter-spacing:-.05em;color:#ffb020}h1 b{display:block;color:#2fd3e8;margin-left:.6em}
+h2{margin:0;font-size:26px;color:#ffb020}p{margin:0;font-weight:400}.big{font-size:52px;font-weight:700;line-height:1}
+button{font:inherit;color:#f4f1ff;background:#33264f;border:2px solid #5a4685;padding:12px 14px;min-height:48px;text-align:left;cursor:pointer;touch-action:manipulation}
+button small{display:block;font-weight:400;color:#c9bfe6}button:hover{background:#43336a}button:focus-visible{outline:3px solid #46f0c8;outline-offset:2px}button:disabled{opacity:.45;cursor:default}
+.row{display:flex;gap:10px;position:sticky;bottom:0}.row button{flex:1;text-align:center}
+.card{display:flex;gap:12px;background:#120d1c;padding:10px;align-items:center}.card>div{flex:1;min-width:0}canvas{image-rendering:pixelated}.card canvas{width:96px;height:128px}
+.card em{display:block;font-weight:400;font-size:13px;color:#c9bfe6}.bars{display:grid;grid-template-columns:auto 1fr;gap:3px 8px;font-size:12px;align-items:center;margin-top:6px}.bars i{height:7px;background:linear-gradient(90deg,#46f0c8 var(--v),#33264f 0)}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.grid button{padding:4px 1px;font-size:11px;text-align:center;min-width:0;line-height:1.1}.grid canvas{display:block;width:48px;height:64px;margin:0 auto 3px}.grid .on{border-color:#ffb020;background:#5a3b1c}
+.vs{display:flex;gap:20px}figure{margin:0;text-align:center}figure canvas{display:block;width:120px;height:160px;margin:auto}
+dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:8px 12px}dt{color:#46f0c8}dd{margin:0;font-weight:400}
+#controls{position:fixed;left:0;right:0;bottom:0;height:190px;pointer-events:none;padding-bottom:env(safe-area-inset-bottom)}
+#pad{position:absolute;left:18px;bottom:calc(22px + env(safe-area-inset-bottom));width:140px;height:140px;border-radius:50%;background:#ffffff14;border:2px solid #ffffff40;pointer-events:auto;touch-action:none;display:grid;place-items:center}
+#nub{width:58px;height:58px;border-radius:50%;background:#f4f1ffb0;pointer-events:none}
+[data-btn]{position:absolute;pointer-events:auto;touch-action:none;border-radius:50%;width:76px;height:76px;padding:0;text-align:center;font-size:13px;color:#120d1c;border:0}
+[data-btn=shoot]{right:14px;bottom:calc(20px + env(safe-area-inset-bottom));width:92px;height:92px;background:#ffb020d9}[data-btn=pass]{right:114px;bottom:calc(14px + env(safe-area-inset-bottom));background:#2fd3e8d9}[data-btn=trick]{right:88px;bottom:calc(104px + env(safe-area-inset-bottom));background:#ff8fd0d9}
+@media (prefers-reduced-motion:reduce){.pop{animation:none}}
+</style>
+</head>
+<body>
+<div id="stage"><canvas id="game" aria-label="Basketball court"></canvas>
+<div id="hud" hidden><div id="bar"><div class="side"><span id="n0"></span><b id="s0">0</b><div class="heat" id="h0"></div></div><div id="mid"><div id="clock"></div><div id="shot"></div></div><div class="side"><span id="n1"></span><b id="s1">0</b><div class="heat" id="h1"></div></div></div>
+<div id="shout" role="status"></div><div id="replay" hidden>REPLAY</div><button id="pause" aria-label="Pause">II</button></div></div>
+<div id="controls" hidden><div id="pad"><div id="nub"></div></div><button data-btn="trick" id="bt">TRICK</button><button data-btn="pass" id="bp">PASS</button><button data-btn="shoot" id="bs">SHOOT</button></div>
+<main id="menu"></main>
+<script type="module" src="./main.js"></script>
+</body>
+</html>
