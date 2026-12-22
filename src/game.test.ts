@@ -378,4 +378,10 @@ console.log('finance screen renders');
   const run = newGame(); run.zone = 3; run.cash = 1e5; let sd = 9; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
   for (let i = 0; i < 6000; i++) { tick(run, 0.1, rnd); run.st.arch.out = Math.min(run.st.arch.out, 5); } // someone keeps hauling
   assert.ok(run.miss.offers.length > 0 && run.miss.seen.length > 0, 'ten minutes of play bring offers and decisions'); assert.ok(M.missionsHtml(loadGame(JSON.parse(JSON.stringify(run)))).includes('Sign'));
+  const e = newGame(); e.zone = 7; e.miss.offerT = 99; e.miss.askT = 99; const ofr = (it: Item, pay: number, hard = false) => ({ who: 'A', it, n: 10, got: 0, pay, left: 200, hard });
+  const offers = () => [ofr('mask', 1), ofr('cpu', 3), ofr('pc', 2), ofr('soc', 9, true)];
+  e.miss.offers = offers(); M.missionTick(e, 0.1, half); assert.equal(e.miss.deals.length, 0, 'no CEO: the player signs');
+  e.biz.execs.ceo = { ...candidates(e, 'ceo')[0], power: 'advise' }; M.missionTick(e, 0.1, half); assert.equal(e.miss.deals.length, 0, 'an advising CEO does not sign');
+  e.biz.execs.ceo.power = 'act'; M.missionTick(e, 0.1, half); assert.deepEqual(e.miss.deals.map(d => d.it), ['cpu', 'pc'], 'the CEO signs the best-paid offers, not the tight one');
+  e.miss.deals[0].left = 40; e.st.cpufab.out = 10; M.missionTick(e, 0.1, half); assert.ok(e.miss.done === 1 && e.st.cpufab.out === 0, 'and ships stock near the deadline');
   console.log('missions checks passed'); }

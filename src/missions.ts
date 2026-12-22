@@ -60,6 +60,18 @@ export function noteMade(g: Game, it: Item, n: number) {
 /** Units on hand for a contract: at the section and in the warehouse. */
 const onHand = (g: Game, it: Item) => g.st[maker(it)].out + (g.st.warehouse.inbox[it] ?? 0);
 
+/** A CEO allowed to act signs the best-paid offers (tight ones only when the stock already covers them) and ships stock when a deadline is close. */
+const ceoSigns = (g: Game) => !!g.biz.execs.ceo && g.biz.execs.ceo.power !== 'advise';
+function ceoContracts(g: Game) {
+  const m = g.miss;
+  for (const d of [...m.deals]) if (d.left < 45 && onHand(g, d.it) >= 1) missionAct(g, `ship:${d.it}`);
+  for (const d of m.offers.filter(d => !d.hard || onHand(g, d.it) >= d.n).sort((a, b) => b.pay - a.pay)) {
+    if (m.deals.length >= MAX_DEALS) break;
+    missionAct(g, `take:${d.it}`);
+    note(g, `👔 CEO signed ${fmt(d.n)} × ${ITEMS[d.it].name} for ${d.who}`);
+  }
+}
+
 // ---------------------------------------------------------------- boardroom decisions
 /** cash is in minutes of revenue, rp in minutes of research; sales / speed / rpx are [multiplier, seconds]. */
 interface Effect { t: string; cash?: number; brand?: number; rp?: number; sales?: [number, number]; speed?: [number, number]; rpx?: [number, number] }
@@ -163,6 +175,7 @@ export function missionTick(g: Game, dt: number, rand: () => number) {
     const o = makeOffer(g, rand);
     if (o) m.offers = [...m.offers, o].slice(-MAX_OFFERS);
   }
+  if (ceoSigns(g)) ceoContracts(g);
   if (m.ask) { if ((m.ask.left -= dt) <= 0) decide(g, DECISIONS[m.ask.i].opts.length - 1, rand); }
   else if ((m.askT -= dt) <= 0) {
     if (m.seen.length >= DECISIONS.length) m.seen = [];
@@ -210,7 +223,7 @@ export function missionsHtml(g: Game, pic: (section: Key) => string | undefined 
   const goals = MILESTONES.filter(x => !m.claimed.includes(x.id) && !ok.includes(x));
   const val = (x: typeof MILESTONES[number], v: number) => x.money ? `$${fmt(v)}` : fmt(v);
   return ask + (fx ? `<h3>In effect now</h3>${fx}` : '')
-    + `<div class="seg-card"><h3>🤝 Contracts</h3><p class="muted">Half of what the section makes goes to the contract until it is full; Ship stock sends what is already made. Finish on time for brand +3 and 10% more on the next one (streak ${m.streak}: +${Math.round((streakMul(g) - 1) * 100)}%). Miss it and you pay a 10% penalty.</p>
+    + `<div class="seg-card"><h3>🤝 Contracts</h3><p class="muted">Half of what the section makes goes to the contract until it is full; Ship stock sends what is already made. Finish on time for brand +3 and 10% more on the next one (streak ${m.streak}: +${Math.round((streakMul(g) - 1) * 100)}%). Miss it and you pay a 10% penalty.</p><p class="muted">${ceoSigns(g) ? '👔 Your CEO signs the best-paid offers and ships stock before the deadline. Tight ones are left for you, unless the stock already covers them.' : `👔 ${g.biz.execs.ceo ? 'Let your CEO act on their own in HQ' : 'Hire a CEO in HQ'} to have contracts signed for you.`}</p>
     ${m.deals.map(d => deal(d, true)).join('')}${m.offers.map(d => deal(d, false)).join('') || (m.deals.length ? '' : `<p class="muted">${g.zone < 1 ? `Open ${ZONES[1].name} to get customers.` : 'No offers yet: customers look at what your factory makes, so keep it running.'}</p>`)}</div>`
     + `<div class="seg-card"><h3>🏆 Milestones · ${m.claimed.length}/${MILESTONES.length}</h3><p class="muted">Each pays $${fmt(rewardCash(g))} and ${fmt(rewardRP(g))} research points at your size today.</p>
     ${ok.map(x => `<div class="dec won"><span><b>🏆 ${x.t}</b><small class="up">Done</small></span><button class="buy sm" data-miss="claim:${x.id}">Claim</button></div>`).join('')}
