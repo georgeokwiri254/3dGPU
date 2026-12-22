@@ -1,6 +1,6 @@
 // Missions (pure rules + HTML): customer contracts with a deadline, boardroom decisions with real consequences, and milestones.
 // Times are seconds of play, not game days, so the calendar speed never makes a deadline impossible.
-import { ITEMS, SELLABLE, TRACKS, RESEARCH, ZONES, lithoTier, price, rpRate, unlocked, fmt, type Game, type Item } from './game.ts';
+import { ITEMS, SELLABLE, TRACKS, RESEARCH, ZONES, lithoTier, price, rpRate, unlocked, fmt, type Game, type Item, type Key } from './game.ts';
 import { activeSegs, leads, maker, shares } from './biz.ts';
 import { book, companyValue, ownPct, STOCKS } from './finance.ts';
 
@@ -198,13 +198,13 @@ export function missionAct(g: Game, a: string): string {
 /** Time left in steps of 5 seconds, so the screen is not redrawn under a finger every half second. */
 const clock = (s: number) => { const t = Math.ceil(s / 5) * 5; return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; };
 const FX_NAME: Record<FxKind, string> = { sales: 'sales', speed: 'factory speed', rp: 'research' };
-export function missionsHtml(g: Game): string {
+export function missionsHtml(g: Game, pic: (section: Key) => string | undefined = () => undefined): string {
   const m = g.miss, q = m.ask && DECISIONS[m.ask.i], ok = ready(g);
-  const ask = q ? `<div class="seg-card"><h3>❗ Decision · ${clock(m.ask!.left)}</h3><p>${q.t}</p>${q.opts.map((o, i) => {
+  const ask = q ? `<div class="seg-card ask"><h3>❗ Decision · ${clock(m.ask!.left)}</h3><p>${q.t}</p>${q.opts.map((o, i) => {
     const c = optCost(g, o); return `<div class="dec"><span><b>${o.t}</b><small class="muted">${o.hint}</small></span><button class="buy sm" data-miss="pick:${i}" ${c > g.cash ? 'disabled' : ''}>${c ? `$${fmt(c)}` : 'Choose'}</button></div>`; }).join('')}
     <small class="muted">If the time runs out: ${q.opts[q.opts.length - 1].t.toLowerCase()}.</small></div>` : '';
   const fx = m.fx.map(f => `<div class="mk-row"><b>${f.t}</b><span class="${f.m >= 1 ? 'up' : 'down'}">${FX_NAME[f.kind]} ${f.m >= 1 ? '+' : '−'}${Math.round(Math.abs(f.m - 1) * 100)}%</span><span>${clock(f.left)}</span></div>`).join('');
-  const deal = (d: Deal, on: boolean) => `<div class="dec"><span><b>${fmt(d.n)} × ${ITEMS[d.it].name}</b><small>${d.who} · pays <b class="up">$${fmt(d.pay * streakMul(g))}</b> · ${on ? `${clock(d.left)} left` : `${clock(d.left)} to deliver${d.hard ? ' · <b class="down">tight</b>' : ''}`}</small>${on
+  const deal = (d: Deal, on: boolean) => `<div class="dec deal${on ? ' on' : ''}">${(src => src ? `<img src="${src}" alt="">` : '')(pic(maker(d.it)))}<span><b>${fmt(d.n)} × ${ITEMS[d.it].name}</b><small>${d.who} · pays <b class="up">$${fmt(d.pay * streakMul(g))}</b> · ${on ? `${clock(d.left)} left` : `${clock(d.left)} to deliver${d.hard ? ' · <b class="down">tight</b>' : ''}`}</small>${on
     ? `<span class="track miss"><i style="width:${d.got / d.n * 100}%"></i></span><small class="muted">${fmt(d.got)} delivered · ${fmt(onHand(g, d.it))} in stock</small>` : ''}</span>
     <button class="buy sm" data-miss="${on ? 'ship' : 'take'}:${d.it}" ${(on ? onHand(g, d.it) >= 1 : m.deals.length < MAX_DEALS) ? '' : 'disabled'}>${on ? 'Ship stock' : 'Sign'}</button></div>`;
   const goals = MILESTONES.filter(x => !m.claimed.includes(x.id) && !ok.includes(x));
@@ -213,7 +213,7 @@ export function missionsHtml(g: Game): string {
     + `<div class="seg-card"><h3>🤝 Contracts</h3><p class="muted">Half of what the section makes goes to the contract until it is full; Ship stock sends what is already made. Finish on time for brand +3 and 10% more on the next one (streak ${m.streak}: +${Math.round((streakMul(g) - 1) * 100)}%). Miss it and you pay a 10% penalty.</p>
     ${m.deals.map(d => deal(d, true)).join('')}${m.offers.map(d => deal(d, false)).join('') || (m.deals.length ? '' : `<p class="muted">${g.zone < 1 ? `Open ${ZONES[1].name} to get customers.` : 'No offers yet: customers look at what your factory makes, so keep it running.'}</p>`)}</div>`
     + `<div class="seg-card"><h3>🏆 Milestones · ${m.claimed.length}/${MILESTONES.length}</h3><p class="muted">Each pays $${fmt(rewardCash(g))} and ${fmt(rewardRP(g))} research points at your size today.</p>
-    ${ok.map(x => `<div class="dec"><span><b>${x.t}</b><small class="up">Done</small></span><button class="buy sm" data-miss="claim:${x.id}">Claim</button></div>`).join('')}
-    ${goals.map(x => `<div class="dec"><span><b>${x.t}</b><span class="track miss"><i style="width:${Math.min(100, x.now(g) / x.need * 100)}%"></i></span></span><small class="muted">${val(x, x.now(g))} / ${val(x, x.need)}</small></div>`).join('')}</div>`
+    ${ok.map(x => `<div class="dec won"><span><b>🏆 ${x.t}</b><small class="up">Done</small></span><button class="buy sm" data-miss="claim:${x.id}">Claim</button></div>`).join('')}
+    <div class="goals">${goals.map(x => { const v = x.now(g), p = Math.floor(Math.min(1, v / x.need) * 100); return `<div class="goal"><i class="ring" style="--p:${p}"><em>${p}%</em></i><span><b>${x.t}</b><small class="muted">${val(x, v)} / ${val(x, x.need)}</small></span></div>`; }).join('')}</div></div>`
     + (m.log.length ? `<h3>Latest</h3>${m.log.map(t => `<small class="muted">${t}</small>`).join('')}` : '');
 }

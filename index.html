@@ -159,10 +159,13 @@
     <div class="sheet"><i class="grab"></i>
       <header><h2>Menu</h2><button class="x" data-close aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
       <div class="list">
-        <div id="menuPrices" style="display:grid;gap:8px"></div>
-        <button id="roadmapBtn" class="row">Game roadmap: what is built and what is missing</button>
-        <button id="checkUpdate" class="row">Check for updates</button>
-        <button id="addCash" class="row">💰 Inject cash: +$10M</button>
+        <div id="menuHero" class="hero"></div>
+        <div class="tiles">
+          <button id="roadmapBtn"><i>🗺️</i><b>Roadmap</b><small>What is built and what is missing</small></button>
+          <button id="checkUpdate"><i>⟳</i><b>Updates</b><small>Check for a new version</small></button>
+          <button id="addCash"><i>💰</i><b>Inject cash</b><small>+$10M</small></button>
+        </div>
+        <details class="proc"><summary>🏷️ Product prices today</summary><div id="menuPrices" class="prices"></div></details>
         <div class="seg-card"><h3>🏢 Your company</h3>
           <label class="namef">Company name<input id="companyName" maxlength="28" autocomplete="off"></label>
           <label class="namef">Your name<input id="founderName" maxlength="28" autocomplete="off"></label>
@@ -170,7 +173,7 @@
         <div class="seg-card"><h3>💾 Save slots</h3><div id="slots"></div></div>
         <button id="reset" class="row danger">🔄 Reset game (start over)</button>
         <p class="muted" id="version"></p>
-        <p class="muted">The chain: GPU architecture → photomask → lithography on a silicon wafer → dicing &amp; packaging into GPU chips → card assembly → data centre (rent out compute). Patterned wafers also feed the CPU, microcontroller and phone chip fabs; microcontrollers build motherboards; motherboard + CPU + graphics card make a gaming PC; GPU chips + CPUs build humanoid robots; graphics cards in the Frontier AI lab earn research points.</p>
+        <details class="proc"><summary>🔗 How the factory chain works</summary><p class="muted">The chain: GPU architecture → photomask → lithography on a silicon wafer → dicing &amp; packaging into GPU chips → card assembly → data centre (rent out compute). Patterned wafers also feed the CPU, microcontroller and phone chip fabs; microcontrollers build motherboards; motherboard + CPU + graphics card make a gaming PC; GPU chips + CPUs build humanoid robots; graphics cards in the Frontier AI lab earn research points.</p></details>
       </div>
     </div>
   </section>

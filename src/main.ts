@@ -1,9 +1,9 @@
 import { createWorld } from './world.ts';
 import { PROCESSES, STATION_INFO } from './process.ts';
 import { MODELS } from './tools3d.ts';
-import { marketHtml, talentHtml, stationExtras, financeHtml, logo, stockSort, MARKS } from './bizui.ts';
+import { marketHtml, talentHtml, stationExtras, financeHtml, logo, esc, stockSort, MARKS } from './bizui.ts';
 import { shopHtml, shopAct } from './shop.ts';
-import { missionsHtml, missionAct, attention } from './missions.ts';
+import { missionsHtml, missionAct, attention, MILESTONES } from './missions.ts';
 import { listDivision, takePrivate, buyPct, ownPct, type Div } from './finance.ts';
 import { apply as applyDecision, setPower } from './execs.ts';
 import { companyValue, borrow, repay, raise, goPublic, secondary, buyback, buyStock, sellStock, dateText, quarterOf, quarterName, SPEEDS, year } from './finance.ts';
@@ -51,7 +51,7 @@ function renderHud() {
   if (game.biz.models.length > modelsSeen) { const m = game.biz.models[game.biz.models.length - 1]; modelsSeen = game.biz.models.length; toast(`🧠 Your lab released ${m.name} (${m.open ? 'open weights' : 'closed API'}), quality ${m.q}`); }
   if (game.miss.news) { toast(game.miss.news); game.miss.news = undefined; }
   document.querySelector('[data-open="missions"]')!.classList.toggle('can', attention(game));
-  if (!$('missions').hidden) setHtml('missionList', missionsHtml(game));
+  if (!$('missions').hidden) setHtml('missionList', missionsHtml(game, it => world.thumb(it)));
   if (game.fin.news) { toast(`🆕 ${game.fin.news} just listed on the stock market: buy in from the stock table`); game.fin.news = undefined; }
   $('cash').textContent = `$${fmt(game.cash)}`;
   $('goal').textContent = objective(game);
@@ -328,8 +328,18 @@ setInterval(() => {
 // ---- modals ----
 const open = (id: string) => { $(id).hidden = false; renderHud(); };
 document.querySelectorAll<HTMLElement>('[data-open]').forEach(b => b.addEventListener('click', () => open(b.dataset.open!)));
+// every screen's title carries the icon of the button that opens it
+for (const [id, btn] of [...[...document.querySelectorAll<HTMLElement>('[data-open]')].map(b => [b.dataset.open!, b] as const), ['menu', $('menuBtn')] as const])
+  document.querySelector(`#${id} .sheet header`)!.prepend(Object.assign(document.createElement('i'), { className: 'hico', innerHTML: btn.querySelector('svg')!.outerHTML }));
+/** Top of the menu: your logo, names and the numbers that matter. */
+function renderHero() {
+  const b = game.biz, stat = (name: string, v: string) => `<span><small>${name}</small><b>${v}</b></span>`;
+  $('menuHero').innerHTML = `<div class="who">${logo(b.company, b.logo ?? true)}<div><b>${esc(b.company)}</b><small>${esc(b.founder)} · ${dateText(game)}</small></div></div>
+    <div class="stats">${stat('Net worth', `$${fmt(companyValue(game))}`)}${stat('Revenue', `$${fmt(game.fin.revPS)}/s`)}${stat('Areas open', `${game.zone + 1}/${ZONES.length}`)}${stat('Milestones', `${game.miss.claimed.length}/${MILESTONES.length}`)}</div>`;
+}
 $('menuBtn').addEventListener('click', () => {
-  $('menuPrices').innerHTML = '<h3>Product prices today</h3>' + SELLABLE.map(it => {
+  renderHero();
+  $('menuPrices').innerHTML = SELLABLE.map(it => {
     const made = Object.values(STATIONS).some(s => s.makes === it && s.zone <= game.zone);
     const m = saleMult(game, it);
     return `<div class="mk-row"><b>${ITEMS[it].name}${made ? '' : ' <small class="muted">(locked)</small>'}</b><span>$${fmt(price(game, it))}</span><span class="${m >= 1 ? 'up' : 'down'}">×${m.toFixed(2)}</span></div>`;
@@ -396,12 +406,12 @@ $('logoPick').addEventListener('click', e => {
   if (!b) return;
   const cur = game.biz.logo ?? { icon: '', color: LOGO_COLORS[0] };
   game.biz.logo = { icon: b.dataset.logoIcon ?? cur.icon, color: b.dataset.logoColor ?? cur.color };
-  save(); renderLogoPick();
+  save(); renderLogoPick(); renderHero();
 });
 $('menuBtn').addEventListener('click', renderLogoPick);
 $('menuBtn').addEventListener('click', () => { ($('companyName') as HTMLInputElement).value = game.biz.company; ($('founderName') as HTMLInputElement).value = game.biz.founder; });
 for (const [id, f] of [['companyName', 'company'], ['founderName', 'founder']] as const)
-  $(id).addEventListener('input', e => { const v = (e.target as HTMLInputElement).value.trim(); if (v) { game.biz[f] = v.slice(0, 28); save(); } });
+  $(id).addEventListener('input', e => { const v = (e.target as HTMLInputElement).value.trim(); if (v) { game.biz[f] = v.slice(0, 28); save(); renderHero(); } });
 
 // ---- simulation clock ----
 let hudT = 0;
