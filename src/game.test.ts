@@ -382,8 +382,11 @@ console.log('finance screen renders');
   const offers = () => [ofr('mask', 1), ofr('cpu', 3), ofr('pc', 2), ofr('soc', 9, true)];
   e.miss.offers = offers(); M.missionTick(e, 0.1, half); assert.equal(e.miss.deals.length, 0, 'no CEO: the player signs');
   e.biz.execs.ceo = { ...candidates(e, 'ceo')[0], power: 'advise' }; M.missionTick(e, 0.1, half); assert.equal(e.miss.deals.length, 0, 'an advising CEO does not sign');
-  e.biz.execs.ceo.power = 'act'; M.missionTick(e, 0.1, half); assert.deepEqual(e.miss.deals.map(d => d.it), ['cpu', 'pc'], 'the CEO signs the best-paid offers, not the tight one');
+  e.biz.execs.ceo.power = 'act'; M.missionTick(e, 0.1, half); assert.deepEqual(e.miss.deals.map(d => d.it), ['cpu', 'pc', 'mask'], 'the CEO signs the best-paid offers first, not the tight one');
   e.miss.deals[0].left = 40; e.st.cpufab.out = 10; M.missionTick(e, 0.1, half); assert.ok(e.miss.done === 1 && e.st.cpufab.out === 0, 'and ships stock near the deadline');
+  const many = (): ReturnType<typeof ofr>[] => (['mask', 'cpu', 'pc', 'soc', 'mcu', 'mobo', 'card', 'chip', 'humanoid'] as Item[]).map((it, i) => ofr(it, i + 1, i % 2 === 0));
+  e.miss.deals = []; e.miss.offers = many().map(d => ({ ...d, hard: false })); M.missionTick(e, 0.1, half); assert.equal(e.miss.deals.length, 4, 'four contracts at a time');
+  e.miss.deals = []; e.up.bots = 500; e.miss.offers = many(); M.missionTick(e, 0.1, half); assert.equal(e.miss.deals.length, 8, 'all 500 robots: eight'); assert.ok(e.miss.deals.some(d => d.hard), 'tight ones too');
   console.log('missions checks passed'); }
 
 { // online orders come from the real market
