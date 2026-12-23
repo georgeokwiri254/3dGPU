@@ -687,9 +687,9 @@ for (const d of DOCKS.slice(1)) {
   // IoT factory robot: a low autonomous mobile robot with a lift deck, lidar puck and status light strip
   const still = new THREE.AnimationClip('still', 1, []);
   const BOT_MAT = { body: std(0x2b3036, 0.35, 0.6), deck: std(0xaeb6bf, 0.3, 0.9), tyre: std(0x0b0c0e, 0.9, 0) };
-  function makeBot(): Person {
+  let botBody: THREE.Group | null = null; // merged once and shared by the whole fleet
+  function buildBotBody() {
     const root = new THREE.Group();
-    root.scale.setScalar(0.5); // a compact factory AMR
     add(new RoundedBoxGeometry(0.8, 0.26, 0.95, 3, 0.08), BOT_MAT.body, 0, 0.2, 0, root);
     add(new THREE.BoxGeometry(0.7, 0.03, 0.85), BOT_MAT.deck, 0, 0.345, 0, root);
     add(new THREE.BoxGeometry(0.82, 0.03, 0.97), neon(CYAN, 1.6), 0, 0.12, 0, root).castShadow = false;
@@ -699,7 +699,13 @@ for (const d of DOCKS.slice(1)) {
       const wh = add(new THREE.CylinderGeometry(0.07, 0.07, 0.05, 16), BOT_MAT.tyre, x, 0.07, z, root);
       wh.rotation.z = Math.PI / 2;
     }
-    const pile = new Pile(14);
+    return bake(root);
+  }
+  function makeBot(): Person {
+    const root = new THREE.Group();
+    root.scale.setScalar(0.5); // a compact factory AMR
+    root.add((botBody ??= buildBotBody()).clone());
+    const pile = new Pile(8);
     pile.group.position.set(0, 0.36, 0);
     root.add(pile.group);
     scene.add(root);
@@ -935,7 +941,7 @@ for (const d of DOCKS.slice(1)) {
       const got = take(game, w.route, w.carry, cap);
       while (got && take(game, w.route, w.carry, cap)); // grab everything ready at once
       w.wait = got ? 0 : w.wait + 0.18;
-      if (!w.carry.length && w.wait > 0.9) { w.wait = 0; replan(w); return; }
+      if (!w.carry.length && w.wait > Math.max(0.9, workers.length / 100)) { w.wait = 0; replan(w); return; } // a big fleet takes turns looking for work
       if (w.carry.length >= cap || (w.carry.length && w.wait > 1.5)) {
         w.dest = isDcBot(w) ? 'dc' : neediest(game, item, turn++); // stations short of this item take turns; data centre robots go only there
         w.state = w.dest ? 'toDrop' : 'toDock';
@@ -996,7 +1002,16 @@ for (const d of DOCKS.slice(1)) {
       if (moved) hooks.onChange();
     }
     (player?.pile ?? ghostPile).set(game.carry);
-    for (const w of workers) { stepWorker(w, dt); w.pile.set(w.carry); w.mixer.update(dt); w.pose?.(t + w.root.id * 0.37, w.walking, w.carry.length > 0); }
+    const seen = 26 * Math.max(1, zoom); // robots beyond the camera's view keep working but leave the scene, so a big fleet stays cheap
+    let drawn = 0; // shortcut: at most 40 robots drawn at once (they queue on the same pads); instance them if crowds should show
+    for (const w of workers) {
+      stepWorker(w, dt);
+      const near = drawn < 40 && Math.hypot(w.root.position.x - playerPos.x, w.root.position.z - playerPos.z) < seen;
+      if (near !== !!w.root.parent) { if (near) scene.add(w.root); else scene.remove(w.root); }
+      if (!near) continue;
+      drawn++;
+      w.pile.set(w.carry); w.mixer.update(dt); w.pose?.(t + w.root.id * 0.37, w.walking, w.carry.length > 0);
+    }
     for (const p of [player, ...engineers]) p?.mixer.update(dt);
 
     for (const k of KEYS) if (unlocked(game, k)) {

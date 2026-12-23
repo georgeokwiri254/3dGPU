@@ -177,7 +177,7 @@ export const UPGRADES = { // grow: cost multiplier per level (default 1.85)
   workers: { name: 'Hire worker', base: 250, max: 6 },
   wspeed: { name: 'Worker speed', base: 400, max: 10 },
   wcarry: { name: 'Worker carry capacity', base: 350, max: 10 },
-  bots: { name: 'IoT factory robots', base: 1500, max: 5 * KEYS.length, grow: 1.1 }, // BOTS_PER per open section
+  bots: { name: 'IoT factory robots', base: 1500, max: 500, grow: 1.03 }, // gentle growth so all 500 are affordable
   botsw: { name: 'Robot fleet control', base: 2500, max: 40, grow: 1.4 },
 } as Record<Up, { name: string; base: number; max: number; grow?: number }>;
 // every other production section gets its own extra-machine upgrade, priced at 10x the section's own
@@ -193,8 +193,6 @@ export const BW_AT: Record<Bw, number> = { bwMask: 10, bwSilicon: 10, bwResist: 
 /** The GPU supply chain, in order. */
 export const GPU_CHAIN: Key[] = ['arch', 'wafers', 'litho', 'dicer', 'assembly'];
 const bwLvl = (g: Game, k: Key) => BW_KEYS.reduce((a, b) => a + (BACKWARD[b] === k ? g.up[b] : 0), 0);
-/** Floor robots each open section can have. */
-export const BOTS_PER = 5;
 export const UP_KEYS = Object.keys(UPGRADES) as Up[];
 
 export interface Station { inbox: Partial<Record<Item, number>>; out: number; t: number }
@@ -314,11 +312,11 @@ const resPrice = (g: Game, it: Item) => (PRICE_TRACKS[it] ?? []).reduce((m, t) =
 export const basePrice = (g: Game, it: Item) => ITEMS[it].price * nodeMult(g, it) * resPrice(g, it);
 export const price = (g: Game, it: Item) => Math.round(basePrice(g, it) * saleMult(g, it));
 export const botSpeed = (g: Game) => 3.4 * (1 + g.up.botsw * 0.1);
-/** Items a robot carries: 20, plus 10 a fleet-control level (420 at the top). */
-export const botCap = (g: Game) => 20 + g.up.botsw * 10;
+/** Items a robot carries: 50, plus 25 a fleet-control level (1,050 at the top). */
+export const botCap = (g: Game) => 50 + g.up.botsw * 25;
 /** Upgrades for stations in locked zones are hidden; hiring is capped by how many stations there are to staff. */
 export const upAvailable = (g: Game, u: Up): boolean => u in BACKWARD ? g.up[BACKWARD[u as Bw]] >= BW_AT[u as Bw] : u in STATIONS ? unlocked(g, u as Key) : extraOf(u) ? unlocked(g, extraOf(u)!) : u === 'workers' || u === 'wspeed' || u === 'wcarry' ? false // only robots on the floor now
-  : u === 'bots' ? g.up.bots < Math.min(UPGRADES.bots.max, BOTS_PER * KEYS.filter(k => unlocked(g, k)).length) : u === 'botsw' ? g.up.bots > 0 : true;
+  : u === 'botsw' ? g.up.bots > 0 : true;
 
 /** The unlocked station that uses this item (the next step in the chain), if any. */
 export const consumer = (g: Game, it: Item): Key | null => KEYS.find(k => unlocked(g, k) && STATIONS[k].needs[it]) ?? null;

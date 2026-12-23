@@ -10,7 +10,7 @@ import { companyValue, borrow, repay, raise, goPublic, secondary, buyback, buySt
 import { saleMult, candidates, hire, fire, maxTraits, buySub, train, buyLicence, study, ROLE_NAME, MODEL_SIZES, type Seg, type Role, type ModelSize } from './biz.ts';
 import {
   newGame, loadGame, tick, objective, whCap, whStock, buyUpgrade, upCost, upAvailable, price, carryCap, dcIncome, fmt,
-  KEYS, inCap, outCap, cycleTime, offlineEarn, OFFLINE_CAP, archPhase, ARCH_PHASES, ROADMAP, RESEARCH, TRACKS, resCost, resYear, buyResearch, labRP, rpRate, DC_RP, secRP, dcBots, unlocked, unlockRP, type Track, lithoTier, LITHO_TIERS, NODE_BONUS, ZONES, ITEMS, UPGRADES, UP_KEYS, STATIONS, SELLABLE, type Game, type Up, type Key, type Item,
+  KEYS, inCap, outCap, cycleTime, offlineEarn, OFFLINE_CAP, archPhase, ARCH_PHASES, ROADMAP, RESEARCH, TRACKS, resCost, resYear, buyResearch, labRP, rpRate, DC_RP, secRP, dcBots, botCap, unlocked, unlockRP, type Track, lithoTier, LITHO_TIERS, NODE_BONUS, ZONES, ITEMS, UPGRADES, UP_KEYS, STATIONS, SELLABLE, type Game, type Up, type Key, type Item,
 } from './game.ts';
 
 const SAVE_KEY = 'gpu-tycoon-carry-v1';
@@ -207,7 +207,7 @@ const DESC = {
   bwMask: 'Write your own photomasks instead of waiting on Photronics or Toppan: +1× photomasks per run, −10% running cost', bwSilicon: 'Refine sand into polysilicon and grow your own ingots, like Shin-Etsu and SUMCO: +1× wafers per run, −10% running cost',
   bwResist: 'Make your own photoresist and EUV mask blanks, like JSR and Hoya: +1× patterned wafers per run, −10% running cost', bwSubstrate: 'Make your own ABF substrates and run your own CoWoS packaging: +1× GPU chips per run, −10% running cost',
   bwHbm: 'Stack your own HBM and make your own board parts, like SK hynix and Foxconn: +1× graphics cards per run, −10% running cost',
-  bots: 'Autonomous floor robots that carry up to ' + 20 + ' items between stations (the only haulers on the floor)', botsw: 'Fleet software: robots drive 10% faster and carry 10 more items',
+  bots: 'Autonomous floor robots that carry items between stations (the only haulers on the floor)', botsw: 'Fleet software: robots drive 10% faster and carry 25 more items',
 } as Record<Up, string>;
 for (const u of UP_KEYS) DESC[u] ??= 'Another machine beside the first: one more batch every cycle, and bigger input and output bins';
 /** Station pop-up button: buy one more machine (scanner or line) for a section. */
@@ -226,7 +226,7 @@ const upRow = (u: Up) => {
     const img = world.thumb(u);
     const name = u === 'litho' ? LITHO_TIERS[lithoTier(game)].name : UPGRADES[u].name;
     return `<div class="up-row">${img ? `<img src="${img}" alt="">` : '<span class="img"></span>'}<div class="up-info"><b>${name}</b><small>${DESC[u]}${u in STATIONS && STATIONS[u as Key].makes && !['litho', 'dicer', 'assembly'].includes(u) ? ` · +1× output per run (now ×${1 + game.up[u]})` : ''}</small>${u === 'litho' ? lithoNote() : ''}
-      <span class="lvl">Lv ${lvl + 1}/${max + 1}${max > 12 ? `<span class="track miss"><i style="width:${lvl / max * 100}%"></i></span>` : `<span class="pips">${Array.from({ length: max }, (_, i) => `<i class="${i < lvl ? 'on' : ''}"></i>`).join('')}</span>`}</span></div>${btn}</div>`;
+      <span class="lvl">Lv ${lvl + 1}/${max + 1}${max > 12 ? `<span class="track miss"><i style="width:${lvl / max * 100}%"></i></span>` : `<span class="pips">${Array.from({ length: max }, (_, i) => `<i class="${i < lvl ? 'on' : ''}"></i>`).join('')}</span>`}</span></div>${u === 'bots' && lvl < max ? `<div class="row-btns col">${btn}<button class="buy sm ghost" data-buy="bots" data-n="10" ${game.cash < c ? 'disabled' : ''}>+10</button></div>` : btn}</div>`;
 };
 const shown = (u: Up) => upAvailable(game, u) || game.up[u] >= UPGRADES[u].max;
 function renderUpgrades() {
@@ -258,13 +258,17 @@ function renderRobots() {
   const dcRow = unlocked(game, 'dc') && n ? `<div class="up-row"><img src="${world.thumb('dc')}" alt=""><div class="up-info"><b>Data centre robots: ${d} of ${n}</b><small>Only carry graphics cards from Card assembly to the data centre (${fmt(game.dc)} GPUs racked). The other ${n - d} robots work every other section.</small></div>
     <div class="row-btns">${[-5, -1, 1, 5].map(s => `<button class="buy sm${s < 0 ? ' ghost' : ''}" data-dcbots="${s}" ${(s < 0 ? d > 0 : d < n) ? '' : 'disabled'}>${s > 0 ? '+' : '−'}${Math.abs(s)}</button>`).join('')}</div></div>` : '';
   const work = Object.entries(jobs).sort((a, b) => b[1] - a[1]).map(([k, c]) => `<small>• <b>${c}</b> ${k === 'dcbots' ? 'Card assembly → Data centre (dedicated)' : k === 'idle' ? 'waiting' : `at ${STATIONS[k as Key].name}`}</small>`).join('');
-  setHtml('robotList', `<h3>Fleet</h3>${fleet.map(upRow).join('')}${dcRow ? `<h3>Dedicated</h3>${dcRow}` : ''}<h3>At work now</h3><div class="seg-card">${work || '<small class="muted">No robots yet.</small>'}</div>`);
+  setHtml('robotList', `<h3>Fleet</h3><p class="muted">${n} robots, each carrying up to <b>${fmt(botCap(game))}</b> items.</p>${fleet.map(upRow).join('')}${dcRow ? `<h3>Dedicated</h3>${dcRow}` : ''}<h3>At work now</h3><div class="seg-card">${work || '<small class="muted">No robots yet.</small>'}</div>`);
 }
 $('robotList').addEventListener('click', e => {
   const t = (e.target as HTMLElement).closest<HTMLElement>('[data-dcbots],[data-buy]');
   if (!t) return;
   if (t.dataset.dcbots) game.dcBots = Math.max(0, Math.min(game.up.bots, dcBots(game) + Number(t.dataset.dcbots)));
-  else if (!buyUpgrade(game, t.dataset.buy as Up)) return;
+  else {
+    let bought = 0;
+    for (const want = Number(t.dataset.n ?? 1); bought < want && buyUpgrade(game, t.dataset.buy as Up); bought++);
+    if (!bought) return;
+  }
   world.sync(); save(); renderRobots(); renderHud();
 });
 $('upList').addEventListener('click', e => {
